@@ -112,7 +112,7 @@ final class TailnetApi: KancelarApi {
         }
     }
 
-    struct StavOdpovedi { var dorucena: Bool; var texty: [String]; var dalsi: Bool; var cizi: Bool; var id: String = ""; var moje: Set<String> = [] }
+    struct StavOdpovedi { var dorucena: Bool; var texty: [String]; var dalsi: Bool; var cizi: Bool; var id: String = ""; var moje: Set<String> = []; var pozdejsi: Set<String> = [] }
 
     func odpovedNa(_ zid: String) async throws -> StavOdpovedi? {
         let vse = try await zpravy()
@@ -121,10 +121,13 @@ final class TailnetApi: KancelarApi {
         var dalsi = false
         var cizi = false
         let mojeId = vse[i].id
-        if znaOdpovedNa {
+        if znaOdpovedNa || tahKonecNaZnam {
             var videlMoje = false
             var moje: Set<String> = [mojeId]
-            for z in vse[(i + 1)...] where z.odUzivatele && z.otazka { moje.insert(z.id) }
+            var pozdejsi: Set<String> = []
+            for z in vse[(i + 1)...] where z.odUzivatele {
+                if !z.otazka || !pozdejsi.isEmpty { pozdejsi.insert(z.id) } else { moje.insert(z.id) }
+            }
             for z in vse[(i + 1)...] where !z.odUzivatele {
                 if let na = z.odpovedNa {
                     if moje.contains(na) { if !z.text.isEmpty { texty.append(z.text) }; videlMoje = true }
@@ -133,7 +136,7 @@ final class TailnetApi: KancelarApi {
                     if videlMoje { dalsi = true } else { cizi = true }
                 }
             }
-            return StavOdpovedi(dorucena: !mojeId.hasPrefix("c"), texty: texty, dalsi: dalsi, cizi: cizi, id: mojeId, moje: moje)
+            return StavOdpovedi(dorucena: !mojeId.hasPrefix("c"), texty: texty, dalsi: dalsi, cizi: cizi, id: mojeId, moje: moje, pozdejsi: pozdejsi)
         }
         for z in vse[(i + 1)...] {
             if z.odUzivatele && !z.otazka { dalsi = true; break }
@@ -164,6 +167,8 @@ final class TailnetApi: KancelarApi {
         var celaPredStatem = false
         var doruceno = false
         var konecPocet = 0
+        var stejnyKonec = 0
+        var posledniKlic = ""
         while Date() < konec {
             try await Task.sleep(nanoseconds: 2_000_000_000)
             do {
@@ -195,16 +200,29 @@ final class TailnetApi: KancelarApi {
                 let maText = !st.texty.isEmpty
                 if tahKonecNaZnam {
                     if maText && st.dalsi { return st.texty.joined(separator: "\n\n") }
+                    let text = st.texty.joined(separator: "\n\n")
+                    let klic = "\(tahKonec ?? "-")|\(tahKonecNa ?? "-")"
+                    if klic == posledniKlic { stejnyKonec += 1 } else { stejnyKonec = 0; posledniKlic = klic }
                     if piseUzivateli != true, let k = tahKonec, let na = tahKonecNa, st.moje.contains(na) {
-                        konecPocet += 1
-                        if konecPocet >= 2 {
-                            let text = st.texty.joined(separator: "\n\n")
+                        if k != "ok" || !pracuje { konecPocet += 1 } else { konecPocet = 0 }
+                        if konecPocet >= 2 || stejnyKonec >= 15 {
                             if k == "ok" { return maText ? text : "Hotovo – Jarvis to udělal bez odpovědi textem." }
                             let proc = k == "preruseno" ? "Jarvis byl přerušen" : "Jarvisovi tah spadl"
                             if maText { return text + "\n\n(\(proc) – zbytek možná chybí, mrkni do Kanceláře.)" }
                             throw Chyba.text("\(proc) – mrkni do Kanceláře.")
                         }
-                    } else { konecPocet = 0 }
+                    } else {
+                        konecPocet = 0
+                        if piseUzivateli != true, tahKonec != nil, let na = tahKonecNa, !st.moje.contains(na), !pracuje, klid >= 3 {
+                            if st.pozdejsi.contains(na) {
+                                return maText ? text : "Jarvis odpověděl až na další zprávu – mrkni do Kanceláře."
+                            }
+                            if videlStat {
+                                if maText { return text + pozn }
+                                throw Chyba.text("Jarvis se uprostřed práce restartoval – mrkni do Kanceláře.")
+                            }
+                        }
+                    }
                     continue
                 }
                 if piseUzivateli == true { videlPsat = true }
