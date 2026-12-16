@@ -121,7 +121,7 @@ final class TailnetApi: KancelarApi {
         var dalsi = false
         var cizi = false
         let mojeId = vse[i].id
-        if znaOdpovedNa || tahKonecNaZnam {
+        if tahKonecNaZnam {
             var videlMoje = false
             var moje: Set<String> = [mojeId]
             var pozdejsi: Set<String> = []
@@ -204,8 +204,8 @@ final class TailnetApi: KancelarApi {
                     let klic = "\(tahKonec ?? "-")|\(tahKonecNa ?? "-")"
                     if klic == posledniKlic { stejnyKonec += 1 } else { stejnyKonec = 0; posledniKlic = klic }
                     if piseUzivateli != true, let k = tahKonec, let na = tahKonecNa, st.moje.contains(na) {
-                        if k != "ok" || !pracuje { konecPocet += 1 } else { konecPocet = 0 }
-                        if konecPocet >= 2 || stejnyKonec >= 15 {
+                        if !pracuje { konecPocet += 1 } else { konecPocet = 0 }
+                        if konecPocet >= 2 || stejnyKonec >= (maText ? 15 : 30) {
                             if k == "ok" { return maText ? text : "Hotovo – Jarvis to udělal bez odpovědi textem." }
                             let proc = k == "preruseno" ? "Jarvis byl přerušen" : "Jarvisovi tah spadl"
                             if maText { return text + "\n\n(\(proc) – zbytek možná chybí, mrkni do Kanceláře.)" }
