@@ -1,0 +1,47 @@
+name: build
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+      - name: Konfigurace
+        env:
+          SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
+          BUNDLE_ID: ${{ secrets.BUNDLE_ID }}
+          IPA_KLIC: ${{ secrets.IPA_KLIC }}
+        run: |
+          [ -n "$SOUKROME_SWIFT" ] && [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí secrety"; exit 1; }
+          [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "špatné BUNDLE_ID"; exit 1; }
+          printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
+          sed -i '' "s/cz\.example\.jarvis/$BUNDLE_ID/; s/bundleIdPrefix: cz\.example/bundleIdPrefix: ${BUNDLE_ID%.*}/" ios/project.yml 2>/dev/null || { echo "sed selhal"; exit 1; }
+      - run: brew install xcodegen >/dev/null
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodegen generate >/dev/null
+          xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -sdk iphoneos -configuration Release \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=2.${{ github.run_number }} build > /tmp/b.log 2>&1 \
+            || { grep -E "error:" /tmp/b.log | grep -v Soukrome | sed -E 's#^.*/ios/##' | head -40; exit 1; }
+      - name: Zašifrovaná IPA
+        working-directory: ios
+        env:
+          IPA_KLIC: ${{ secrets.IPA_KLIC }}
+        run: |
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Jarvis.app Payload/
+          zip -qry Jarvis.ipa Payload
+          [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí IPA_KLIC"; exit 1; }
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in Jarvis.ipa -out Jarvis.ipa.enc -pass env:IPA_KLIC
+          rm -rf Jarvis.ipa Payload build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: ipa
+          path: ios/Jarvis.ipa.enc
+          retention-days: 1
