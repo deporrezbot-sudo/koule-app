@@ -49,7 +49,17 @@ final class Velin: ObservableObject {
     @Published var zalozka: Zalozka = .prehled
     @Published var prihlasit = false
     @Published var predvyplneno: (adresa: String, kod: String)?
-    @Published var hlaska: String?
+    @Published var hlaska: String? {
+        didSet {
+            uklidHlasky?.cancel(); uklidHlasky = nil
+            guard hlaska != nil else { return }
+            uklidHlasky = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+                self?.hlaska = nil
+            }
+        }
+    }
+    private var uklidHlasky: Task<Void, Never>?
     @Published var cil: Odkaz?
     @Published var hlasOtevren = false
     @Published var fronta: [KOdeslani] = [] { didSet { if fronta != oldValue { ulozFrontu() } } }
@@ -326,8 +336,8 @@ final class Velin: ObservableObject {
             return
         }
         catch is CancellationError { return }
-        catch Chyba.konflikt(let t) {
-            hlaska = (t ?? "Už odpovězeno jinde.") + " Tvoje „\(text)“ se nepočítá."
+        catch Chyba.konflikt {
+            hlaska = "Už je odpovězeno. Jak to dopadlo, uvidíš v okně na PC."
             vyrizeno[o.id] = hlaska; nejiste[o.id] = hlaska
         }
         catch Chyba.sit { nejiste[o.id] = "Nevím, jestli odpověď „\(text)“ došla. Když došla, otázka po obnovení zmizí."; hlaska = nejiste[o.id] }

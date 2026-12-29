@@ -118,12 +118,12 @@ struct Galerie: View {
                 Nadpis(Cesky.nelamat(p))
                 LazyVGrid(columns: sloupce, spacing: 10) { ForEach(vse.filter { skupina($0) == p }) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x) }.buttonStyle(.plain) } }
             }
-            if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.padding() }
+            if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.disabled(cte).padding() }
         }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
         .onChange(of: v.vystupyZmena) { Task { await nacti() } }
         .onChange(of: v.spojeno) { _, je in if je { Task { await nacti() } } }
-        .onAppear { if z.data == nil, let u = Uloziste.nacti(cesta) { z = Zdroj(data: J(data: u.data).pole("vystupy").compactMap(Vystup.init), kdy: u.kdy) } }
+        .onAppear { if z.data == nil, let u = Uloziste.nacti(cesta) { let j = J(data: u.data); z = Zdroj(data: j.pole("vystupy").compactMap(Vystup.init), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false); dal = j.b("starsi") ?? false } }
     }
     private var cesta: String { "api/vystupy" + (oblast.map { "?oblast=" + v.cast($0) } ?? "") }
     private func nacti(pred: String? = nil) async {
@@ -136,8 +136,8 @@ struct Galerie: View {
             let mame = z.data ?? [], jsouStarsi = j.b("starsi") ?? false
             let nove: [Vystup]
             if pred == nil {
-                let s = Vystup.sluc(mame, prvni: n)
-                nove = s.data; if !s.navazuje || s.data.count == n.count { dal = jsouStarsi }
+                let s = Vystup.sluc(mame, melo: dal, prvni: n, ma: jsouStarsi)
+                nove = s.data; dal = s.starsi
             } else { nove = mame + n.filter { x in !mame.contains { $0.id == x.id } }; dal = jsouStarsi }
             z = Zdroj(data: nove, kdy: j.cas("data_z") ?? v.ted(), pcSpi: j.b("pc_spi") ?? false)
         } catch is CancellationError {} catch Chyba.neumi { z = Zdroj(neumi: true) } catch { z.chyba = error.localizedDescription }
@@ -176,6 +176,7 @@ struct Prohlizec: View {
     @Environment(\.dismiss) private var zavri
     @State private var soubor: URL?
     @State private var obrazek: UIImage?
+    @State private var otazka: Int?
     @State private var chyba = ""
     @State private var prehravac: AVPlayer?
     @State private var pripominka = ""
@@ -199,8 +200,8 @@ struct Prohlizec: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
-                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) { ScrollView { KartaOtazky(o: o).id(o.id) }.frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true) }
-                    else if let i = vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
+                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) { ScrollView { KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id } }.frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true) }
+                    else if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
                     HStack {
                         TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
                         Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

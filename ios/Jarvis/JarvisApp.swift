@@ -78,7 +78,6 @@ private struct Hlaska: ViewModifier {
             if let h = v.hlaska {
                 Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, 6)
                     .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
-                    .task(id: h) { try? await Task.sleep(nanoseconds: 5_000_000_000); if v.hlaska == h { v.hlaska = nil } }
             }
         }
         .animation(.default, value: v.hlaska)

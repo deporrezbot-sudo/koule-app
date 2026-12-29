@@ -143,9 +143,10 @@ struct Vystup: Identifiable, Equatable {
         cekaNaTebe = druhStavu == "ceka"; rozhodnuti = druhStavu == "rozhodnuto" ? j.o("stav").s("odpoved") ?? "rozhodnuto" : nil
         disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
-    static func sluc(_ mame: [Vystup], prvni: [Vystup]) -> (data: [Vystup], navazuje: Bool) {
-        guard let p = prvni.last, let i = mame.firstIndex(where: { $0.id == p.id }) else { return (prvni, false) }
-        return (prvni + mame[(i + 1)...], true)
+    static func sluc(_ mame: [Vystup], melo: Bool, prvni: [Vystup], ma: Bool) -> (data: [Vystup], starsi: Bool) {
+        guard let p = prvni.last, let i = mame.firstIndex(where: { $0.id == p.id }) else { return (prvni, ma) }
+        let zbytek = mame[(i + 1)...]
+        return (prvni + zbytek, zbytek.isEmpty ? ma : melo)
     }
     var mega: String? { velikost.flatMap { $0 >= 1_000_000 ? "\($0 / 1_000_000) MB" : nil } }
     var stopaz: String? { druh == "video" ? delka.map { "\($0 / 60):" + String(format: "%02d", $0 % 60) } : nil }
