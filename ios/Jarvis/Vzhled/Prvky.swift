@@ -176,7 +176,7 @@ struct Tlacitko: ButtonStyle {
             c.label.font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
                 .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
                 .foregroundStyle(!jde ? Barva.slabsi : hlavni ? Color(uiColor: .systemBackground) : barva)
-                .background(!jde ? Barva.plocha2 : hlavni ? barva : barva.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                .background(!jde ? Barva.plocha2 : hlavni ? barva : barva.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                 .opacity(c.isPressed ? 0.6 : 1)
         }
     }

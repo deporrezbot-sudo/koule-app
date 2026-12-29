@@ -72,15 +72,16 @@ private struct Zakryti: ViewModifier {
     }
 }
 private struct Hlaska: ViewModifier {
+    let list: Bool
     @EnvironmentObject var v: Velin
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let h = v.hlaska {
-                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, 6)
+                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
                     .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(.default, value: v.hlaska)
     }
 }
-extension View { func zakryt() -> some View { modifier(Hlaska()).modifier(Zakryti()) } }
+extension View { func zakryt(list: Bool = false) -> some View { modifier(Hlaska(list: list)).modifier(Zakryti()) } }

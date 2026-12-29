@@ -22,7 +22,7 @@ struct OblastiView: View {
             } }
             .navigationDestination(for: String.self) { OblastView(id: $0) }
         }
-        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
     }
     private func cil() {
@@ -64,7 +64,7 @@ private struct DnesniUkazky: View {
             if u.isEmpty, let s = Uloziste.nacti("api/ukazky") { u = Self.cti(J(data: s.data)); kdy = s.kdy }
             if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true; kdy = v.ted() } else { cerstve = false }
         }
-        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
     private static func cti(_ j: J) -> [Vystup] { j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() }
 }
@@ -120,7 +120,7 @@ struct Galerie: View {
             }
             if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.disabled(cte).padding() }
         }
-        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true) }
         .onChange(of: v.vystupyZmena) { Task { await nacti() } }
         .onChange(of: v.spojeno) { _, je in if je { Task { await nacti() } } }
         .onAppear { if z.data == nil, let u = Uloziste.nacti(cesta) { let j = J(data: u.data); z = Zdroj(data: j.pole("vystupy").compactMap(Vystup.init), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false); dal = j.b("starsi") ?? false } }
@@ -187,7 +187,7 @@ struct Prohlizec: View {
                     switch vystup.druh {
                     case "video": VideoPlayer(player: prehravac)
                     case "pdf": PdfView(url: soubor)
-                    case "obrazek": if let i = obrazek { Zvetseni { Image(uiImage: i).resizable().scaledToFit() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
+                    case "obrazek": if let i = obrazek { Zvetseni(rozmer: i.size) { Image(uiImage: i).resizable() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
                     default: Prazdno(znak: "doc", text: vystup.nazev)
                     }
                 } else if !chyba.isEmpty {
@@ -200,7 +200,10 @@ struct Prohlizec: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
-                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) { ScrollView { KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id } }.frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true) }
+                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) {
+                        KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id }
+                        Text("Připomínka otázku neuzavře, jen ji pošle agentovi.").font(.caption).foregroundStyle(Barva.slabsi)
+                    }
                     else if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
                     HStack {
                         TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
@@ -236,13 +239,16 @@ struct Prohlizec: View {
     }
 }
 struct Zvetseni<O: View>: View {
+    let rozmer: CGSize
     @ViewBuilder var obsah: O
     @State private var m: CGFloat = 1
     @GestureState private var g: CGFloat = 1
     var body: some View {
         GeometryReader { okno in
             let z = max(1, m * g)
-            ScrollView([.horizontal, .vertical], showsIndicators: false) { obsah.frame(width: okno.size.width * z, height: okno.size.height * z) }
+            let k = min(okno.size.width / max(rozmer.width, 1), okno.size.height / max(rozmer.height, 1)) * z
+            ScrollView([.horizontal, .vertical], showsIndicators: false) { obsah.frame(width: rozmer.width * k, height: rozmer.height * k).frame(minWidth: okno.size.width, minHeight: okno.size.height) }
+            .defaultScrollAnchor(.center)
             .gesture(MagnifyGesture().updating($g) { x, s, _ in s = x.magnification }.onEnded { m = min(5, max(1, m * $0.magnification)) })
             .onTapGesture(count: 2) { withAnimation { m = m > 1 ? 1 : 2.5 } }
         }

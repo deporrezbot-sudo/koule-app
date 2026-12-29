@@ -38,9 +38,9 @@ struct PraceView: View {
             }
         }
         .task { await v.obnovPracovniky() }
-        .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt() }
-        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
-        .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt() }
+        .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt(list: true) }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
+        .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt(list: true) }
     }
     private func cil(_ p: ScrollViewProxy) {
         let kam: String
@@ -138,9 +138,18 @@ struct KartaOtazky: View {
         Karta(okraj: Barva.pozor) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
-                TextOdpovedi(text: o.text).font(.callout)
+                if otevri != nil { TextOdpovedi(text: o.text).font(.callout) }
+                else {
+                    ViewThatFits(in: .vertical) {
+                        TextOdpovedi(text: o.text).font(.callout)
+                        VStack(alignment: .leading, spacing: 4) {
+                            ScrollView { TextOdpovedi(text: o.text).font(.callout) }
+                            Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.caption).foregroundStyle(Barva.slabsi)
+                        }
+                    }.frame(maxHeight: 150)
+                }
                 if let otevri, let id = o.vystupId {
-                    Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "play.rectangle") }
+                    Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "eye") }
                         .buttonStyle(Tlacitko()).disabled(otevira)
                 }
                 if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
@@ -150,7 +159,7 @@ struct KartaOtazky: View {
                 else {
                     Zalomeni {
                         ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) }
-                        Button(vlastni ? "Zavřít" : "Napsat") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
+                        Button(vlastni ? "Zavřít" : "Odpovědět jinak") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
                     }.disabled(posila || !v.spojeno)
                     if vlastni { pole("Vlastní odpověď", "Poslat") { posli(text) } }
                 }
@@ -171,7 +180,7 @@ struct KartaOtazky: View {
                 Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko())
                 Button(vlastni ? "Zavřít" : "Zamítnout s poznámkou") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
             }.disabled(posila || !v.spojeno)
-            .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt() }
+            .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
             if vlastni {
                 pole("Proč ne, co jinak", "Zamítnout") { spust { await v.zamitni(o, text) } }
                 Text("Poznámkou se nic neschválí, žádost se s ní zamítne.").font(.caption).foregroundStyle(Barva.slabsi)
@@ -234,6 +243,7 @@ struct UpravaUkolu: View {
     @State private var agent = ""
     @State private var uklada = false
     @State private var zrusit = false
+    @State private var hotovo = false
     @State private var klic = UUID().uuidString.lowercased()
     var body: some View {
         NavigationStack {
@@ -244,7 +254,11 @@ struct UpravaUkolu: View {
                     ForEach(v.agenti) { Text(Cesky.jmeno($0.jmeno)).tag($0.jmeno) }
                     if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(agent).tag(agent) }
                 }
-                if let ukol, !ukol.hotovy { Button("Označit jako hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } }.disabled(uklada)
+                if let ukol, !ukol.hotovy { Button("Označit jako hotový") { hotovo = true }.disabled(uklada)
+                        .confirmationDialog("Je úkol hotový?", isPresented: $hotovo, titleVisibility: .visible) {
+                            Button("Ano, je hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } }
+                            Button("Zpět", role: .cancel) {}
+                        } message: { Text("Vrátit mezi rozdělané ho z telefonu nejde.") }
                     Button("Zrušit úkol", role: .destructive) { zrusit = true }.disabled(uklada)
                         .confirmationDialog("Zrušit úkol?", isPresented: $zrusit, titleVisibility: .visible) {
                             Button("Zrušit úkol", role: .destructive) { uloz { await v.zmenUkol(ukol, ["stav": "zruseno"]) } }
