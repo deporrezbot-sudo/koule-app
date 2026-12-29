@@ -52,6 +52,8 @@ struct RutinyView: View {
 }
 struct UctyView: View {
     @EnvironmentObject var v: Velin
+    @Environment(\.dynamicTypeSize) private var pismo
+    private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
         Obrazovka(nazev: "Účty", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", obnov: { await v.obnovUcty() }) { u in
             ForEach(u) { x in
@@ -62,8 +64,10 @@ struct UctyView: View {
                             Text(x.sluzba).font(.headline); Spacer()
                             Text(x.platba.map(Cas.datum) ?? "datum neznámé").font(.subheadline.weight(x.platba == nil ? .regular : .semibold)).foregroundStyle(x.platba == nil ? Barva.slabsi : Barva.text)
                         }
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(x.email ?? "email neznámý").lineLimit(1).minimumScaleFactor(0.5).font(.subheadline).foregroundStyle(Barva.slabsi).textSelection(.enabled).layoutPriority(1); Spacer()
+                        let r = velke ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                        r {
+                            Text(x.email ?? "email neznámý").lineLimit(1).minimumScaleFactor(0.5).font(.subheadline).foregroundStyle(Barva.slabsi).textSelection(.enabled).layoutPriority(1)
+                            if !velke { Spacer() }
                             if let dnu { Text(dnu < 0 ? "už proběhla" : dnu == 0 ? "dnes" : dnu == 1 ? "zítra" : "za \(Cesky.pocet(dnu, "den", "dny", "dní"))").font(.caption).foregroundStyle((0...3).contains(dnu) ? Barva.pozor : Barva.slabsi) }
                         }
                     }

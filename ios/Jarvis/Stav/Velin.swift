@@ -314,6 +314,18 @@ final class Velin: ObservableObject {
         }
         if ok { otazky.removeAll { $0.id == o.id } }
     }
+    func schval(_ o: Otazka) async {
+        guard let telo = o.teloSchvaleni, let castka = o.castka else { return }
+        guard !o.vyprsela(ted()) else { hlaska = "Žádost už vypršela, agent se musí zeptat znovu."; return }
+        if let chyba = await Zamek.overUtratu("Schválit \(castka)") { hlaska = chyba; return }
+        guard otazky.contains(o) else { hlaska = "Žádost se mezitím změnila. Podívej se na ni znovu."; return }
+        let ok = await akce {
+            do { try await posli("POST", "api/otazky/\(o.id)/odpoved", telo) }
+            catch Chyba.konflikt(let t) { hlaska = t ?? "Už odpovězeno jinde." }
+        }
+        if ok { otazky.removeAll { $0.id == o.id } }
+        await obnovPrehled()
+    }
     func over(_ d: Domena) async { if await akce({ try await posli("POST", "api/velin/zdravi/\(cast(d.id))/over") }) { await obnovPrehled() } }
     func ztis(_ d: Domena, _ kdy: Date?) async {
         if await akce({ try await posli("POST", "api/velin/zdravi/\(cast(d.id))/ztis", ["do": kdy.map { Cas.iso($0) as Any } ?? NSNull()]) }) { await obnovPrehled() }

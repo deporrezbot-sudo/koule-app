@@ -69,7 +69,7 @@ struct PrehledView: View {
         if v.zastaveno { c.append("Agenti Kanceláře stojí, dokud nedáš START v Chatu.") }
         if let n = v.zdravi.data?.nehlidane, !n.isEmpty { c.append("Zatím se nehlídá: \(n.joined(separator: ", ")).") }
         else if v.spojeno, v.zdravi.data != nil, v.zdravi.data?.nehlidane == nil { c.append("Server zatím nehlídá všechno.") }
-        if v.zdravi.data?.pcSpi == true { c.append("PC spí" + (v.zdravi.data?.dataZ.map { ", data z něj jsou z \(Cas.stari($0, v.ted()))." } ?? ".")) }
+        if v.zdravi.data?.pcSpi == true { c.append("PC spí" + (v.zdravi.data?.dataZ.map { ", poslední data z něj: \(Cas.stari($0, v.ted()))." } ?? ".")) }
         if s.ztisenych > 0 { c.append("Ztišené: \(s.ztisenych).") }
         return c.isEmpty ? nil : c.joined(separator: " ")
     }

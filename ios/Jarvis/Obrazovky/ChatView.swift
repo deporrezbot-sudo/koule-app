@@ -50,7 +50,7 @@ struct ChatView: View {
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
                     if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
-                    else if chat.pracuje { Pracuje(kdo: komu, pise: !chat.rozepsane.isEmpty) }
+                    else if chat.pracuje && !v.zastaveno { Pracuje(kdo: komu, pise: !chat.rozepsane.isEmpty) }
                     Color.clear.frame(height: 1).id("konec")
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)

@@ -53,14 +53,14 @@ private struct DnesniUkazky: View {
         VStack(alignment: .leading, spacing: 8) {
             if !u.isEmpty {
                 Nadpis("Naposledy ukázali agenti")
-                if !cerstve, let kdy { StaraData(kdy: kdy) }
+                if !cerstve, v.zkuseno, let kdy { StaraData(kdy: kdy) }
                 ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 10) { ForEach(u) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).frame(width: 150) }.buttonStyle(.plain) } } }
             }
         }
         .padding(.horizontal, 16).background(Barva.pozadi)
         .task(id: v.spojeno) {
             if u.isEmpty, let s = Uloziste.nacti("api/ukazky") { u = Self.cti(J(data: s.data)); kdy = s.kdy }
-            if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true } else { cerstve = false }
+            if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true; kdy = v.ted() } else { cerstve = false }
         }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
     }

@@ -15,10 +15,11 @@ struct PraceView: View {
                         if let k = v.prehledKdy { if v.zkuseno && !v.spojeno { StaraData(kdy: k) } else if v.pcSpi { StaraData(kdy: k, pcSpi: true) } }
                         Nadpis("Čeká na tebe")
                         if !v.nacteno && !v.zkuseno { ProgressView().padding() }
-                        else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Otázka žádná. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                        else if v.cekaNaTebe == 0, !v.zkuseno { Karta { Text("Připojuji se…").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                        else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Žádná otázka. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
                         ForEach(v.otazky) { KartaOtazky(o: $0).id("o\($0.id)") }
-                        if v.vOkne > 0 { Karta { Label("V okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
+                        if v.vOkne > 0 { Karta { Label("Jen v okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
                         ukoly
                         lide
                         agenti
@@ -136,8 +137,15 @@ struct KartaOtazky: View {
                 if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                 if o.vOkne { Label((o.castka.map { $0 + ". " } ?? "") + "Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
                 else {
+                    if o.oKreditech {
+                        Label(o.castka ?? "", systemImage: "creditcard").font(.headline)
+                        if let p = o.platiDo { Text(o.vyprsela(v.ted()) ? "Žádost vypršela." : "Platí do \(Cas.hodiny(p)), \(Cas.den(p, v.ted()).lowercased()).").font(.caption).foregroundStyle(Barva.slabsi) }
+                    }
                     Zalomeni {
-                        ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) }
+                        if o.oKreditech {
+                            Button { schval() } label: { Label("Schválit", systemImage: "faceid") }.buttonStyle(Tlacitko(hlavni: true)).disabled(o.vyprsela(v.ted()))
+                            Button("Zamítnout") { posli("Ne") }.buttonStyle(Tlacitko())
+                        } else { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) } }
                         Button(vlastni ? "Zavřít" : "Napsat") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
                     }.disabled(posila || !v.spojeno)
                     if vlastni { HStack { TextField("Vlastní odpověď", text: $text, axis: .vertical).lineLimit(1...5).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)); Button("Poslat") { posli(text) }.buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno) } }
@@ -145,6 +153,7 @@ struct KartaOtazky: View {
             }
         }
     }
+    private func schval() { guard !posila else { return }; posila = true; Task { await v.schval(o); posila = false } }
     private func posli(_ t: String) { guard !posila else { return }; posila = true; Task { await v.odpovez(o, t); posila = false } }
 }
 

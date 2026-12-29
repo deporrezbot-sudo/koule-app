@@ -32,6 +32,15 @@ final class Zamek: ObservableObject {
     }
     func prepni(_ na: Bool) async { if na { zapnuto = true } else if await over("Vypnout zámek Jarvise") { zapnuto = false }; objectWillChange.send() }
 
+    static func overUtratu(_ proc: String) async -> String? {
+        let c = LAContext()
+        c.localizedFallbackTitle = ""
+        var e: NSError?
+        guard c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e) else { return "Face ID teď nejde použít. Schval to v okně na PC." }
+        do { return try await c.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: proc) ? nil : "Neschváleno, Face ID neprošlo." }
+        catch { return "Neschváleno, Face ID neprošlo." }
+    }
+
     private func over(_ proc: String) async -> Bool {
         let c = LAContext()
         var e: NSError?
