@@ -277,6 +277,7 @@ struct UpravaUkolu: View {
     @State private var uklada = false
     @State private var zrusit = false
     @State private var hotovo = false
+    @State private var konec = false
     @State private var klic = UUID().uuidString.lowercased()
     var body: some View {
         NavigationStack {
@@ -302,20 +303,26 @@ struct UpravaUkolu: View {
             .scrollContentBackground(.hidden).background(Barva.list)
             .navigationTitle(ukol.map { "Úkol č. \($0.id)" } ?? "Nový úkol").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { v.koncepty[koncept] = nil; zavri() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { konec = true; if ukol == nil { v.novyKoncept = nil }; zavri() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { let z = zmeny(ukol); return z.isEmpty ? true : await v.zmenUkol(ukol, z) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent, klic: klic) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Barva.list)
-        .onAppear { text = v.koncepty[koncept] ?? ukol?.text ?? ""; agent = ukol?.agent ?? "" }
-        .onChange(of: text) { if !uklada { v.koncepty[koncept] = text == (ukol?.text ?? "") ? nil : text } }
+        .onAppear {
+            text = ukol?.text ?? ""; agent = ukol?.agent ?? ""
+            if ukol == nil, let k = v.novyKoncept { text = k.text; agent = k.agent; klic = k.klic }
+        }
+        .onChange(of: text) { odloz() }.onChange(of: agent) { odloz() }
     }
-    private var koncept: String { "ukol\(ukol?.id ?? 0)" }
+    private func odloz() {
+        guard ukol == nil, !uklada, !konec else { return }
+        v.novyKoncept = text.isEmpty ? nil : (text, agent, klic)
+    }
     private func zmeny(_ u: Ukol) -> [String: Any] {
         var z: [String: Any] = [:]
         if text != u.text { z["text"] = text }
         if agent != u.agent { z["agent"] = agent.isEmpty ? "Jarvis" : agent }
         return z
     }
-    private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { v.koncepty[koncept] = nil; zavri() }; uklada = false } }
+    private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { konec = true; if ukol == nil { v.novyKoncept = nil }; zavri() }; uklada = false } }
 }

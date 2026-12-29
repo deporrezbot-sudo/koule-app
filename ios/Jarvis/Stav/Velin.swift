@@ -29,6 +29,7 @@ final class Velin: ObservableObject {
     @Published private(set) var otazkySePosunuly = false
     private var uklidZamku: Task<Void, Never>?
     var koncepty: [String: String] = [:]
+    var novyKoncept: (text: String, agent: String, klic: String)?
     @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
@@ -479,7 +480,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]
+        zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     func otevri(_ u: URL) {
