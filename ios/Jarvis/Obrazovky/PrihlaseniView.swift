@@ -38,10 +38,14 @@ struct PrihlaseniView: View {
     private func prihlas() async {
         guard let u = Odkaz.adresaVTailnetu(adresa) else { chyba = "Adresa musí být z Tailscale: https://….ts.net"; return }
         pracuje = true; chyba = ""; defer { pracuje = false }
+        let novy = KlicSchvaleni.novy()
+        var ujato = false
+        defer { if !ujato, let novy { KlicSchvaleni.zahod(novy.id) } }
         do {
-            let t = try await ServerSpojeni.prihlas(adresa: u, kod: kod.trimmingCharacters(in: .whitespaces), nazev: "Jarvis, \(UIDevice.current.name)")
+            let t = try await ServerSpojeni.prihlas(adresa: u, kod: kod.trimmingCharacters(in: .whitespaces), nazev: "Jarvis, \(UIDevice.current.name)", klicSchvalovani: novy?.verejny)
             let stejny = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u
             guard Klicenka.uloz(u.absoluteString, "adresa"), Klicenka.uloz(t, "token") else { chyba = "Přístup se nepodařilo uložit do iPhonu, zkus to znovu."; return }
+            ujato = true; KlicSchvaleni.pouzij(novy?.id)
             v.pripoj(ServerSpojeni(adresa: u, token: t), stejny: stejny)
         } catch Chyba.odhlaseno { chyba = "Kód neplatí. Nech si ukázat nový." }
         catch { chyba = error.localizedDescription }

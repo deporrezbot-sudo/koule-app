@@ -103,6 +103,7 @@ struct NastaveniView: View {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }
                     if let d = PlatnostPodpisu.datum { LabeledContent("Appka platí do", value: "\(Cas.datum(d)) \(Cas.hodiny(d))") }
                     LabeledContent("Verze", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                    LabeledContent("Kredity z telefonu") { hl(v.smiKredity ? "přes Face ID" : "jen na PC") }
                     Button("Přihlásit znovu") { v.prihlasit = true }
                     Button("Odhlásit telefon", role: .destructive) { odhlasit = true }
                 } header: { hl("Připojení") }

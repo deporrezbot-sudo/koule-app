@@ -26,6 +26,7 @@ final class Velin: ObservableObject {
     @Published var zastaveno = false
     @Published var vOkne = 0
     @Published var vOkneZname = false
+    @Published var smiKredity = false
     @Published var duvodOdhlaseni: String?
     @Published var prehledKdy: Date?
     @Published var pcSpi = false
@@ -132,6 +133,7 @@ final class Velin: ObservableObject {
         jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
         zastaveno = j.b("zastaveno") ?? false
         vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
+        smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false
     }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
     func obnovPracovniky() async { await napln(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) } }
@@ -315,15 +317,35 @@ final class Velin: ObservableObject {
         if ok { otazky.removeAll { $0.id == o.id } }
     }
     func schval(_ o: Otazka) async {
-        guard let telo = o.teloSchvaleni, let castka = o.castka else { return }
+        guard let veta = o.kPodpisu, let castka = o.castka, smiKredity else { return }
         guard !o.vyprsela(ted()) else { hlaska = "Žádost už vypršela, agent se musí zeptat znovu."; return }
-        if let chyba = await Zamek.overUtratu("Schválit \(castka)") { hlaska = chyba; return }
-        guard otazky.contains(o) else { hlaska = "Žádost se mezitím změnila. Podívej se na ni znovu."; return }
-        let ok = await akce {
-            do { try await posli("POST", "api/otazky/\(o.id)/odpoved", telo) }
-            catch Chyba.konflikt(let t) { hlaska = t ?? "Už odpovězeno jinde." }
+        let g = generace
+        let podpis: String
+        switch await KlicSchvaleni.podepis(veta, "Schválit \(castka)") {
+        case .podpis(let p): podpis = p
+        case .zruseno: hlaska = "Neschváleno."; return
+        case .chyba(let t): hlaska = t; return
         }
-        if ok { otazky.removeAll { $0.id == o.id } }
+        guard g == generace else { return }
+        guard otazky.contains(o), let telo = o.teloSchvaleni(podpis: podpis) else { hlaska = "Žádost se mezitím změnila. Podívej se na ni znovu."; return }
+        await vyrid(o, telo, "Schváleno: \(castka).", nejiste: "Nevím, jestli schválení došlo. Když žádost po připojení zmizí, prošlo.")
+    }
+    func zamitni(_ o: Otazka, _ poznamka: String) async {
+        guard o.oKreditech, o.kPodpisu != nil else { return }
+        await vyrid(o, ["text": Otazka.zamitnuti(poznamka)], "Zamítnuto, nic se neutratí.", nejiste: "Nevím, jestli zamítnutí došlo. Podívej se po připojení.")
+    }
+    private func vyrid(_ o: Otazka, _ telo: [String: Any], _ hotovo: String, nejiste: String) async {
+        var uloha = UIBackgroundTaskIdentifier.invalid
+        uloha = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(uloha); uloha = .invalid }
+        defer { if uloha != .invalid { UIApplication.shared.endBackgroundTask(uloha) } }
+        do {
+            try await posli("POST", "api/otazky/\(o.id)/odpoved", telo)
+            otazky.removeAll { $0.id == o.id }; hlaska = hotovo
+        }
+        catch is CancellationError { hlaska = nejiste }
+        catch Chyba.sit { hlaska = nejiste }
+        catch Chyba.konflikt(let t) { hlaska = (t ?? "Už odpovězeno jinde.") + ((t ?? "odpovězeno").contains("odpovězeno") ? " Jak to dopadlo, uvidíš v okně na PC." : "") }
+        catch { hlaska = error.localizedDescription }
         await obnovPrehled()
     }
     func over(_ d: Domena) async { if await akce({ try await posli("POST", "api/velin/zdravi/\(cast(d.id))/over") }) { await obnovPrehled() } }
@@ -381,7 +403,7 @@ final class Velin: ObservableObject {
         if volat, let s {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
-        Klicenka.smaz("token")
+        Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
         vycisti(); prihlasit = true
         if !volat { fronta = f }
     }
@@ -393,7 +415,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
+        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zalozka = .prehled; cil = nil; hlasOtevren = false

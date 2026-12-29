@@ -59,19 +59,29 @@ struct Zdravi {
 }
 
 struct Otazka: Identifiable, Equatable {
-    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?
     init?(_ j: J) {
         guard let i = j.i("id"), let t = j.s("text") else { return nil }
         id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = (j.d["kredity"] as? NSNumber)?.doubleValue ?? j.s("kredity").flatMap(Double.init); ucel = j.s("ucel")
+        if let k = kredity, !(k.isFinite && k >= 0 && k < 1_000_000) { kredity = nil }
+        proAgenta = j.s("pro_agenta").flatMap { $0.isEmpty ? nil : $0 }
         platiDo = j.cas("plati_do")
-        let smi = (j.b("schvalit_telefonem") ?? false) && (kredity ?? 0) > 0
-        vOkne = (j.b("jen_v_okne") ?? false) || ((kredity != nil || j.ma("kredity")) && !smi)
+        oKreditech = j.ma("kredity")
+        vOkne = (j.b("jen_v_okne") ?? false) || oKreditech
+        kPodpisu = nil
+        if let v = j.s("k_podpisu"), let k = kredity, k > 0, let u = ucel, !u.isEmpty, platiDo != nil {
+            let c = v.components(separatedBy: "|")
+            if c.count == 5, c[0] == "jarvis-kredity-v1", Int(c[1]) == i, Double(c[2]) == k, c[3] == j.s("plati_do"), !c[4].isEmpty { kPodpisu = v }
+        }
     }
-    var oKreditech: Bool { kredity != nil }
     func vyprsela(_ ted: Date) -> Bool { platiDo.map { $0 <= ted } ?? false }
-    var teloSchvaleni: [String: Any]? {
-        guard !vOkne, let k = kredity, k > 0 else { return nil }
-        return ["text": "Jo", "schvaleno": true, "overeno": "faceid", "kredity": k]
+    func teloSchvaleni(podpis: String) -> [String: Any]? {
+        guard kPodpisu != nil, let k = kredity, !podpis.isEmpty else { return nil }
+        return ["text": "Jo", "schvaleno": true, "kredity": k, "podpis": podpis]
+    }
+    static func zamitnuti(_ poznamka: String) -> String {
+        let p = poznamka.trimmingCharacters(in: .whitespacesAndNewlines)
+        return p.isEmpty ? "Ne" : "Ne. " + p
     }
     var castka: String? {
         kredity.map { $0 == $0.rounded() ? Cesky.pocet(Int($0), "kredit", "kredity", "kreditů") : "\($0)".replacingOccurrences(of: ".", with: ",") + " kreditu" }
