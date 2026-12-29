@@ -263,7 +263,7 @@ struct UpravaUkolu: View {
     private func zmeny(_ u: Ukol) -> [String: Any] {
         var z: [String: Any] = [:]
         if text != u.text { z["text"] = text }
-        if agent != u.agent { z["agent"] = agent }
+        if agent != u.agent { z["agent"] = agent.isEmpty ? "Jarvis" : agent }
         return z
     }
     private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { zavri() }; uklada = false } }
