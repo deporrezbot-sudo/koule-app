@@ -27,6 +27,9 @@ final class Velin: ObservableObject {
     @Published var zastavenoOd: Date?
     @Published var vystupyZmena = 0
     @Published var nejiste: [Int: String] = [:]
+    @Published var vyrizeno: [Int: String] = [:]
+    @Published var faceIdZmena = false
+    private(set) var galerieUlozena = false
     @Published var vOkne = 0
     @Published var vOkneZname = false
     @Published var smiKredity = false
@@ -137,7 +140,7 @@ final class Velin: ObservableObject {
         jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
         zastaveno = j.b("zastaveno") ?? false; zastavenoOd = zastaveno ? j.cas("zastaveno_od") : nil
         vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
-        smiKredity = (j.o("zarizeni").b("schvaluje_kredity") ?? false) && !KlicSchvaleni.zmeneno
+        smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false; faceIdZmena = smiKredity && KlicSchvaleni.zmeneno
     }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
     func obnovPracovniky() async { await napln(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) } }
@@ -158,6 +161,7 @@ final class Velin: ObservableObject {
             self[keyPath: kam] = Zdroj(data: cti(j), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false)
         }
         if let u = Uloziste.nacti("api/prehled") { let j = J(data: u.data); prevezmi(j); umi = []; nacteno = true; prehledKdy = j.cas("data_z") ?? u.kdy }
+        galerieUlozena = Uloziste.nacti("api/vystupy") != nil
         z(\.zdravi, "api/velin/zdravi", Zdravi.init)
         z(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } }
         z(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) }
@@ -316,12 +320,19 @@ final class Velin: ObservableObject {
     func odpovez(_ o: Otazka, _ text: String) async {
         guard !o.vOkne else { return }
         nejiste[o.id] = nil
-        let ok = await akce {
-            do { try await posli("POST", "api/otazky/\(o.id)/odpoved", ["text": text]) }
-            catch Chyba.konflikt(let t) { hlaska = t ?? "Už odpovězeno jinde." }
-            catch Chyba.sit { nejiste[o.id] = "Nevím, jestli odpověď „\(text)“ došla. Když došla, otázka po obnovení zmizí."; throw Chyba.sit }
+        do {
+            try await posli("POST", "api/otazky/\(o.id)/odpoved", ["text": text])
+            vyrizeno[o.id] = "Odpovězeno: \(text)"; otazky.removeAll { $0.id == o.id }
+            return
         }
-        if ok { otazky.removeAll { $0.id == o.id } } else { Task { await obnovPrehled() } }
+        catch is CancellationError { return }
+        catch Chyba.konflikt(let t) {
+            hlaska = (t ?? "Už odpovězeno jinde.") + " Tvoje „\(text)“ se nepočítá."
+            vyrizeno[o.id] = hlaska; nejiste[o.id] = hlaska
+        }
+        catch Chyba.sit { nejiste[o.id] = "Nevím, jestli odpověď „\(text)“ došla. Když došla, otázka po obnovení zmizí."; hlaska = nejiste[o.id] }
+        catch { hlaska = "Odpověď neodešla. " + error.localizedDescription; nejiste[o.id] = hlaska }
+        Task { await obnovPrehled() }
     }
     func schval(_ o: Otazka) async {
         guard let veta = o.kPodpisu, let castka = o.castka, smiKredity else { return }
@@ -331,7 +342,7 @@ final class Velin: ObservableObject {
         switch await KlicSchvaleni.podepis(veta, "Schválit \(castka)") {
         case .podpis(let p): podpis = p
         case .zruseno: hlaska = "Neschváleno."; return
-        case .chyba(let t): hlaska = t; return
+        case .chyba(let t): hlaska = t; nejiste[o.id] = t; return
         }
         guard g == generace else { return }
         guard otazky.contains(o), let telo = o.teloSchvaleni(podpis: podpis) else { hlaska = "Žádost se mezitím změnila. Podívej se na ni znovu."; return }
@@ -348,12 +359,12 @@ final class Velin: ObservableObject {
         defer { if uloha != .invalid { UIApplication.shared.endBackgroundTask(uloha) } }
         do {
             try await posli("POST", "api/otazky/\(o.id)/odpoved", telo)
-            otazky.removeAll { $0.id == o.id }; hlaska = hotovo
+            otazky.removeAll { $0.id == o.id }; hlaska = hotovo; vyrizeno[o.id] = hotovo
         }
         catch is CancellationError { hlaska = nejiste }
         catch Chyba.sit { hlaska = nejiste; self.nejiste[o.id] = nejiste }
-        catch Chyba.konflikt(let t) { hlaska = (t ?? "Už odpovězeno jinde.") + ((t ?? "odpovězeno").contains("odpovězeno") ? " Jak to dopadlo, uvidíš v okně na PC." : "") }
-        catch { hlaska = error.localizedDescription }
+        catch Chyba.konflikt(let t) { hlaska = (t ?? "Už odpovězeno jinde.") + ((t ?? "odpovězeno").contains("odpovězeno") ? " Jak to dopadlo, uvidíš v okně na PC." : ""); vyrizeno[o.id] = hlaska; self.nejiste[o.id] = hlaska }
+        catch { hlaska = "Neprošlo. " + error.localizedDescription; self.nejiste[o.id] = hlaska }
         Task { await obnovPrehled() }
     }
     func over(_ d: Domena) async { if await akce({ try await posli("POST", "api/velin/zdravi/\(cast(d.id))/over") }) { await obnovPrehled() } }
@@ -370,10 +381,11 @@ final class Velin: ObservableObject {
         if await akce({ try await posli("POST", "api/jarvis/zastav", telo) }) { await chat.obnov() }
     }
     func stop(_ zastavit: Bool) async {
-        var predano = true
-        if await akce({ predano = try await posli("POST", zastavit ? "api/stop" : "api/start", zastavit ? ["potvrzeno": true] : nil).b("predano") ?? true }) {
+        var predano = true, spi = false
+        if await akce({ let j = try await posli("POST", zastavit ? "api/stop" : "api/start", zastavit ? ["potvrzeno": true] : nil); predano = j.b("predano") ?? true; spi = j.b("pc_spi") ?? pcSpi }) {
             zastaveno = zastavit
-            if !predano { hlaska = zastavit ? "Zapsáno. PC spí, agenti na něm zůstanou stát i po zapnutí." : "Zapsáno. PC spí, agenti se rozjedou po zapnutí." }
+            if !predano, !spi { hlaska = "Zapsáno, ale PC to ještě nepotvrdilo. Agenti na něm můžou chvíli běžet dál." }
+            else if !predano { hlaska = zastavit ? "Zapsáno. PC spí, agenti na něm zůstanou stát i po zapnutí." : "Zapsáno. PC spí, agenti se rozjedou po zapnutí." }
             await obnovPrehled()
         }
     }
@@ -395,7 +407,12 @@ final class Velin: ObservableObject {
         if await !akce({ try await posli("PUT", "api/push/nastaveni", n.telo) }) { push.data = drive }
     }
     func vystup(_ id: String) async -> Vystup? {
-        (try? await nacti("api/vystupy?id=\(cast(id))", uloz: false))?.pole("vystupy").compactMap(Vystup.init).first { $0.id == id }
+        do {
+            let x = try await nacti("api/vystupy?id=\(cast(id))", uloz: false).pole("vystupy").compactMap(Vystup.init).first { $0.id == id }
+            if x == nil { hlaska = "Tahle věc už na serveru není." }
+            return x
+        } catch is CancellationError {} catch { hlaska = error.localizedDescription }
+        return nil
     }
     func soubor(_ v: Vystup) async throws -> URL {
         guard let s = spojeni else { throw Chyba.odhlaseno }
@@ -434,7 +451,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]
+        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zalozka = .prehled; cil = nil; hlasOtevren = false

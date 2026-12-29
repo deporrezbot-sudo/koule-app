@@ -9,7 +9,7 @@ struct OblastiView: View {
     var body: some View {
         NavigationStack(path: $cesta) {
             Group {
-            if v.oblasti.data == nil, v.umi.contains("vystupy") { Galerie(oblast: nil) } else {
+            if v.oblasti.data == nil, v.umi.contains("vystupy") || (!v.spojeno && v.galerieUlozena) { Galerie(oblast: nil) } else {
             Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", obnov: { await v.obnovOblasti() }) { o in
                 VStack(spacing: 0) {
                     ForEach(o) { x in
@@ -28,8 +28,7 @@ struct OblastiView: View {
     private func cil() {
         guard case .vystup(let id)? = v.cil else { return }
         v.cil = nil
-        Task { vystup = await v.vystup(id)
-            if vystup == nil { v.hlaska = v.spojeno ? "Tahle věc už na serveru není." : "Bez spojení to nejde ukázat." } }
+        Task { vystup = await v.vystup(id) }
     }
     private func radek(_ o: Oblast) -> some View {
         HStack(spacing: 14) {
@@ -101,15 +100,18 @@ struct Galerie: View {
     @EnvironmentObject var v: Velin
     @State private var z = Zdroj<[Vystup]>()
     @State private var dal = false
+    @State private var cte = false
+    @State private var znovu = false
     @State private var otevreny: Vystup?
     private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
     var body: some View {
         Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
-            if oblast == nil, agenti.count > 1 {
+            if oblast == nil, agenti.count > 1 || !agent.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
             }
             let vse = agent.isEmpty ? nactene : nactene.filter { $0.agent == agent }
+            if vse.isEmpty { Poznamka("Od něj tu teď nic není.") }
             let skupina = { (x: Vystup) in x.projekt ?? (oblast == nil ? x.cas.map { Cas.den($0, v.ted()) } : nil) ?? "Ostatní" }
             let projekty = vse.map(skupina).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             ForEach(projekty, id: \.self) { p in
@@ -120,15 +122,24 @@ struct Galerie: View {
         }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
         .onChange(of: v.vystupyZmena) { Task { await nacti() } }
+        .onChange(of: v.spojeno) { _, je in if je { Task { await nacti() } } }
         .onAppear { if z.data == nil, let u = Uloziste.nacti(cesta) { z = Zdroj(data: J(data: u.data).pole("vystupy").compactMap(Vystup.init), kdy: u.kdy) } }
     }
     private var cesta: String { "api/vystupy" + (oblast.map { "?oblast=" + v.cast($0) } ?? "") }
     private func nacti(pred: String? = nil) async {
+        guard !cte else { if pred == nil { znovu = true }; return }
+        cte = true
+        defer { cte = false; if znovu { znovu = false; Task { await nacti() } } }
         do {
             let j = try await v.nacti(cesta + (pred.map { (oblast == nil ? "?" : "&") + "pred=" + v.cast($0) } ?? ""), uloz: pred == nil)
             let n = j.pole("vystupy").compactMap(Vystup.init)
-            let mame = pred == nil ? [] : (z.data ?? [])
-            z = Zdroj(data: mame + n.filter { x in !mame.contains { $0.id == x.id } }, kdy: j.cas("data_z") ?? v.ted(), pcSpi: j.b("pc_spi") ?? false); dal = j.b("starsi") ?? false
+            let mame = z.data ?? [], jsouStarsi = j.b("starsi") ?? false
+            let nove: [Vystup]
+            if pred == nil {
+                let s = Vystup.sluc(mame, prvni: n)
+                nove = s.data; if !s.navazuje || s.data.count == n.count { dal = jsouStarsi }
+            } else { nove = mame + n.filter { x in !mame.contains { $0.id == x.id } }; dal = jsouStarsi }
+            z = Zdroj(data: nove, kdy: j.cas("data_z") ?? v.ted(), pcSpi: j.b("pc_spi") ?? false)
         } catch is CancellationError {} catch Chyba.neumi { z = Zdroj(neumi: true) } catch { z.chyba = error.localizedDescription }
     }
 }
@@ -164,6 +175,7 @@ struct Prohlizec: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
     @State private var soubor: URL?
+    @State private var obrazek: UIImage?
     @State private var chyba = ""
     @State private var prehravac: AVPlayer?
     @State private var pripominka = ""
@@ -174,20 +186,21 @@ struct Prohlizec: View {
                     switch vystup.druh {
                     case "video": VideoPlayer(player: prehravac)
                     case "pdf": PdfView(url: soubor)
-                    case "obrazek": if let i = UIImage(contentsOfFile: soubor.path) { Zvetseni { Image(uiImage: i).resizable().scaledToFit() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
+                    case "obrazek": if let i = obrazek { Zvetseni { Image(uiImage: i).resizable().scaledToFit() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
                     default: Prazdno(znak: "doc", text: vystup.nazev)
                     }
                 } else if !chyba.isEmpty {
-                    VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba) }
+                    VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko()) } }
                 }
-                else { ProgressView("Stahuji…") }
+                else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Barva.pozadi)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
-                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) { ScrollView { KartaOtazky(o: o, uVystupu: true) }.frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true) }
+                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) { ScrollView { KartaOtazky(o: o).id(o.id) }.frame(maxHeight: 260).fixedSize(horizontal: false, vertical: true) }
+                    else if let i = vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
                     HStack {
                         TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
                         Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -200,15 +213,21 @@ struct Prohlizec: View {
                 ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
             }
         }
-        .task {
-            if let p = vystup.souborPryc { chyba = p; return }
-            do { let u = try await v.soubor(vystup); if vystup.druh == "video" { prehravac = AVPlayer(url: u) }; soubor = u }
-            catch is CancellationError {} catch { chyba = error.localizedDescription }
-        }
+        .task { await stahni() }
         .onDisappear { prehravac?.pause() }
     }
+    private func stahni() async {
+        if let p = vystup.souborPryc { chyba = p; return }
+        chyba = ""
+        do {
+            let u = try await v.soubor(vystup)
+            if vystup.druh == "video" { prehravac = AVPlayer(url: u) }
+            if vystup.druh == "obrazek" { obrazek = UIImage(contentsOfFile: u.path) }
+            soubor = u
+        } catch is CancellationError {} catch { chyba = error.localizedDescription }
+    }
     private func posli() {
-        let t = pripominka.trimmingCharacters(in: .whitespacesAndNewlines), co = "„\(vystup.popis)“ (\(vystup.nazev.isEmpty ? vystup.id : vystup.nazev))"
+        let t = pripominka.trimmingCharacters(in: .whitespacesAndNewlines), co = "„\(vystup.popis)“ (výstup č. \(vystup.id)\((vystup.soubor ?? (vystup.nazev.isEmpty ? nil : vystup.nazev)).map { ", soubor " + $0 } ?? ""))"
         if let a = vystup.agent, v.umi.contains("agent"), v.psatelni.contains(a) { _ = v.zarad("Připomínka k \(co): \(t)", kontext: "agent:" + a) }
         else { _ = v.zarad("Připomínka k ukázce \(co)\(vystup.agent.map { ", dělal ji \($0)" } ?? ""), předej ji prosím: \(t)", kontext: "jarvis") }
         pripominka = ""; v.hlaska = "Připomínka odchází."

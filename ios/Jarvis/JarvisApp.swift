@@ -45,16 +45,8 @@ struct Koren: View {
             PraceView().tabItem { Label("Práce", systemImage: "checklist") }.tag(Zalozka.prace).badge(v.cekaNaTebe)
             NastaveniView().tabItem { Label("Nastavení", systemImage: "gearshape") }.tag(Zalozka.nastaveni)
         }
-        .overlay(alignment: .top) {
-            if let h = v.hlaska {
-                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, 6)
-                    .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
-                    .task(id: h) { try? await Task.sleep(nanoseconds: 5_000_000_000); if v.hlaska == h { v.hlaska = nil } }
-            }
-        }
-        .animation(.default, value: v.hlaska)
         .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
-        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().environmentObject(v).zakryt() }
+        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt().environmentObject(v) }
     }
     @ViewBuilder private var hlas: some View {
         HlasView(v).environmentObject(v)
@@ -79,4 +71,17 @@ private struct Zakryti: ViewModifier {
         content.overlay { if faze != .active { Barva.pozadi.ignoresSafeArea().overlay { Znacka().scaleEffect(2.5) } } }
     }
 }
-extension View { func zakryt() -> some View { modifier(Zakryti()) } }
+private struct Hlaska: ViewModifier {
+    @EnvironmentObject var v: Velin
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .top) {
+            if let h = v.hlaska {
+                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, 6)
+                    .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: h) { try? await Task.sleep(nanoseconds: 5_000_000_000); if v.hlaska == h { v.hlaska = nil } }
+            }
+        }
+        .animation(.default, value: v.hlaska)
+    }
+}
+extension View { func zakryt() -> some View { modifier(Hlaska()).modifier(Zakryti()) } }

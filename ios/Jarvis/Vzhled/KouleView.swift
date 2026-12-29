@@ -59,8 +59,13 @@ struct KouleView: UIViewRepresentable {
 
     final class Koordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let ovladac: KouleOvladac
+        private var ztrat = 0
         init(_ o: KouleOvladac) { ovladac = o }
-        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { ovladac.nakresleno() }
+        func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+            guard m.body as? String == "ztraceno" else { ovladac.nakresleno(); return }
+            ovladac.spadlo()
+            if ztrat < 3 { ztrat += 1; m.webView?.reload() }
+        }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ovladac.hotovo() }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { ovladac.spadlo(); webView.reload() }
     }

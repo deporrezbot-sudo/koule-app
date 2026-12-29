@@ -8,7 +8,7 @@ enum KlicSchvaleni {
     private static func znacka(_ id: String) -> Data { Data((Soukrome.klicenka + ".schvaleni." + id).utf8) }
 
     static var duvod: String {
-        get { zmeneno ? "Face ID se v iPhonu změnilo, starý klíč už neplatí. Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : UserDefaults.standard.string(forKey: "klic_duvod") ?? "" }
+        get { UserDefaults.standard.string(forKey: "klic_duvod") ?? "" }
         set { UserDefaults.standard.set(newValue, forKey: "klic_duvod") }
     }
 
@@ -18,6 +18,7 @@ enum KlicSchvaleni {
         return c.evaluatedPolicyDomainState
     }
     private static func zapisTvar() { UserDefaults.standard.set(tvar, forKey: "klic_tvar") }
+    static let vetaZmena = "Face ID se v iPhonu možná změnilo. Když schválení neprojde: Nastavení → Přihlásit znovu, kódem z okna Kanceláře."
     static var zmeneno: Bool {
         guard let stary = UserDefaults.standard.data(forKey: "klic_tvar"), let novy = tvar else { return false }
         return stary != novy

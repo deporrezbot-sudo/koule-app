@@ -6,6 +6,7 @@ struct PraceView: View {
     @State private var uprava: Ukol?
     @State private var agent: Agent?
     @State private var hotove = false
+    @State private var vystup: Vystup?
 
     var body: some View {
         NavigationStack {
@@ -18,7 +19,7 @@ struct PraceView: View {
                         else if v.cekaNaTebe == 0, !v.zkuseno { Karta { Text("Připojuji se…").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Žádná otázka. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
-                        ForEach(v.otazky) { KartaOtazky(o: $0).id("o\($0.id)") }
+                        ForEach(v.otazky) { KartaOtazky(o: $0, otevri: { vystup = await v.vystup($0) }).id("o\($0.id)") }
                         if v.vOkne > 0 { Karta { Label("Jen v okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
                         ukoly
                         lide
@@ -32,12 +33,13 @@ struct PraceView: View {
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
             .navigationDestination(item: $agent) { a in
-                ChatView(chat: v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
+                ChatView(chat: a.jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
                     .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(Barva.plocha) }
             }
         }
         .task { await v.obnovPracovniky() }
         .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt() }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
         .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt() }
     }
     private func cil(_ p: ScrollViewProxy) {
@@ -45,7 +47,7 @@ struct PraceView: View {
         switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), true { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
         case .ukol(let i)?: kam = "u\(i)"; hotove = true; if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
         default: return }
-        v.cil = nil; agent = nil; uprava = nil; novy = false
+        v.cil = nil; agent = nil; uprava = nil; vystup = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
     }
 
@@ -125,8 +127,7 @@ extension Cas { static func stejnyDen(_ a: Date, _ b: Date) -> Bool { dnu(od: a,
 
 struct KartaOtazky: View {
     let o: Otazka
-    var uVystupu = false
-    @State private var vystup: Vystup?
+    var otevri: ((String) async -> Void)?
     @State private var otevira = false
     @EnvironmentObject var v: Velin
     @State private var vlastni = false
@@ -138,12 +139,11 @@ struct KartaOtazky: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
                 TextOdpovedi(text: o.text).font(.callout)
-                if !uVystupu, let id = o.vystupId {
-                    Button { otevira = true; Task { vystup = await v.vystup(id); otevira = false; if vystup == nil { v.hlaska = v.spojeno ? "Tahle věc už na serveru není." : "Bez spojení to nejde ukázat." } } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "play.rectangle") }
+                if let otevri, let id = o.vystupId {
+                    Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "play.rectangle") }
                         .buttonStyle(Tlacitko()).disabled(otevira)
-                        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
                 }
-                if let n = v.nejiste[o.id] { Label(n, systemImage: "questionmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
+                if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
                 if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                 if o.oKreditech { kredity }
                 else if o.vOkne { Label("Vyřiď v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
@@ -165,6 +165,7 @@ struct KartaOtazky: View {
         if !prosla, o.kPodpisu == nil || !v.smiKredity { Label("Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
         if o.kPodpisu != nil {
             if !v.smiKredity, !prosla { Text(KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.caption).foregroundStyle(Barva.slabsi) }
+            if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.caption).foregroundStyle(Barva.pozor) }
             Zalomeni {
                 if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: true)).disabled(prosla) }
                 Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko())

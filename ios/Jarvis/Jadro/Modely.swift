@@ -116,7 +116,7 @@ struct Ukol: Identifiable, Equatable {
         id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("pro") ?? j.s("kdo") ?? ""
         stav = j.s("stav").flatMap { $0.hasPrefix("hotov") || $0.hasPrefix("zrus") ? $0 : nil } ?? j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc"); naCo = j.s("ceka_na") != nil
     }
-    var proc: String? { cekaNa.map { (naCo ? "čeká na: " : "") + $0 } }
+    var proc: String? { cekaNa.map { (naCo ? "čeká na: " : $0.hasPrefix("na ") ? "čeká " : "") + $0 } }
     var zruseny: Bool { stav.hasPrefix("zrus") }
     var hotovy: Bool { stav.hasPrefix("hotov") || zruseny }
 }
@@ -132,17 +132,22 @@ struct Oblast: Identifiable, Equatable {
 
 struct Vystup: Identifiable, Equatable {
     var id: String, oblast: String?, projekt: String?, popis: String, nazev: String, mime: String, nahled: String?, disk: URL?, cas: Date?, agent: String?
-    var sirka: Int?, vyska: Int?, delka: Int?, otazkaId: Int?, stavSouboru: String?, rozhodnuti: String?, cekaNaTebe: Bool, soubor: String?
+    var sirka: Int?, vyska: Int?, delka: Int?, otazkaId: Int?, stavSouboru: String?, rozhodnuti: String?, cekaNaTebe: Bool, soubor: String?, velikost: Int?
     init?(_ j: J) {
         guard let i = j.s("id") else { return nil }
         id = i; oblast = j.s("oblast"); projekt = j.s("projekt"); nazev = j.s("nazev") ?? ""; popis = j.s("popis") ?? nazev
         mime = j.s("mime") ?? ""; nahled = j.s("nahled"); cas = j.cas("cas"); agent = j.s("agent")
         sirka = j.i("sirka"); vyska = j.i("vyska"); delka = (j.d["delka_s"] as? NSNumber).map { Int($0.doubleValue.rounded()) }
-        otazkaId = j.i("otazka_id"); stavSouboru = j.s("stav_souboru"); soubor = j.s("soubor")
+        otazkaId = j.i("otazka_id"); stavSouboru = j.s("stav_souboru"); soubor = j.s("soubor"); velikost = j.i("velikost")
         let druhStavu = j.o("stav").s("druh") ?? j.s("stav")
         cekaNaTebe = druhStavu == "ceka"; rozhodnuti = druhStavu == "rozhodnuto" ? j.o("stav").s("odpoved") ?? "rozhodnuto" : nil
         disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
+    static func sluc(_ mame: [Vystup], prvni: [Vystup]) -> (data: [Vystup], navazuje: Bool) {
+        guard let p = prvni.last, let i = mame.firstIndex(where: { $0.id == p.id }) else { return (prvni, false) }
+        return (prvni + mame[(i + 1)...], true)
+    }
+    var mega: String? { velikost.flatMap { $0 >= 1_000_000 ? "\($0 / 1_000_000) MB" : nil } }
     var stopaz: String? { druh == "video" ? delka.map { "\($0 / 60):" + String(format: "%02d", $0 % 60) } : nil }
     var souborPryc: String? { stavSouboru == "chybi" ? "Soubor už na PC není." : stavSouboru == "zmenen" ? "Soubor agent mezitím přepsal novou verzí." : nil }
     var druh: String { mime.hasPrefix("image/") ? "obrazek" : mime.hasPrefix("video/") ? "video" : mime == "application/pdf" ? "pdf" : "jine" }
