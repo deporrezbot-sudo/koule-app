@@ -182,6 +182,7 @@ struct Prohlizec: View {
     @State private var pripominka = ""
     @State private var pisePripominku = false
     @State private var cela = false
+    @State private var celyPopis = false
     @State private var vyska: CGFloat = 200
     private var ceka: Otazka? { v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } }
     var body: some View {
@@ -195,10 +196,10 @@ struct Prohlizec: View {
                     if !cela, vyska > strop + 1 { Label(ceka == nil ? "Níž je toho víc, posuň." : "Možnosti pokračují níž, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity).padding(.vertical, 8) }
                 }
             }
-            .background(Barva.pozadi)
+            .background(Barva.pozadi).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Zavřít") { zavri() } }
-                ToolbarItem(placement: .principal) { Button(cela ? (ceka == nil ? "Zpět" : "Zpět k otázce") : "Zvětšit") { withAnimation { cela.toggle() } }.fontWeight(.semibold) }
+                ToolbarItem(placement: .principal) { Button(cela ? (ceka == nil ? "Zpět" : "Zpět k otázce") : "Celá obrazovka") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); withAnimation { cela.toggle() } }.fontWeight(.semibold) }
                 ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
             }
         }
@@ -220,13 +221,13 @@ struct Prohlizec: View {
     }
     private var panel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Cesky.nelamat(vystup.popis)).font(.subheadline).lineLimit(ceka == nil ? nil : 1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(Cesky.nelamat(vystup.popis)).font(.subheadline).lineLimit(ceka == nil || celyPopis ? nil : 1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { celyPopis.toggle() }
             if let o = ceka { KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id } }
             else {
                 if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
                 if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
             }
-            if ceka != nil, !pisePripominku { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
+            if ceka != nil, !pisePripominku, pripominka.isEmpty { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
             else {
                 HStack {
                     TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))

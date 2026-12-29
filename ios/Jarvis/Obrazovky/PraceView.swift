@@ -254,9 +254,9 @@ struct UpravaUkolu: View {
                 }
                 if let ukol, !ukol.hotovy { Button("Označit jako hotový") { hotovo = true }.disabled(uklada)
                         .confirmationDialog("Je úkol hotový?", isPresented: $hotovo, titleVisibility: .visible) {
-                            Button("Ano, je hotový") { uloz { await v.zmenUkol(ukol, zmeny(ukol).merging(["stav": "hotovo"]) { _, b in b }) } }
+                            Button("Ano, je hotový") { uloz { await v.zmenUkol(ukol, zmeny(ukol).filter { $0.key == "text" }.merging(["stav": "hotovo"]) { _, b in b }) } }
                             Button("Zpět", role: .cancel) {}
-                        } message: { Text("Vrátit mezi rozdělané ho z telefonu nejde.") }
+                        } message: { Text("Vrátit mezi rozdělané ho z telefonu nejde." + (agent != ukol.agent ? " Změna v poli Kdo se neuloží." : "")) }
                     Button("Zrušit úkol", role: .destructive) { zrusit = true }.disabled(uklada)
                         .confirmationDialog("Zrušit úkol?", isPresented: $zrusit, titleVisibility: .visible) {
                             Button("Zrušit úkol", role: .destructive) { uloz { await v.zmenUkol(ukol, ["stav": "zruseno"]) } }
