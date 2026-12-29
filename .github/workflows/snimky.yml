@@ -1,0 +1,63 @@
+name: snimky
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  snimky:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rezim: [light, dark, velke]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+      - name: Konfigurace
+        env:
+          SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
+          SNIMKY_TGZ: ${{ secrets.SNIMKY_TGZ }}
+        run: |
+          [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
+          printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
+          printf '%s' "$SNIMKY_TGZ" | base64 --decode | tar -xz -C ios/Jarvis
+      - run: brew install xcodegen >/dev/null
+      - name: Build pro simulátor
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodegen generate >/dev/null
+          xcodebuild -project Jarvis.xcodeproj -scheme Jarvis -sdk iphonesimulator -configuration Debug SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG UKAZKA" \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > /tmp/b.log 2>&1 \
+            || { grep -E "error:" /tmp/b.log | grep -v Soukrome | sed -E 's#^.*/ios/##' | cut -c1-160 | head -40; exit 1; }
+      - name: Snímky
+        working-directory: ios
+        env:
+          REZIM: ${{ matrix.rezim }}
+          IPA_KLIC: ${{ secrets.IPA_KLIC }}
+        run: |
+          [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí IPA_KLIC"; exit 1; }
+          A=cz.example.jarvis
+          ZAR=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          [ -n "$ZAR" ] || ZAR=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
+          xcrun simctl install "$ZAR" build/Build/Products/Debug-iphonesimulator/Jarvis.app
+          xcrun simctl status_bar "$ZAR" override --time 12:10 --batteryState charged --batteryLevel 100 || true
+          VSE="prihlaseni prehled jede vypadek domena chat fronta oblasti oblast galerie neumi prace nastaveni kalendar email rutiny ucty hlas zamek"
+          if [ "$REZIM" = velke ]; then xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="prehled chat prace nastaveni ucty"
+          else xcrun simctl ui "$ZAR" appearance "$REZIM"; fi
+          mkdir -p snimky
+          xcrun simctl launch "$ZAR" $A -ukazka prehled >/dev/null; sleep 12; xcrun simctl terminate "$ZAR" $A || true
+          for co in $VSE; do
+            xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null; sleep 6
+            xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
+            xcrun simctl terminate "$ZAR" $A || echo "spadla: $co"
+          done
+          tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
+          rm -rf snimky build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: snimky-${{ matrix.rezim }}
+          path: ios/snimky.enc
+          retention-days: 1
