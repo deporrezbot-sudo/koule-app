@@ -20,6 +20,9 @@ enum Barva {
     static let chyba = dve(0xc9202c, 0xff6b6b)
     static let nevim = dve(0x5c5f6b, 0xa3a5b0)
 
+    static let pozorPlna = dve(0xd97706, 0xffb547)
+    static func plna(_ s: StavKarty) -> Color { s == .pozor ? pozorPlna : stavu(s) }
+
     static func stavu(_ s: StavKarty) -> Color { switch s { case .ok: return ok; case .pozor: return pozor; case .chyba: return chyba; case .nevim: return nevim } }
     static func svetla(_ t: String?) -> Bool {
         guard let c = hex(t) else { return false }
@@ -220,7 +223,7 @@ struct Tlacitko: ButtonStyle {
         @Environment(\.isEnabled) private var jde
         var body: some View {
             c.label.font(.callout.weight(.semibold)).multilineTextAlignment(.center)
-                .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: s.siroke ? .infinity : nil, minHeight: s.vyska)
+                .padding(.horizontal, s.siroke ? 10 : 16).padding(.vertical, 8).frame(maxWidth: s.siroke ? .infinity : nil, minHeight: s.vyska)
                 .foregroundStyle(!jde ? Barva.slabsi : s.hlavni ? Barva.naBarve : Barva.text)
                 .background(jde && s.hlavni ? Barva.akcent : s.naPozadi ? Barva.plocha : Barva.plocha2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .opacity(c.isPressed ? 0.6 : 1)

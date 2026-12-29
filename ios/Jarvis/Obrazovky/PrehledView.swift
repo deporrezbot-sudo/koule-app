@@ -57,6 +57,9 @@ struct PrehledView: View {
             } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
             else {
                 if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
+                if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
+                    NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
+                }
                 if let p = pod(s) { drobne(p) }
                 if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
             }
@@ -80,7 +83,7 @@ struct PrehledView: View {
         let dalsich = v.cekaNaTebe - (v.otazky.isEmpty ? 0 : 1)
         if dalsich > 0 {
             Button { v.zalozka = .prace } label: {
-                Karta { radek("hand.raised.fill", Barva.pozor, "\((2...4).contains(dalsich) ? "Čekají" : "Čeká") na tebe \(v.otazky.isEmpty ? "" : "ještě ")\(Cesky.pocet(dalsich, "věc", "věci", "věcí"))", v.otazky.isEmpty ? "Vyřídit jde v okně na PC." : nil) }
+                Karta { radek("hand.raised.fill", Barva.pozorPlna, "\((2...4).contains(dalsich) ? "Čekají" : "Čeká") na tebe \(v.otazky.isEmpty ? "" : "ještě ")\(Cesky.pocet(dalsich, "věc", "věci", "věcí"))", v.otazky.isEmpty ? "Vyřídit jde v okně na PC." : nil) }
             }.buttonStyle(.plain)
         }
     }
@@ -94,7 +97,7 @@ struct PrehledView: View {
 
     @ViewBuilder private var platby: some View {
         ForEach(v.ucty.data?.filter { $0.platba.map { (0...3).contains(Cas.dnu(od: v.ted(), do: $0)) } ?? false } ?? []) { u in
-            NavigationLink(value: Sekce.ucty) { Karta { radek("creditcard.fill", Barva.pozor, u.sluzba, u.platba.map { "Platba \(Cas.den($0, v.ted()).lowercased())" }) } }.buttonStyle(.plain)
+            NavigationLink(value: Sekce.ucty) { Karta { radek("creditcard.fill", Barva.pozorPlna, u.sluzba, u.platba.map { "Platba \(Cas.den($0, v.ted()).lowercased())" }) } }.buttonStyle(.plain)
         }
     }
 
@@ -138,7 +141,7 @@ struct RadekDomeny: View {
     var body: some View {
         let t = d.ztisena(ted)
         HStack(alignment: .center, spacing: 12) {
-            Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.stavu(s))
+            Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.plna(s))
             VStack(alignment: .leading, spacing: 2) {
                 Text(d.nazev).font(.body.weight(.medium))
                 Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
