@@ -33,11 +33,6 @@ struct PrehledView: View {
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .task { await v.obnovUcty() }
         .animation(.default, value: prvni?.id)
-        .task(id: prvni?.id) {
-            let id = prvni?.id
-            if odemcena != nil, id != nil, odemcena != id { do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return } }
-            odemcena = id
-        }
         .onChange(of: v.zavriListy) { vystup = nil }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
@@ -88,7 +83,11 @@ struct PrehledView: View {
 
     private var prvni: Otazka? { v.otazky.first { $0.jdeVyridit(v.ted()) } ?? v.otazky.first }
     @ViewBuilder private var cekaNaTebe: some View {
-        if let o = prvni { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).id(o.id).transition(.opacity)
+        if let o = prvni { KartaOtazky(o: o, otevri: { let z = v.zavriListy, x = await v.vystup($0); if z == v.zavriListy { vystup = x } }).transition(.opacity)
+                .task {
+                    if odemcena != nil, odemcena != o.id { do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return } }
+                    odemcena = o.id
+                }.id(o.id)
                 .disabled(odemcena != o.id)
         }
         let dalsich = v.cekaNaTebe - (v.otazky.isEmpty ? 0 : 1)

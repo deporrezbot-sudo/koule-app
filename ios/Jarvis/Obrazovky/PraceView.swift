@@ -19,7 +19,7 @@ struct PraceView: View {
                         else if v.cekaNaTebe == 0, !v.zkuseno { Karta { Text("Připojuji se…").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Žádná otázka. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
-                        ForEach(v.otazky) { KartaOtazky(o: $0, otevri: { vystup = await v.vystup($0) }).id("o\($0.id)") }
+                        ForEach(v.otazky) { KartaOtazky(o: $0, otevri: { let z = v.zavriListy, x = await v.vystup($0); if z == v.zavriListy { vystup = x } }).id("o\($0.id)") }
                         if v.vOkne > 0 { Karta { Label("Jen v okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
                         ukoly
                         lide
@@ -255,6 +255,7 @@ struct PotvrzeniUtraty: View {
             .background(Barva.list).navigationTitle("Schválit útratu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zpět") { zavri() }.disabled(posila) } }
         }
+        .onChange(of: v.zavriListy) { if !posila { zavri() } }
         .interactiveDismissDisabled(posila)
         .presentationDetents([.medium, .large]).presentationBackground(Barva.list)
     }
@@ -301,18 +302,20 @@ struct UpravaUkolu: View {
             .scrollContentBackground(.hidden).background(Barva.list)
             .navigationTitle(ukol.map { "Úkol č. \($0.id)" } ?? "Nový úkol").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { v.koncepty[koncept] = nil; zavri() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { let z = zmeny(ukol); return z.isEmpty ? true : await v.zmenUkol(ukol, z) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent, klic: klic) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Barva.list)
-        .onAppear { text = ukol?.text ?? ""; agent = ukol?.agent ?? "" }
+        .onAppear { text = v.koncepty[koncept] ?? ukol?.text ?? ""; agent = ukol?.agent ?? "" }
+        .onChange(of: text) { if !uklada { v.koncepty[koncept] = text == (ukol?.text ?? "") ? nil : text } }
     }
+    private var koncept: String { "ukol\(ukol?.id ?? 0)" }
     private func zmeny(_ u: Ukol) -> [String: Any] {
         var z: [String: Any] = [:]
         if text != u.text { z["text"] = text }
         if agent != u.agent { z["agent"] = agent.isEmpty ? "Jarvis" : agent }
         return z
     }
-    private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { zavri() }; uklada = false } }
+    private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { v.koncepty[koncept] = nil; zavri() }; uklada = false } }
 }

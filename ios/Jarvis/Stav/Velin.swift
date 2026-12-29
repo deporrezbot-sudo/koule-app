@@ -28,6 +28,7 @@ final class Velin: ObservableObject {
     }
     @Published private(set) var otazkySePosunuly = false
     private var uklidZamku: Task<Void, Never>?
+    var koncepty: [String: String] = [:]
     @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
@@ -478,7 +479,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        zalozka = .prehled; cil = nil; hlasOtevren = false
+        zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]
     }
 
     func otevri(_ u: URL) {
@@ -492,10 +493,12 @@ final class Velin: ObservableObject {
         case .vystup: zalozka = .oblasti
         default: zalozka = .prehled
         }
-        let g = generace
+        let g = generace, zacatek = Date()
         Task {
             if case .zprava = o { await jarvis.obnov() }
             await obnovPrehled()
+            let zbyva = 0.6 - Date().timeIntervalSince(zacatek)
+            if zbyva > 0 { try? await Task.sleep(nanoseconds: UInt64(zbyva * 1_000_000_000)) }
             if g == generace { cil = o }
         }
     }

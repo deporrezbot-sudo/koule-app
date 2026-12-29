@@ -210,6 +210,7 @@ struct Prohlizec: View {
                 ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
             }
         }
+        .onAppear { if let k = v.koncepty["vystup" + vystup.id] { pripominka = k; pisePripominku = true } }
         .task { await stahni() }
         .onDisappear { prehravac?.pause() }
     }
@@ -246,7 +247,7 @@ struct Prohlizec: View {
             else {
                 HStack {
                     TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .onChange(of: pripominka) { if !pripominka.isEmpty { pisePripominku = true } }
+                        .onChange(of: pripominka) { v.koncepty["vystup" + vystup.id] = pripominka.isEmpty ? nil : pripominka; if !pripominka.isEmpty { pisePripominku = true } }
                     Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if ceka != nil { Text("Připomínka se jen pošle agentovi, otázka zůstane otevřená.").font(.caption).foregroundStyle(Barva.slabsi) }
@@ -268,7 +269,7 @@ struct Prohlizec: View {
         let t = pripominka.trimmingCharacters(in: .whitespacesAndNewlines), co = "„\(vystup.popis)“ (výstup č. \(vystup.id)\((vystup.soubor ?? (vystup.nazev.isEmpty ? nil : vystup.nazev)).map { ", soubor " + $0 } ?? ""))"
         if let a = vystup.agent, v.umi.contains("agent"), v.psatelni.contains(a) { _ = v.zarad("Připomínka k \(co): \(t)", kontext: "agent:" + a) }
         else { _ = v.zarad("Připomínka k ukázce \(co)\(vystup.agent.map { ", dělal ji \($0)" } ?? ""), předej ji prosím: \(t)", kontext: "jarvis") }
-        pripominka = ""; v.hlaska = "Připomínka odchází."
+        pripominka = ""; v.koncepty["vystup" + vystup.id] = nil; v.hlaska = "Připomínka odchází."
         zavri()
     }
 }
