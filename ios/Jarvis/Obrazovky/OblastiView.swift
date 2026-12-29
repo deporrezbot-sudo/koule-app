@@ -16,7 +16,7 @@ struct OblastiView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top) { if v.oblasti.neumi { DnesniUkazky() } }
+            .safeAreaInset(edge: .top) { if v.oblasti.data == nil { DnesniUkazky() } }
             .navigationDestination(for: String.self) { OblastView(id: $0) }
         }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
@@ -25,7 +25,8 @@ struct OblastiView: View {
     private func cil() {
         guard case .vystup(let id)? = v.cil else { return }
         v.cil = nil
-        Task { if let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false) { vystup = j.pole("vystupy").compactMap(Vystup.init).first { $0.id == id } } }
+        Task { if let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false) { vystup = j.pole("vystupy").compactMap(Vystup.init).first { $0.id == id } }
+            if vystup == nil { v.hlaska = v.spojeno ? "Tahle věc už na serveru není." : "Bez spojení to nejde ukázat." } }
     }
     private func radek(_ o: Oblast) -> some View {
         HStack(spacing: 14) {
@@ -45,18 +46,25 @@ struct OblastiView: View {
 private struct DnesniUkazky: View {
     @EnvironmentObject var v: Velin
     @State private var u: [Vystup] = []
+    @State private var kdy: Date?
+    @State private var cerstve = false
     @State private var otevreny: Vystup?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !u.isEmpty {
                 Nadpis("Naposledy ukázali agenti")
-                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(u) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).frame(width: 150) }.buttonStyle(.plain) } } }
+                if !cerstve, let kdy { StaraData(kdy: kdy) }
+                ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 10) { ForEach(u) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).frame(width: 150) }.buttonStyle(.plain) } } }
             }
         }
         .padding(.horizontal, 16).background(Barva.pozadi)
-        .task { if let j = try? await v.nacti("api/ukazky") { u = j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() } }
+        .task(id: v.spojeno) {
+            if u.isEmpty, let s = Uloziste.nacti("api/ukazky") { u = Self.cti(J(data: s.data)); kdy = s.kdy }
+            if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true } else { cerstve = false }
+        }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
     }
+    private static func cti(_ j: J) -> [Vystup] { j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() }
 }
 
 struct OblastView: View {

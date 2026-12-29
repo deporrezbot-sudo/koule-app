@@ -49,11 +49,11 @@ final class Chat: ObservableObject, Identifiable {
         let jsouStarsi = j.b("starsi") ?? false
         let navazuje = Rozhovor.bezDiry(zpravy, nove, starsi: jsouStarsi)
         if navazuje.isEmpty { starsi = jsouStarsi }
-        zpravy = Rozhovor.sluc(navazuje, nove, nejvys: max(200, navazuje.count))
+        zpravy = Rozhovor.sluc(navazuje, nove, nejvys: max(200, navazuje.count + nove.count))
+        if let na = j.s("tah_konec_na"), let jak = j.s("tah_konec") { konce[na] = jak }
         guard !zUloziste else { return }
         nacteno = true
         pracuje = j.b(Soukrome.klicPise) ?? j.b("pracuje") ?? false
-        if let na = j.s("tah_konec_na"), let jak = j.s("tah_konec") { konce[na] = jak }
         if let velin {
             for z in nove { if let k = z.klic { velin.idZprav[k] = z.id } }
             velin.fronta = Rozhovor.zbyva(velin.fronta.filter { $0.kontext == kontext }, zpravy) + velin.fronta.filter { $0.kontext != kontext }
@@ -75,8 +75,10 @@ final class Chat: ObservableObject, Identifiable {
 
     func konec(_ klic: String, idServeru: String?) -> (jak: String, text: String)? {
         guard let z = zpravy.last(where: { $0.klic == klic || (idServeru != nil && ($0.id == idServeru || $0.zpravaId == idServeru)) }) else { return nil }
-        guard let jak = konce[z.id] ?? z.zpravaId.flatMap({ konce[$0] }), !pracuje else { return nil }
         let id = [z.id, z.zpravaId].compactMap { $0 }
+        let pozdejsi = zpravy.suffix(from: zpravy.lastIndex(of: z)!).dropFirst().contains { p in p.moje && [p.id, p.zpravaId].compactMap { $0 }.contains { konce[$0] != nil } }
+        let maOdpoved = zpravy.contains { !$0.moje && $0.odpovedNa.map(id.contains) == true }
+        guard let jak = konce[z.id] ?? z.zpravaId.flatMap({ konce[$0] }) ?? (pozdejsi && maOdpoved ? "ok" : nil), !pracuje || pozdejsi else { return nil }
         return (jak, zpravy.filter { !$0.moje && $0.odpovedNa.map(id.contains) == true }.map(\.text).joined(separator: "\n\n"))
     }
     static func poznamka(_ jak: String?) -> String? {

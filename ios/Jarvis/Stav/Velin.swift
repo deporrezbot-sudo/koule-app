@@ -25,6 +25,8 @@ final class Velin: ObservableObject {
     @Published var jarvisPracuje = false
     @Published var zastaveno = false
     @Published var vOkne = 0
+    @Published var vOkneZname = false
+    @Published var duvodOdhlaseni: String?
     @Published var prehledKdy: Date?
     @Published var pcSpi = false
     @Published var chybaServeru: String?
@@ -93,7 +95,7 @@ final class Velin: ObservableObject {
     }
     private func osetri(_ e: Error, _ g: Int) throws {
         guard g == generace else { throw CancellationError() }
-        if case Chyba.odhlaseno? = e as? Chyba { odhlas(volat: false); hlaska = Chyba.odhlaseno.errorDescription! + (fronta.isEmpty ? "" : " Neodeslané zprávy zůstaly v telefonu a odejdou potom.") }
+        if case Chyba.odhlaseno? = e as? Chyba { odhlas(volat: false); duvodOdhlaseni = Chyba.odhlaseno.errorDescription! + (fronta.isEmpty ? "" : " Neodeslané zprávy zůstaly v telefonu a odejdou potom.") }
     }
 
     private func napln<T>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ cesta: String, klic: String? = nil, _ cti: (J) -> T) async {
@@ -129,7 +131,7 @@ final class Velin: ObservableObject {
         jarvisStav = j.o("jarvis").s("stav") ?? ""
         jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
         zastaveno = j.b("zastaveno") ?? false
-        vOkne = j.i("v_okne") ?? 0
+        vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
     }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
     func obnovPracovniky() async { await napln(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) } }
@@ -183,7 +185,7 @@ final class Velin: ObservableObject {
             }
         }
     }
-    func zastavBeh() { beh?.cancel(); beh = nil }
+    func zastavBeh() { beh?.cancel(); beh = nil; spojeno = false; zkuseno = false }
 
     private func poslouchejZive() async {
         var pauza: UInt64 = 1
@@ -256,7 +258,8 @@ final class Velin: ObservableObject {
         if let o = odesilani { await o.value; return }
         guard spojeni != nil, fronta.contains(where: { $0.stav == .ceka }) else { return }
         let g = generace
-        let pozadi = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+        var pozadi = UIBackgroundTaskIdentifier.invalid
+        pozadi = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(pozadi); pozadi = .invalid }
         let t = Task { await odesliVse() }
         odesilani = t
         await t.value
@@ -278,12 +281,13 @@ final class Velin: ObservableObject {
             do {
                 let j = try await posli("POST", "api/jarvis/zprava", telo)
                 if let i = j.s("id") { idZprav[z.klic] = i }
+                if let n = z.nahrazuje { chaty[z.kontext]?.zpravy.removeAll { $0.klic == n } }
                 v = .prijato(j.s("id") ?? "")
             } catch is CancellationError { return }
             catch Chyba.neodeslo, Chyba.klid { v = .neodeslo }
             catch Chyba.sit { v = .sit }
             catch Chyba.odhlaseno {
-                if let i = fronta.firstIndex(where: { $0.klic == z.klic }) { fronta[i].pokusu = 0 }
+                if let i = fronta.firstIndex(where: { $0.klic == z.klic }) { fronta[i].pokusu = 0; fronta[i].stav = .ceka }
                 return
             }
             catch { v = .odmitnuto; hlaska = error.localizedDescription }
@@ -355,13 +359,13 @@ final class Velin: ObservableObject {
 
     func pripoj(_ s: Spojeni, stejny: Bool) {
         if let stare = spojeni { Task { _ = try? await stare.volej("POST", "api/odhlaseni", [:]) } }
-        var f = fronta
-        if !stejny { for i in f.indices { f[i].stav = .selhalo } }
+        var f = frontaBezJistoty()
+        if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo } }
         vycisti(); fronta = f; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
-        let s = spojeni, f = fronta
+        let s = spojeni, f = frontaBezJistoty()
         if volat, let s {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
@@ -369,12 +373,15 @@ final class Velin: ObservableObject {
         vycisti(); prihlasit = true
         if !volat { fronta = f }
     }
+    private func frontaBezJistoty() -> [KOdeslani] {
+        fronta.map { var z = $0; if z.klic == posilaSe, !umi.contains("klic") { z.stav = .nejiste }; return z }
+    }
     private func vycisti() {
         generace += 1
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
+        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zalozka = .prehled; cil = nil; hlasOtevren = false

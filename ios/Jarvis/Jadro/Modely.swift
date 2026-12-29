@@ -59,11 +59,14 @@ struct Zdravi {
 }
 
 struct Otazka: Identifiable, Equatable {
-    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Int?, vOkne: Bool
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool
     init?(_ j: J) {
         guard let i = j.i("id"), let t = j.s("text") else { return nil }
-        id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = j.i("kredity")
+        id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = (j.d["kredity"] as? NSNumber)?.doubleValue ?? j.s("kredity").flatMap(Double.init); ucel = j.s("ucel")
         vOkne = (j.b("jen_v_okne") ?? false) || kredity != nil
+    }
+    var castka: String? {
+        kredity.map { $0 == $0.rounded() ? Cesky.pocet(Int($0), "kredit", "kredity", "kreditů") : "\($0)".replacingOccurrences(of: ".", with: ",") + " kreditu" }
     }
 }
 

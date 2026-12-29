@@ -49,7 +49,8 @@ struct ChatView: View {
                     ForEach(chat.zpravy) { z in radek(z).id(z.id) }
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
-                    if chat.pracuje { Pracuje(kdo: komu, pise: !chat.rozepsane.isEmpty) }
+                    if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
+                    else if chat.pracuje { Pracuje(kdo: komu, pise: !chat.rozepsane.isEmpty) }
                     Color.clear.frame(height: 1).id("konec")
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
@@ -285,7 +286,9 @@ struct ChatZalozka: View {
                         }
                     }
                     ToolbarItem(placement: .topBarLeading) {
-                        if v.umi.contains("stop") {
+                        if !v.umi.contains("stop") {
+                            Button("STOP VŠE") { v.hlaska = v.spojeno ? "Zastavit všechno zatím jde jen v okně na PC." : "Bez spojení to nejde." }.tint(Barva.slabsi)
+                        } else {
                             if v.zastaveno { Button("START") { Task { await v.stop(false) } }.fontWeight(.bold).tint(Barva.ok) }
                             else { Button("STOP VŠE", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty") }
                         }

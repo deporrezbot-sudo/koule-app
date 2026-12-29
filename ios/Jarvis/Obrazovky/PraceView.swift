@@ -15,6 +15,7 @@ struct PraceView: View {
                         if let k = v.prehledKdy { if v.zkuseno && !v.spojeno { StaraData(kdy: k) } else if v.pcSpi { StaraData(kdy: k, pcSpi: true) } }
                         Nadpis("Čeká na tebe")
                         if !v.nacteno && !v.zkuseno { ProgressView().padding() }
+                        else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Otázka žádná. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                         else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
                         ForEach(v.otazky) { KartaOtazky(o: $0).id("o\($0.id)") }
                         if v.vOkne > 0 { Karta { Label("V okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
@@ -40,8 +41,8 @@ struct PraceView: View {
     }
     private func cil(_ p: ScrollViewProxy) {
         let kam: String
-        switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), v.spojeno { v.hlaska = "Tahle otázka už je vyřízená." }
-        case .ukol(let i)?: kam = "u\(i)"; hotove = true
+        switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), true { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
+        case .ukol(let i)?: kam = "u\(i)"; hotove = true; if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
         default: return }
         v.cil = nil; agent = nil; uprava = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
@@ -132,7 +133,8 @@ struct KartaOtazky: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
                 TextOdpovedi(text: o.text).font(.callout)
-                if o.vOkne { Label((o.kredity.map { Cesky.pocet($0, "kredit", "kredity", "kreditů") + ". " } ?? "") + "Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
+                if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
+                if o.vOkne { Label((o.castka.map { $0 + ". " } ?? "") + "Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
                 else {
                     Zalomeni {
                         ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) }

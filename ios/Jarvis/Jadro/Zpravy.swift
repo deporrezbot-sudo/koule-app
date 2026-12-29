@@ -74,7 +74,13 @@ enum Rozhovor {
 
     static func zbyva(_ fronta: [KOdeslani], _ historie: [Zprava]) -> [KOdeslani] {
         let klice = Set(historie.compactMap(\.klic)), id = Set(historie.map(\.id)).union(historie.compactMap(\.zpravaId))
-        return fronta.filter { !klice.contains($0.klic) && !($0.idServeru.map(id.contains) ?? false) }
+        var volne = historie.filter { $0.moje && $0.klic == nil }
+        return fronta.filter { f in
+            if klice.contains(f.klic) || (f.idServeru.map(id.contains) ?? false) { return false }
+            guard f.stav == .nejiste, let i = volne.firstIndex(where: { z in z.text.trimmingCharacters(in: .whitespacesAndNewlines) == f.text.trimmingCharacters(in: .whitespacesAndNewlines) && (z.cas.map { $0 >= f.cas.addingTimeInterval(-60) } ?? false) }) else { return true }
+            volne.remove(at: i)
+            return false
+        }
     }
 
     enum Vysledek { case prijato(String), sit, neodeslo, odmitnuto }

@@ -14,6 +14,7 @@ struct PrihlaseniView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Znacka().scaleEffect(2.2).frame(maxWidth: .infinity).padding(.vertical, 28)
                     Text("Připojit Jarvise").font(.title.weight(.bold))
+                    if let d = v.duvodOdhlaseni { Label(d, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.pozor) }
                     Text("Zapni v iPhonu Tailscale. V okně Kanceláře na PC klikni dole na Mobil a pak na Ukázat kód.").foregroundStyle(Barva.slabsi)
                     if DataScannerViewController.isSupported { Button { qr = true } label: { Label("Načíst QR kód", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko()) }
                     pole("Adresa serveru", "https://….ts.net", $adresa).keyboardType(.URL)
