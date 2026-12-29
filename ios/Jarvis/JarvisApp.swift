@@ -46,7 +46,7 @@ struct Koren: View {
             NastaveniView().tabItem { Label("Nastavení", systemImage: "gearshape") }.tag(Zalozka.nastaveni)
         }
         .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
-        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt().environmentObject(v) }
+        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt(list: true).environmentObject(v) }
     }
     @ViewBuilder private var hlas: some View {
         HlasView(v).environmentObject(v)

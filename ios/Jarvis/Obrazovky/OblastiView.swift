@@ -180,45 +180,62 @@ struct Prohlizec: View {
     @State private var chyba = ""
     @State private var prehravac: AVPlayer?
     @State private var pripominka = ""
+    @State private var pisePripominku = false
+    @State private var cela = false
+    @State private var vyska: CGFloat = 200
+    private var ceka: Otazka? { v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } }
     var body: some View {
         NavigationStack {
-            Group {
-                if let soubor {
-                    switch vystup.druh {
-                    case "video": VideoPlayer(player: prehravac)
-                    case "pdf": PdfView(url: soubor)
-                    case "obrazek": if let i = obrazek { Zvetseni(rozmer: i.size) { Image(uiImage: i).resizable() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
-                    default: Prazdno(znak: "doc", text: vystup.nazev)
-                    }
-                } else if !chyba.isEmpty {
-                    VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko()) } }
+            GeometryReader { okno in
+                let strop = okno.size.height * 0.6
+                VStack(spacing: 0) {
+                    obsah.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ScrollView { panel.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyska = $0 } }
+                        .scrollBounceBehavior(.basedOnSize).frame(height: cela ? 0 : min(vyska, strop)).opacity(cela ? 0 : 1).allowsHitTesting(!cela).accessibilityHidden(cela)
+                    if !cela, vyska > strop + 1 { Label(ceka == nil ? "Níž je toho víc, posuň." : "Možnosti pokračují níž, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity).padding(.vertical, 8) }
                 }
-                else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Barva.pozadi)
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                    if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
-                    if let o = v.otazky.first(where: { $0.vystupId == vystup.id || $0.id == vystup.otazkaId }) {
-                        KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id }
-                        Text("Připomínka otázku neuzavře, jen ji pošle agentovi.").font(.caption).foregroundStyle(Barva.slabsi)
-                    }
-                    else if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
-                    HStack {
-                        TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
-                        Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko()) }
-                }.padding(16).background(Barva.pozadi)
-            }
+            .background(Barva.pozadi)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Zavřít") { zavri() } }
+                ToolbarItem(placement: .principal) { Button(cela ? (ceka == nil ? "Zpět" : "Zpět k otázce") : "Zvětšit") { withAnimation { cela.toggle() } }.fontWeight(.semibold) }
                 ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
             }
         }
         .task { await stahni() }
         .onDisappear { prehravac?.pause() }
+    }
+    @ViewBuilder private var obsah: some View {
+        if let soubor {
+            switch vystup.druh {
+            case "video": VideoPlayer(player: prehravac)
+            case "pdf": PdfView(url: soubor)
+            case "obrazek": if let i = obrazek { Zvetseni(rozmer: i.size) { Image(uiImage: i).resizable() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
+            default: Prazdno(znak: "doc", text: vystup.nazev)
+            }
+        } else if !chyba.isEmpty {
+            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko()) } }.frame(maxWidth: .infinity) }
+        }
+        else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
+    }
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Cesky.nelamat(vystup.popis)).font(.subheadline).lineLimit(ceka == nil ? nil : 1).frame(maxWidth: .infinity, alignment: .leading)
+            if let o = ceka { KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id } }
+            else {
+                if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
+                if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
+            }
+            if ceka != nil, !pisePripominku { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
+            else {
+                HStack {
+                    TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
+                    Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if ceka != nil { Text("Připomínka se jen pošle agentovi, otázka zůstane otevřená.").font(.caption).foregroundStyle(Barva.slabsi) }
+            }
+            if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko()) }
+        }.padding(.horizontal, 16).padding(.vertical, 10)
     }
     private func stahni() async {
         if let p = vystup.souborPryc { chyba = p; return }

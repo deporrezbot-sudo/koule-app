@@ -129,6 +129,8 @@ struct KartaOtazky: View {
     let o: Otazka
     var otevri: ((String) async -> Void)?
     @State private var otevira = false
+    @State private var vyskaTextu: CGFloat = 60
+    @ScaledMetric(relativeTo: .callout) private var stropTextu: CGFloat = 100
     @EnvironmentObject var v: Velin
     @State private var vlastni = false
     @State private var text = ""
@@ -140,13 +142,9 @@ struct KartaOtazky: View {
                 HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
                 if otevri != nil { TextOdpovedi(text: o.text).font(.callout) }
                 else {
-                    ViewThatFits(in: .vertical) {
-                        TextOdpovedi(text: o.text).font(.callout)
-                        VStack(alignment: .leading, spacing: 4) {
-                            ScrollView { TextOdpovedi(text: o.text).font(.callout) }
-                            Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.caption).foregroundStyle(Barva.slabsi)
-                        }
-                    }.frame(maxHeight: 150)
+                    ScrollView { TextOdpovedi(text: o.text).font(.callout).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyskaTextu = $0 } }
+                        .scrollBounceBehavior(.basedOnSize).frame(height: min(vyskaTextu, stropTextu))
+                    if vyskaTextu > stropTextu + 1 { Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.caption).foregroundStyle(Barva.pozor) }
                 }
                 if let otevri, let id = o.vystupId {
                     Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "eye") }
@@ -256,7 +254,7 @@ struct UpravaUkolu: View {
                 }
                 if let ukol, !ukol.hotovy { Button("Označit jako hotový") { hotovo = true }.disabled(uklada)
                         .confirmationDialog("Je úkol hotový?", isPresented: $hotovo, titleVisibility: .visible) {
-                            Button("Ano, je hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } }
+                            Button("Ano, je hotový") { uloz { await v.zmenUkol(ukol, zmeny(ukol).merging(["stav": "hotovo"]) { _, b in b }) } }
                             Button("Zpět", role: .cancel) {}
                         } message: { Text("Vrátit mezi rozdělané ho z telefonu nejde.") }
                     Button("Zrušit úkol", role: .destructive) { zrusit = true }.disabled(uklada)
