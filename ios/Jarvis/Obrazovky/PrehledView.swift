@@ -45,7 +45,7 @@ struct PrehledView: View {
                 Image(systemName: "hourglass").font(.system(size: 40)).foregroundStyle(Barva.nevim)
                 Text("Hlídání stavu se teprve chystá").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                 Text("Otázky, úkoly a chat už fungují.").font(.subheadline).foregroundStyle(Barva.slabsi)
-            } else if !v.nacteno && !v.spojeno && v.zdravi.data == nil {
+            } else if !v.zkuseno && !v.spojeno && v.zdravi.data == nil {
                 ProgressView().padding(.vertical, 14); Text("Připojuji se…").foregroundStyle(Barva.slabsi)
             } else {
                 Image(systemName: s.celkem.znak).font(.system(size: 44)).foregroundStyle(Barva.stavu(s.celkem))
@@ -71,7 +71,7 @@ struct PrehledView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "hand.raised.fill").foregroundStyle(Barva.pozor)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(v.otazky.isEmpty ? "Čeká na tebe v okně na PC" : "Čeká na tebe \(Cesky.otazek(v.otazky.count))").font(.headline)
+                            Text(v.otazky.isEmpty ? "Čeká na tebe v okně na PC" : "\((2...4).contains(v.otazky.count) ? "Čekají" : "Čeká") na tebe \(Cesky.otazek(v.otazky.count))").font(.headline)
                             if let o = v.otazky.first { Text(Cesky.nelamat(o.text)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
                         }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(Barva.slabsi)

@@ -14,6 +14,7 @@ final class Velin: ObservableObject {
     @Published var zdravi = Zdroj<Zdravi>()
     @Published var spojeno = false
     @Published var nacteno = false
+    @Published var zkuseno = false
     @Published var otazky: [Otazka] = []
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
@@ -98,9 +99,9 @@ final class Velin: ObservableObject {
     func obnovPrehled() async {
         do {
             let j = try await nacti("api/prehled")
-            prevezmi(j); spojeno = true; nacteno = true
+            prevezmi(j); spojeno = true; nacteno = true; zkuseno = true
         } catch is CancellationError { return }
-        catch { spojeno = false; return }
+        catch { spojeno = false; zkuseno = true; return }
         await napln(\.zdravi, "api/velin/zdravi", Zdravi.init)
     }
     private func prevezmi(_ j: J) {
@@ -307,7 +308,7 @@ final class Velin: ObservableObject {
         Uloziste.smazVse()
         otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
-        spojeno = false; nacteno = false; zalozka = .prehled; cil = nil; hlasOtevren = false
+        spojeno = false; nacteno = false; zkuseno = false; zalozka = .prehled; cil = nil; hlasOtevren = false
     }
 
     func otevri(_ u: URL) {

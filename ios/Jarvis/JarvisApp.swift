@@ -16,7 +16,7 @@ struct JarvisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Koren().environmentObject(velin).environmentObject(zamek)
+            Koren().environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek)
                 .onOpenURL { velin.otevri($0) }
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {

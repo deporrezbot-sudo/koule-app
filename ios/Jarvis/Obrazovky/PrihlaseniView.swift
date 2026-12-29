@@ -19,7 +19,7 @@ struct PrihlaseniView: View {
                     pole("Adresa serveru", $adresa).keyboardType(.URL)
                     pole("Kód", $kod).keyboardType(.asciiCapableNumberPad).font(.title3.monospacedDigit())
                     if !chyba.isEmpty { Label(chyba, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.chyba) }
-                    Button { Task { await prihlas() } } label: { Text(pracuje ? "Připojuji…" : "Připojit").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(hlavni: true)).disabled(pracuje || kod.isEmpty || adresa.isEmpty).opacity(pracuje || kod.isEmpty || adresa.isEmpty ? 0.5 : 1)
+                    Button { Task { await prihlas() } } label: { Text(pracuje ? "Připojuji…" : "Připojit").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(hlavni: true)).disabled(pracuje || kod.isEmpty || adresa.isEmpty)
                 }.padding(20)
             }
             .background(Barva.pozadi)

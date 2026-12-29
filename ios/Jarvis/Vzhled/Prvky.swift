@@ -77,7 +77,7 @@ struct Obrazovka<T, O: View>: View {
                 } else if let c = zdroj.chyba { Prazdno(znak: "wifi.slash", text: c) }
                 else { ProgressView().padding(.top, 60) }
             }
-            .padding(.horizontal, 16).padding(.bottom, 24)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
         .background(Barva.pozadi)
         .navigationTitle(nazev).navigationBarTitleDisplayMode(.inline)
@@ -164,12 +164,17 @@ private struct Tabulka: View {
 struct Tlacitko: ButtonStyle {
     var hlavni = false
     var barva: Color = Barva.akcent
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-            .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
-            .foregroundStyle(hlavni ? Color(uiColor: .systemBackground) : barva)
-            .background(hlavni ? barva : barva.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            .opacity(c.isPressed ? 0.6 : 1)
+    func makeBody(configuration c: Configuration) -> some View { Telo(c: c, hlavni: hlavni, barva: barva) }
+    private struct Telo: View {
+        let c: ButtonStyleConfiguration, hlavni: Bool, barva: Color
+        @Environment(\.isEnabled) private var jde
+        var body: some View {
+            c.label.font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
+                .foregroundStyle(!jde ? Barva.slabsi : hlavni ? Color(uiColor: .systemBackground) : barva)
+                .background(!jde ? Barva.plocha2 : hlavni ? barva : barva.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                .opacity(c.isPressed ? 0.6 : 1)
+        }
     }
 }
 

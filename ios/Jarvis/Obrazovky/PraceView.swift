@@ -130,7 +130,7 @@ struct KartaOtazky: View {
                     Zalomeni {
                         ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) }
                         Button(vlastni ? "Zavřít" : "Napsat") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
-                    }.disabled(posila || !v.spojeno).opacity(posila || !v.spojeno ? 0.5 : 1)
+                    }.disabled(posila || !v.spojeno)
                     if vlastni { HStack { TextField("Vlastní odpověď", text: $text, axis: .vertical).lineLimit(1...5).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)); Button("Poslat") { posli(text) }.buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno) } }
                 }
             }

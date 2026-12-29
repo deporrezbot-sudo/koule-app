@@ -29,7 +29,7 @@ struct ChatView: View {
         .task(id: chat.kontext) {
             while !Task.isCancelled {
                 await chat.obnov()
-                try? await Task.sleep(nanoseconds: chat.pracuje || !chat.fronta.isEmpty ? 3_000_000_000 : 20_000_000_000)
+                try? await Task.sleep(nanoseconds: !chat.nacteno && chat.chyba == nil ? 1_500_000_000 : chat.pracuje || !chat.fronta.isEmpty ? 3_000_000_000 : 20_000_000_000)
             }
         }
         .photosPicker(isPresented: $fotky, selection: $foto, matching: .images)
@@ -152,7 +152,7 @@ struct ChatView: View {
                 if chat.pracuje && prazdny && v.umi.contains("zastav") && chat.kontext == "jarvis" {
                     kolecko("stop.fill", "Zastavit Jarvise") { Task { await v.zastavJarvise() } }
                 } else {
-                    kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava).opacity(prazdny || nahrava ? 0.35 : 1)
+                    kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava)
                 }
             }
             if !diktat.chyba.isEmpty { Text(diktat.chyba).font(.footnote).foregroundStyle(Barva.pozor) }
@@ -162,7 +162,7 @@ struct ChatView: View {
     }
     private var prazdny: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prilohy.isEmpty }
     private func kolecko(_ i: String, _ popis: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { Image(systemName: i).font(.body.weight(.bold)).foregroundStyle(Color(uiColor: .systemBackground)).frame(width: 36, height: 36).background(Barva.akcent, in: Circle()) }.frame(width: 44, height: 44).accessibilityLabel(popis)
+        Button(action: a) { Kolecko(znak: i) }.frame(width: 44, height: 44).accessibilityLabel(popis)
     }
     private func odesli() {
         guard !prazdny else { return }
@@ -193,6 +193,15 @@ struct ChatView: View {
             guard let id = J(data: try await s.nahraj("api/prilohy?nazev=" + v.cast(nazev), d, mime: mime)).s("id") else { throw Chyba.text("Server přílohu nepřijal.") }
             prilohy.append(Priloha(id: id, nazev: nazev))
         }
+    }
+}
+
+private struct Kolecko: View {
+    let znak: String
+    @Environment(\.isEnabled) private var jde
+    var body: some View {
+        Image(systemName: znak).font(.body.weight(.bold)).foregroundStyle(jde ? Color(uiColor: .systemBackground) : Barva.slabsi)
+            .frame(width: 36, height: 36).background(jde ? Barva.akcent : Barva.plocha2, in: Circle())
     }
 }
 
