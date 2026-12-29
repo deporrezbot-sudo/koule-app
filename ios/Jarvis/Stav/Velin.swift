@@ -16,7 +16,19 @@ final class Velin: ObservableObject {
     @Published var spojeno = false
     @Published var nacteno = false
     @Published var zkuseno = false
-    @Published var otazky: [Otazka] = []
+    @Published var otazky: [Otazka] = [] {
+        didSet {
+            guard !oldValue.isEmpty, !otazky.isEmpty, !otazky.map(\.id).starts(with: oldValue.map(\.id)) else { return }
+            otazkySePosunuly = true; uklidZamku?.cancel()
+            uklidZamku = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
+                self?.otazkySePosunuly = false
+            }
+        }
+    }
+    @Published private(set) var otazkySePosunuly = false
+    private var uklidZamku: Task<Void, Never>?
+    @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
     @Published var psatelni: Set<String> = []
@@ -334,6 +346,7 @@ final class Velin: ObservableObject {
         do {
             try await posli("POST", "api/otazky/\(o.id)/odpoved", ["text": text])
             vyrizeno[o.id] = "Odpovězeno: \(text)"; otazky.removeAll { $0.id == o.id }
+            hlaska = "Odpovězeno: \(text.count > 80 ? text.prefix(80) + "…" : text)"
             return
         }
         catch is CancellationError { return }
@@ -472,7 +485,7 @@ final class Velin: ObservableObject {
         guard let o = Odkaz.cti(u) else { return }
         if case .prihlas(let a, let k) = o { predvyplneno = (a, k); prihlasit = true; return }
         guard spojeni != nil else { return }
-        hlasOtevren = false
+        hlasOtevren = false; zavriListy += 1
         switch o {
         case .otazka, .ukol: zalozka = .prace
         case .zprava: zalozka = .chat

@@ -38,6 +38,7 @@ struct PraceView: View {
             }
         }
         .task { await v.obnovPracovniky() }
+        .onChange(of: v.zavriListy) { vystup = nil; uprava = nil; novy = false }
         .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt(list: true) }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt(list: true) }
@@ -144,7 +145,7 @@ struct KartaOtazky: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text([Cesky.jmeno(o.agent), o.cas.map { "čeká \(Cas.trvani($0, v.ted()))" }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi)
                 if let otevri {
-                    HStack(alignment: .top, spacing: 14) {
+                    HStack(alignment: .top, spacing: 0) {
                         TextOdpovedi(text: o.text).font(o.text.count < 160 ? .title3.weight(.semibold) : .body)
                         if let id = o.vystupId { NahledOtazky(id: id) { await otevri(id) } }
                     }
@@ -164,9 +165,9 @@ struct KartaOtazky: View {
                 else if o.vOkne { Label("Vyřiď v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
                 else {
                     VStack(spacing: 4) {
-                        Moznosti { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko(hlavni: m == o.moznosti.first, siroke: true, vyska: vyskaTlacitka)) } }
+                        Moznosti { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko(hlavni: m == o.moznosti.first && !vlastni, siroke: true, vyska: vyskaTlacitka)) } }
                         Button(vlastni ? "Zavřít" : "Odpovědět jinak") { vlastni.toggle() }.buttonStyle(Textove()).font(.callout)
-                    }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno)
+                    }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno || v.otazkySePosunuly)
                     if vlastni { pole("Vlastní odpověď", "Poslat") { posli(text) } }
                 }
             }
@@ -184,11 +185,11 @@ struct KartaOtazky: View {
             if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.caption).foregroundStyle(Barva.pozor) }
             VStack(spacing: 4) {
                 Moznosti {
-                    if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: vyskaTlacitka)).disabled(prosla) }
+                    if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: !vlastni, siroke: true, vyska: vyskaTlacitka)).disabled(prosla) }
                     Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko(siroke: true, vyska: vyskaTlacitka))
                 }
                 Button(vlastni ? "Zavřít" : "Zamítnout s poznámkou") { vlastni.toggle() }.buttonStyle(Textove()).font(.callout)
-            }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno)
+            }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno || v.otazkySePosunuly)
             .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
             if vlastni {
                 pole("Proč ne, co jinak", "Zamítnout") { spust { await v.zamitni(o, text) } }
@@ -199,7 +200,7 @@ struct KartaOtazky: View {
     private func pole(_ napoveda: String, _ tlacitko: String, _ akce: @escaping () -> Void) -> some View {
         HStack {
             TextField(napoveda, text: $text, axis: .vertical).lineLimit(1...5).padding(12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Button(tlacitko, action: akce).buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno)
+            Button(tlacitko, action: akce).buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno || v.otazkySePosunuly)
         }
     }
     private func spust(_ p: @escaping () async -> Void) { guard !posila else { return }; posila = true; Task { await p(); posila = false } }
@@ -214,11 +215,12 @@ private struct NahledOtazky: View {
     var body: some View {
         Group {
             if let obrazek {
-                Button { Task { await otevri() } } label: { Image(uiImage: obrazek).resizable().scaledToFill().frame(width: 62, height: 84).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+                Button { Task { await otevri() } } label: { Image(uiImage: obrazek).resizable().scaledToFill().frame(width: 62, height: 84).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle()) }
+                    .padding(.leading, 14)
                     .buttonStyle(.plain).accessibilityHidden(true)
             } else { Color.clear.frame(width: 0, height: 0) }
         }
-        .task(id: v.spojeno) {
+        .task(id: "\(v.spojeno)\(v.vystupyZmena)") {
             guard obrazek == nil, let s = v.spojeni, let d = try? await s.volej("GET", "api/vystupy/\(v.cast(id))/nahled", nil), let u = UIImage(data: d) else { return }
             obrazek = await u.byPreparingThumbnail(ofSize: CGSize(width: 252 * max(1, u.size.width / max(u.size.height, 1)), height: 252 * max(1, u.size.height / max(u.size.width, 1))))
         }

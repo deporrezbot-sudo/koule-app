@@ -74,6 +74,7 @@ struct Otazka: Identifiable, Equatable {
             if c.count == 5, c[0] == "jarvis-kredity-v1", Int(c[1]) == i, Double(c[2]) == k, c[3] == j.s("plati_do"), !c[4].isEmpty { kPodpisu = v }
         }
     }
+    func jdeVyridit(_ ted: Date) -> Bool { oKreditech ? kPodpisu != nil && !vyprsela(ted) : !vOkne }
     func vyprsela(_ ted: Date) -> Bool { platiDo.map { $0 <= ted } ?? false }
     func teloSchvaleni(podpis: String) -> [String: Any]? {
         guard kPodpisu != nil, let k = kredity, !podpis.isEmpty else { return nil }

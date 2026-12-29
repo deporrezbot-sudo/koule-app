@@ -15,8 +15,8 @@ enum Barva {
     static let okraj = dve(0xdfe0e5, 0x33343a)
     static let akcent = dve(0x1f5eff, 0x6a9dff)
     static let naBarve = dve(0xffffff, 0x101114)
-    static let ok = dve(0x1d7f43, 0x43c778)
-    static let pozor = dve(0xa85f00, 0xffb547)
+    static let ok = dve(0x1a773e, 0x43c778)
+    static let pozor = dve(0x9a5600, 0xffb547)
     static let chyba = dve(0xc9202c, 0xff6b6b)
     static let nevim = dve(0x5c5f6b, 0xa3a5b0)
 
@@ -70,7 +70,7 @@ enum Vzhled: String, CaseIterable, Identifiable {
 struct Moznosti: Layout {
     var mezera: CGFloat = 8
     func sizeThatFits(proposal p: ProposedViewSize, subviews s: Subviews, cache: inout ()) -> CGSize {
-        let w = p.width ?? 320
+        let w = p.width.flatMap { $0.isFinite ? $0 : nil } ?? 320
         return CGSize(width: w, height: mista(w, s).map(\.maxY).max() ?? 0)
     }
     func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews s: Subviews, cache: inout ()) {

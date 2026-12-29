@@ -24,6 +24,7 @@ struct OblastiView: View {
             } }
             .navigationDestination(for: String.self) { OblastView(id: $0) }
         }
+        .onChange(of: v.zavriListy) { vystup = nil }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
     }
@@ -68,6 +69,7 @@ private struct DnesniUkazky: View {
             if u.isEmpty, let s = Uloziste.nacti("api/ukazky") { u = Self.cti(J(data: s.data)); kdy = s.kdy }
             if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true; kdy = v.ted() } else { cerstve = false }
         }
+        .onChange(of: v.zavriListy) { otevreny = nil }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
     private static func cti(_ j: J) -> [Vystup] { j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() }
@@ -124,6 +126,7 @@ struct Galerie: View {
             }
             if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.disabled(cte).padding() }
         }
+        .onChange(of: v.zavriListy) { otevreny = nil }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true) }
         .onChange(of: v.vystupyZmena) { Task { await nacti() } }
         .onChange(of: v.spojeno) { _, je in if je { Task { await nacti() } } }

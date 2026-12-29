@@ -4,6 +4,7 @@ struct PrehledView: View {
     @EnvironmentObject var v: Velin
     @State private var cesta = NavigationPath()
     @State private var vystup: Vystup?
+    @State private var odemcena: Int?
 
     var body: some View {
         NavigationStack(path: $cesta) {
@@ -31,6 +32,13 @@ struct PrehledView: View {
         }
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .task { await v.obnovUcty() }
+        .animation(.default, value: prvni?.id)
+        .task(id: prvni?.id) {
+            let id = prvni?.id
+            if odemcena != nil, id != nil, odemcena != id { do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return } }
+            odemcena = id
+        }
+        .onChange(of: v.zavriListy) { vystup = nil }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
     private func cil() {
@@ -78,8 +86,11 @@ struct PrehledView: View {
         return c.isEmpty ? nil : c.joined(separator: " ")
     }
 
+    private var prvni: Otazka? { v.otazky.first { $0.jdeVyridit(v.ted()) } ?? v.otazky.first }
     @ViewBuilder private var cekaNaTebe: some View {
-        if let o = v.otazky.first { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).id(o.id) }
+        if let o = prvni { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).id(o.id).transition(.opacity)
+                .disabled(odemcena != o.id)
+        }
         let dalsich = v.cekaNaTebe - (v.otazky.isEmpty ? 0 : 1)
         if dalsich > 0 {
             Button { v.zalozka = .prace } label: {
