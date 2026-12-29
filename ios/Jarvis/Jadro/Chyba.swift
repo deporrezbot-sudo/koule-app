@@ -16,7 +16,7 @@ enum Chyba: LocalizedError, Equatable {
 
     static func ze(kod: Int, telo: Data, cteni: Bool) -> Chyba {
         let j = J(data: telo), veta = j.s("chyba"), duvod = j.s("duvod")
-        if duvod == "klic" { return .klic }
+        if kod == 400, duvod == "klic" { return .klic }
         switch kod {
         case 401: return .odhlaseno
         case 404 where veta == nil || (cteni && duvod == nil), 405, 501: return .neumi
