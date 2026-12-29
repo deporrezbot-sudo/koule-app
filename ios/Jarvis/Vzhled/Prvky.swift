@@ -9,6 +9,7 @@ enum Barva {
     static let pozadi = dve(0xffffff, 0x000000)
     static let plocha = dve(0xf7f7f9, 0x18191d)
     static let plocha2 = dve(0xececf0, 0x25262a)
+    static let list = dve(0xffffff, 0x18191d)
     static let text = dve(0x060606, 0xfbfbfc)
     static let slabsi = dve(0x5c5f6b, 0xa3a5b0)
     static let okraj = dve(0xe4e4e8, 0x33343a)

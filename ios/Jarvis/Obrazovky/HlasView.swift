@@ -7,7 +7,7 @@ struct HlasView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack { Spacer(); Button { h.zavri(); v.hlasOtevren = false } label: { Image(systemName: "xmark").font(.title3).frame(width: 44, height: 44) }.accessibilityLabel("Zavřít") }.padding(.horizontal, 12)
-            KouleView(ovladac: h.koule).aspectRatio(1, contentMode: .fit).padding(.horizontal, 12).contentShape(Circle()).onTapGesture { h.klepnuti() }
+            Koule(ovladac: h.koule).aspectRatio(1, contentMode: .fit).padding(.horizontal, 12).contentShape(Circle()).onTapGesture { h.klepnuti() }
                 .accessibilityElement().accessibilityLabel("Jarvis").accessibilityHint("Klepni a mluv").accessibilityAddTraits(.isButton).accessibilityAction { h.klepnuti() }
             Text(popisek).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.6)).padding(.bottom, 12)
             ScrollView {

@@ -100,4 +100,6 @@ window.hlasitost=(v)=>{stav.zvuk=Math.max(stav.zvuk,Math.min(0.6,v));spust();};
 window.pauza=(p)=>koren.classList.toggle("stoji",!!p);
 addEventListener("resize",()=>{vrstvy[0].width=0;nakresli();});
 nakresli();
+// Swift do té doby ukazuje náhradní kruh; když WebGL neběží, zpráva nepřijde a kruh zůstane.
+requestAnimationFrame(()=>{nakresli();requestAnimationFrame(()=>{if(!gl.isContextLost())window.webkit?.messageHandlers?.koule?.postMessage("nakresleno");});});
 </script></body></html>

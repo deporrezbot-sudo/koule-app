@@ -110,11 +110,13 @@ struct Agent: Identifiable, Equatable {
 
 struct Ukol: Identifiable, Equatable {
     var id: Int, text: String, agent: String, stav: String, procent: Int?, odhad: Date?, cekaNa: String?
+    private var naCo: Bool
     init?(_ j: J) {
         guard let i = j.i("id") ?? j.i("cislo") else { return nil }
         id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("pro") ?? j.s("kdo") ?? ""
-        stav = j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc")
+        stav = j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc"); naCo = j.s("ceka_na") != nil
     }
+    var proc: String? { cekaNa.map { (naCo ? "čeká na: " : "") + $0 } }
     var hotovy: Bool { stav.hasPrefix("hotov") }
 }
 

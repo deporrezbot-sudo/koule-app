@@ -66,7 +66,7 @@ struct PrehledView: View {
     private func pod(_ s: Souhrn) -> String? {
         var c: [String] = []
         if !v.spojeno { c.append("Je zapnutý Tailscale?"); if let k = v.zdravi.kdy ?? v.prehledKdy { c.append("Poslední stav \(Cas.stari(k, v.ted())).") } }
-        if v.zastaveno { c.append("Agenti Kanceláře stojí, dokud nedáš START v Chatu.") }
+        if v.zastaveno { c.append("Agenti Kanceláře stojí\(v.zastavenoOd.map { " (zastaveno \(Cas.stari($0, v.ted())))" } ?? ""), dokud nedáš START v Chatu.") }
         if let n = v.zdravi.data?.nehlidane, !n.isEmpty { c.append("Zatím se nehlídá: \(n.joined(separator: ", ")).") }
         else if v.spojeno, v.zdravi.data != nil, v.zdravi.data?.nehlidane == nil { c.append("Server zatím nehlídá všechno.") }
         if v.zdravi.data?.pcSpi == true { c.append("PC spí" + (v.zdravi.data?.dataZ.map { ", poslední data z něj: \(Cas.stari($0, v.ted()))." } ?? ".")) }

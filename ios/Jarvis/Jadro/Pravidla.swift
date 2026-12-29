@@ -37,6 +37,13 @@ enum Cas {
             return j.prefix(1).uppercased() + j.dropFirst() + " " + datum(d)
         }
     }
+    static func platnost(_ d: Date, _ ted: Date) -> String {
+        switch dnu(od: ted, do: d) {
+        case 0: return "dnes do \(hodiny(d))"
+        case 1: return "do zítra \(hodiny(d))"
+        default: return "do \(datum(d)) \(hodiny(d))"
+        }
+    }
     static func stari(_ d: Date, _ ted: Date) -> String {
         let s = ted.timeIntervalSince(d)
         if s < 60 { return "teď" }

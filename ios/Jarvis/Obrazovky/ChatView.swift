@@ -170,7 +170,7 @@ struct ChatView: View {
                 }
                 .padding(.leading, 16).padding(.trailing, 4)
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(diktat.bezi ? Barva.akcent : Barva.okraj, lineWidth: diktat.bezi ? 2 : 1))
-                if chat.pracuje && prazdny && v.umi.contains("zastav") && chat.kontext == "jarvis" {
+                if chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && chat.kontext == "jarvis" {
                     kolecko("stop.fill", "Zastavit tuhle odpověď") { Task { await v.zastavJarvise() } }
                 } else {
                     kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava)
@@ -290,20 +290,20 @@ struct ChatZalozka: View {
                             Button("STOP VŠE") { v.hlaska = v.spojeno ? "Zastavit všechno zatím jde jen v okně na PC." : "Bez spojení to nejde." }.tint(Barva.slabsi)
                         } else {
                             if v.zastaveno { Button("START") { Task { await v.stop(false) } }.fontWeight(.bold).tint(Barva.ok) }
-                            else { Button("STOP VŠE", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty") }
+                            else { Button("STOP VŠE", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty")
+                                .confirmationDialog("Zastavit všechno?", isPresented: $stop, titleVisibility: .visible) {
+                                    Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
+                                    Button("Zpět", role: .cancel) {}
+                                } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") } }
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) { Button { v.hlasOtevren = true } label: { Image(systemName: "waveform.circle.fill").font(.title2) }.accessibilityLabel("Mluvit s Jarvisem") }
                 }
-                .confirmationDialog("Zastavit všechno?", isPresented: $stop, titleVisibility: .visible) {
-                    Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
-                    Button("Zpět", role: .cancel) {}
-                } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") }
         }
     }
     private var stav: String {
         if !v.spojeno { return v.zkuseno ? "bez spojení" : "připojuji…" }
-        if v.zastaveno { return "všechno zastavené" }
+        if v.zastaveno { return "zastavené" + (v.zastavenoOd.map { " \(Cas.stari($0, v.ted()))" } ?? "") }
         if v.zdravi.data?.pcSpi == true { return "omezený režim, PC spí" }
         switch v.jarvisStav { case "pracuje": return "pracuje"; case "potrebuje_te": return "čeká na tebe"; case "stoji": return "stojí"; case "zastaven": return "zastavený"; default: return v.jarvisPracuje ? "pracuje" : "připravený" }
     }
