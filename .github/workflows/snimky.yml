@@ -41,6 +41,7 @@ jobs:
           xcrun simctl status_bar "$ZAR" override --time 12:10 --batteryState charged --batteryLevel 100 || true
           mkdir -p snimky
           xcrun simctl launch "$ZAR" $A -ukazka prehled >/dev/null; sleep 12; xcrun simctl terminate "$ZAR" $A || true
+          xcrun simctl launch "$ZAR" $A -ukazka hlas >/dev/null; sleep 15; xcrun simctl terminate "$ZAR" $A || true
           for REZIM in light dark velke; do
             VSE="prihlaseni prehled jede vypadek domena chat fronta oblasti oblast galerie neumi prace nastaveni kalendar email rutiny ucty hlas"
             if [ "$REZIM" = velke ]; then xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="prehled chat prace nastaveni ucty"

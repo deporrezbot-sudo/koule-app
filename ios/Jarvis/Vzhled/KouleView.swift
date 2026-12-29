@@ -15,6 +15,7 @@ final class KouleOvladac {
         web?.evaluateJavaScript("hlasitost(\(v))")
     }
     func pauza(_ p: Bool) { if nacteno { web?.evaluateJavaScript("pauza(\(p))") } }
+    func spadlo() { nacteno = false }
     func hotovo() { nacteno = true; web?.evaluateJavaScript(posledni) }
 }
 
@@ -43,5 +44,6 @@ struct KouleView: UIViewRepresentable {
         let ovladac: KouleOvladac
         init(_ o: KouleOvladac) { ovladac = o }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ovladac.hotovo() }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { ovladac.spadlo(); webView.reload() }
     }
 }

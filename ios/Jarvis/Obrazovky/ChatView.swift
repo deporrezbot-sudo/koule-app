@@ -140,11 +140,11 @@ struct ChatView: View {
                     Menu {
                         Button("Fotka", systemImage: "photo") { fotky = true }
                         Button("Soubor", systemImage: "doc") { soubory = true }
-                    } label: { Image(systemName: "plus").font(.title3).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
+                    } label: { Image(systemName: "plus").font(.system(size: 20)).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
                 }
                 HStack(alignment: .bottom, spacing: 4) {
                     TextField(diktat.bezi ? "Poslouchám…" : "Zpráva", text: $text, axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
-                    Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.title3).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
+                    Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
                         .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
                 }
                 .padding(.leading, 16).padding(.trailing, 4)
@@ -200,7 +200,7 @@ private struct Kolecko: View {
     let znak: String
     @Environment(\.isEnabled) private var jde
     var body: some View {
-        Image(systemName: znak).font(.body.weight(.bold)).foregroundStyle(jde ? Color(uiColor: .systemBackground) : Barva.slabsi)
+        Image(systemName: znak).font(.system(size: 17, weight: .bold)).foregroundStyle(jde ? Color(uiColor: .systemBackground) : Barva.slabsi)
             .frame(width: 36, height: 36).background(jde ? Barva.akcent : Barva.plocha2, in: Circle())
     }
 }

@@ -57,7 +57,7 @@ struct UctyView: View {
                 let dnu = x.platba.map { Cas.dnu(od: v.ted(), do: $0) }
                 Karta(okraj: (dnu.map { (0...3).contains($0) } ?? false) ? Barva.pozor : Barva.okraj) {
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 3) { Text(x.sluzba).font(.headline); Text(x.email ?? "email neznámý").font(.subheadline).foregroundStyle(Barva.slabsi).textSelection(.enabled) }
+                        VStack(alignment: .leading, spacing: 3) { Text(x.sluzba).font(.headline); Text(x.email ?? "email neznámý").lineLimit(1).minimumScaleFactor(0.6).font(.subheadline).foregroundStyle(Barva.slabsi).textSelection(.enabled) }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 3) {
                             Text(x.platba.map(Cas.datum) ?? "neznámé").font(.subheadline.weight(.semibold))
