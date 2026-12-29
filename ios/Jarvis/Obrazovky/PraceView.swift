@@ -151,11 +151,11 @@ struct KartaOtazky: View {
     @ViewBuilder private var kredity: some View {
         let prosla = o.vyprsela(v.ted())
         Label(o.castka.map { "Nejvýš \($0)" } ?? "Částku nejde přečíst", systemImage: "creditcard").font(.headline)
-        Text("Utratí \(Cesky.jmeno(o.proAgenta ?? o.agent))").font(.subheadline).foregroundStyle(Barva.slabsi)
+        if let a = o.proAgenta { Text("Utratí \(Cesky.jmeno(a))").font(.subheadline).foregroundStyle(Barva.slabsi) }
         if let p = o.platiDo { Text(prosla ? "Žádost vypršela, agent se musí zeptat znovu." : "Platí do \(Cas.hodiny(p)), \(Cas.den(p, v.ted()).lowercased()).").font(.caption).foregroundStyle(Barva.slabsi) }
-        if o.kPodpisu == nil || !v.smiKredity { Label("Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
+        if !prosla, o.kPodpisu == nil || !v.smiKredity { Label("Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
         if o.kPodpisu != nil {
-            if !v.smiKredity { Text("Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře.").font(.caption).foregroundStyle(Barva.slabsi) }
+            if !v.smiKredity, !prosla { Text(KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.caption).foregroundStyle(Barva.slabsi) }
             Zalomeni {
                 if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: true)).disabled(prosla) }
                 Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko())
@@ -189,7 +189,7 @@ struct PotvrzeniUtraty: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Nejvýš \(o.castka ?? "")").font(.largeTitle.weight(.bold))
                     radek("Na co", o.ucel ?? "")
-                    radek("Kdo utratí", Cesky.jmeno(o.proAgenta ?? o.agent))
+                    if let a = o.proAgenta { radek("Kdo utratí", Cesky.jmeno(a)) }
                     if let p = o.platiDo { radek("Platí do", "\(Cas.hodiny(p)), \(Cas.den(p, v.ted()).lowercased())") }
                     TextOdpovedi(text: o.text).font(.callout)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(20)

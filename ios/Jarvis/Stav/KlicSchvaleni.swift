@@ -7,17 +7,27 @@ enum KlicSchvaleni {
     private static let nazev = "klic_schvaleni"
     private static func znacka(_ id: String) -> Data { Data((Soukrome.klicenka + ".schvaleni." + id).utf8) }
 
-    static func novy() -> (id: String, verejny: String)? {
+    static var duvod: String {
+        get { UserDefaults.standard.string(forKey: "klic_duvod") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "klic_duvod") }
+    }
+
+    static func novy() -> (klic: (id: String, verejny: String)?, duvod: String) {
         let id = UUID().uuidString.lowercased()
-        guard SecureEnclaveJe, LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
-              let pristup = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return nil }
+        guard SecureEnclaveJe else { return (nil, "Tenhle telefon klíč pro schvalování neumí.") }
+        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return (nil, "Face ID je pro appku vypnuté. Povol ho v Nastavení iPhonu → Jarvis a pak se tu přihlas znovu.") }
+        guard let pristup = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return (nil, "iPhone nedovolil chráněný klíč.") }
         let popis: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
             kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
             kSecPrivateKeyAttrs as String: [kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: znacka(id), kSecAttrAccessControl as String: pristup] as [String: Any]]
-        guard let k = SecKeyCreateRandomKey(popis as CFDictionary, nil), let v = SecKeyCopyPublicKey(k),
-              let d = SecKeyCopyExternalRepresentation(v, nil) as Data? else { zahod(id); return nil }
-        return (id, d.base64EncodedString())
+        var e: Unmanaged<CFError>?
+        guard let k = SecKeyCreateRandomKey(popis as CFDictionary, &e) else {
+            let kod = e.map { ($0.takeRetainedValue() as Error as NSError).code } ?? 0
+            return (nil, "Klíč pro schvalování v iPhonu nevznikl (chyba \(kod)).")
+        }
+        guard let v = SecKeyCopyPublicKey(k), let d = SecKeyCopyExternalRepresentation(v, nil) as Data? else { zahod(id); return (nil, "Klíč pro schvalování nejde přečíst.") }
+        return ((id, d.base64EncodedString()), "")
     }
     static func pouzij(_ id: String?) {
         let stary = Klicenka.nacti(nazev)

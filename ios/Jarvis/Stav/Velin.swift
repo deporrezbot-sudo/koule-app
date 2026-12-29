@@ -328,11 +328,11 @@ final class Velin: ObservableObject {
         }
         guard g == generace else { return }
         guard otazky.contains(o), let telo = o.teloSchvaleni(podpis: podpis) else { hlaska = "Žádost se mezitím změnila. Podívej se na ni znovu."; return }
-        await vyrid(o, telo, "Schváleno: \(castka).", nejiste: "Nevím, jestli schválení došlo. Když žádost po připojení zmizí, prošlo.")
+        await vyrid(o, telo, "Schváleno: \(castka).", nejiste: "Nevím, jestli schválení došlo. Ověř to v okně na PC.")
     }
     func zamitni(_ o: Otazka, _ poznamka: String) async {
         guard o.oKreditech, o.kPodpisu != nil else { return }
-        await vyrid(o, ["text": Otazka.zamitnuti(poznamka)], "Zamítnuto, nic se neutratí.", nejiste: "Nevím, jestli zamítnutí došlo. Podívej se po připojení.")
+        await vyrid(o, ["text": Otazka.zamitnuti(poznamka)], "Zamítnuto, nic se neutratí.", nejiste: "Nevím, jestli zamítnutí došlo. Ověř to v okně na PC.")
     }
     private func vyrid(_ o: Otazka, _ telo: [String: Any], _ hotovo: String, nejiste: String) async {
         var uloha = UIBackgroundTaskIdentifier.invalid
@@ -346,7 +346,7 @@ final class Velin: ObservableObject {
         catch Chyba.sit { hlaska = nejiste }
         catch Chyba.konflikt(let t) { hlaska = (t ?? "Už odpovězeno jinde.") + ((t ?? "odpovězeno").contains("odpovězeno") ? " Jak to dopadlo, uvidíš v okně na PC." : "") }
         catch { hlaska = error.localizedDescription }
-        await obnovPrehled()
+        Task { await obnovPrehled() }
     }
     func over(_ d: Domena) async { if await akce({ try await posli("POST", "api/velin/zdravi/\(cast(d.id))/over") }) { await obnovPrehled() } }
     func ztis(_ d: Domena, _ kdy: Date?) async {

@@ -1,13 +1,14 @@
 import Foundation
 
 enum Chyba: LocalizedError, Equatable {
-    case text(String), odhlaseno, klid(String?), konflikt(String?), neumi, sit, neodeslo
+    case text(String), odhlaseno, klid(String?), konflikt(String?), neumi, sit, neodeslo, klic
     var errorDescription: String? {
         switch self {
         case .text(let t): return t
         case .odhlaseno: return "Telefon je odhlášený. Přihlas se znovu kódem z okna Kanceláře."
         case .klid(let t): return t ?? "Server chce chvíli klid, zkus to za moment."
         case .konflikt(let t): return t ?? "Už vyřízeno jinde."
+        case .klic: return "Server nepřijal klíč pro schvalování kreditů."
         case .neumi: return "Server tohle zatím neumí."
         case .sit, .neodeslo: return "Server se neozývá. Je zapnutý Tailscale?"
         }
@@ -15,6 +16,7 @@ enum Chyba: LocalizedError, Equatable {
 
     static func ze(kod: Int, telo: Data, cteni: Bool) -> Chyba {
         let j = J(data: telo), veta = j.s("chyba"), duvod = j.s("duvod")
+        if duvod == "klic" { return .klic }
         switch kod {
         case 401: return .odhlaseno
         case 404 where veta == nil || (cteni && duvod == nil), 405, 501: return .neumi

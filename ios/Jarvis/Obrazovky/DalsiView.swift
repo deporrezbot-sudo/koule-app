@@ -104,6 +104,7 @@ struct NastaveniView: View {
                     if let d = PlatnostPodpisu.datum { LabeledContent("Appka platí do", value: "\(Cas.datum(d)) \(Cas.hodiny(d))") }
                     LabeledContent("Verze", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                     LabeledContent("Kredity z telefonu") { hl(v.smiKredity ? "přes Face ID" : "jen na PC") }
+                    if !v.smiKredity, !KlicSchvaleni.duvod.isEmpty { Text(KlicSchvaleni.duvod).font(.footnote).foregroundStyle(Barva.slabsi) }
                     Button("Přihlásit znovu") { v.prihlasit = true }
                     Button("Odhlásit telefon", role: .destructive) { odhlasit = true }
                 } header: { hl("Připojení") }
