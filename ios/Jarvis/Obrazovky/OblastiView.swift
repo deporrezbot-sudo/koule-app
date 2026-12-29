@@ -154,10 +154,10 @@ struct DlazdiceVystupu: View {
                 Rectangle().fill(Barva.plocha2)
                 if let nahled { Image(uiImage: nahled).resizable().scaledToFill() }
                 else { Image(systemName: v.druh == "video" ? "play.rectangle" : v.druh == "pdf" ? "doc.richtext" : "photo").font(.title).foregroundStyle(Barva.slabsi) }
-                if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(6) }
                 if v.druh == "video", nahled != nil { Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4) }
             }
             .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
             Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
             if v.cekaNaTebe { Label("čeká na tebe", systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(Barva.pozor) }
             else if let r = v.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(1) }
@@ -240,9 +240,12 @@ struct Zvetseni<O: View>: View {
     @State private var m: CGFloat = 1
     @GestureState private var g: CGFloat = 1
     var body: some View {
-        ScrollView([.horizontal, .vertical], showsIndicators: false) { obsah.containerRelativeFrame(.horizontal) { d, _ in d * max(1, m * g) } }
+        GeometryReader { okno in
+            let z = max(1, m * g)
+            ScrollView([.horizontal, .vertical], showsIndicators: false) { obsah.frame(width: okno.size.width * z, height: okno.size.height * z) }
             .gesture(MagnifyGesture().updating($g) { x, s, _ in s = x.magnification }.onEnded { m = min(5, max(1, m * $0.magnification)) })
             .onTapGesture(count: 2) { withAnimation { m = m > 1 ? 1 : 2.5 } }
+        }
     }
 }
 struct PdfView: UIViewRepresentable {

@@ -55,6 +55,7 @@ final class Velin: ObservableObject {
             guard hlaska != nil else { return }
             uklidHlasky = Task { [weak self] in
                 do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+                guard !Task.isCancelled else { return }
                 self?.hlaska = nil
             }
         }
