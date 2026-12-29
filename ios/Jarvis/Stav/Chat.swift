@@ -81,11 +81,11 @@ final class Chat: ObservableObject, Identifiable {
         guard let jak = konce[z.id] ?? z.zpravaId.flatMap({ konce[$0] }) ?? (pozdejsi && maOdpoved ? "ok" : nil), !pracuje || pozdejsi else { return nil }
         return (jak, zpravy.filter { !$0.moje && $0.odpovedNa.map(id.contains) == true }.map(\.text).joined(separator: "\n\n"))
     }
-    static func poznamka(_ jak: String?) -> String? {
+    static func poznamka(_ jak: String?, agent: String? = nil) -> String? {
         switch jak {
         case "preruseno": return "Přerušeno, zbytek možná chybí."
-        case "chyba": return "Jarvisovi to spadlo, zbytek možná chybí."
-        case "limit": return "Jarvisovi došel limit účtu. Pokračovat může, až se obnoví."
+        case "chyba": return agent.map { "\($0): odpověď spadla, zbytek možná chybí." } ?? "Jarvisovi to spadlo, zbytek možná chybí."
+        case "limit": return (agent.map { "\($0): došel limit účtu." } ?? "Jarvisovi došel limit účtu.") + " Pokračovat může, až se obnoví."
         default: return nil
         }
     }

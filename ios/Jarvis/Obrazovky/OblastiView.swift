@@ -152,7 +152,7 @@ struct DlazdiceVystupu: View {
             else if let r = v.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(1) }
             if let c = v.cas { Text(Cas.stari(c, velin.ted())).font(.caption2).foregroundStyle(Barva.slabsi) }
         }
-        .task(id: v.id) {
+        .task(id: v.nahled) {
             guard nahled == nil, let n = v.nahled, let s = velin.spojeni, let d = try? await s.volej("GET", n, nil), let u = UIImage(data: d) else { return }
             nahled = await u.byPreparingThumbnail(ofSize: CGSize(width: 480, height: 480 * u.size.height / max(u.size.width, 1)))
         }

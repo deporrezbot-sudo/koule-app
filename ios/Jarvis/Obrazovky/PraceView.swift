@@ -64,7 +64,7 @@ struct PraceView: View {
             Karta {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) { Text(Cesky.nelamat(u.text)).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 8); Text("č. \(u.id)").font(.caption).foregroundStyle(Barva.slabsi).fixedSize() }
-                    if u.hotovy { Label("hotovo", systemImage: "checkmark").font(.caption).foregroundStyle(Barva.ok) }
+                    if u.hotovy { Label(u.zruseny ? "zrušeno" : "hotovo", systemImage: u.zruseny ? "xmark" : "checkmark").font(.caption).foregroundStyle(u.zruseny ? Barva.slabsi : Barva.ok) }
                     else {
                         if let p = u.procent { ProgressView(value: Double(min(max(p, 0), 100)), total: 100).tint(Barva.akcent) }
                         Text([u.agent.isEmpty ? nil : Cesky.jmeno(u.agent), u.procent.map { "\($0) %" }, u.odhad.map { "hotovo asi \(Cas.stejnyDen($0, v.ted()) ? "" : Cas.den($0, v.ted()).lowercased() + " ")\(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi)
@@ -232,6 +232,7 @@ struct UpravaUkolu: View {
     @State private var text = ""
     @State private var agent = ""
     @State private var uklada = false
+    @State private var zrusit = false
     @State private var klic = UUID().uuidString.lowercased()
     var body: some View {
         NavigationStack {
@@ -242,16 +243,28 @@ struct UpravaUkolu: View {
                     ForEach(v.agenti) { Text(Cesky.jmeno($0.jmeno)).tag($0.jmeno) }
                     if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(agent).tag(agent) }
                 }
-                if let ukol, !ukol.hotovy { Button("Označit jako hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } } }
+                if let ukol, !ukol.hotovy { Button("Označit jako hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } }.disabled(uklada)
+                    Button("Zrušit úkol", role: .destructive) { zrusit = true }.disabled(uklada)
+                        .confirmationDialog("Zrušit úkol?", isPresented: $zrusit, titleVisibility: .visible) {
+                            Button("Zrušit úkol", role: .destructive) { uloz { await v.zmenUkol(ukol, ["stav": "zruseno"]) } }
+                            Button("Zpět", role: .cancel) {}
+                        } message: { Text(ukol.agent.isEmpty ? "Přestane se na něm pracovat." : "\(Cesky.jmeno(ukol.agent)) se to dozví a přestane na něm pracovat.") }
+                }
             }
             .navigationTitle(ukol.map { "Úkol č. \($0.id)" } ?? "Nový úkol").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { zavri() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { return await v.zmenUkol(ukol, ["text": text, "agent": agent]) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent, klic: klic) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { let z = zmeny(ukol); return z.isEmpty ? true : await v.zmenUkol(ukol, z) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent, klic: klic) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large]).presentationBackground(Barva.list)
         .onAppear { text = ukol?.text ?? ""; agent = ukol?.agent ?? "" }
+    }
+    private func zmeny(_ u: Ukol) -> [String: Any] {
+        var z: [String: Any] = [:]
+        if text != u.text { z["text"] = text }
+        if agent != u.agent { z["agent"] = agent }
+        return z
     }
     private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { zavri() }; uklada = false } }
 }

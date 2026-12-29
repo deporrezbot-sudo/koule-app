@@ -87,7 +87,7 @@ struct ChatView: View {
                     }.font(.footnote)
                 case .odeslano: EmptyView()
                 }
-                if let n = Chat.poznamka(chat.konce[z.id] ?? z.zpravaId.flatMap { chat.konce[$0] }) { stitek(n, "exclamationmark.triangle") }
+                if let n = Chat.poznamka(chat.konce[z.id] ?? z.zpravaId.flatMap { chat.konce[$0] }, agent: chat.kontext.hasPrefix("agent:") ? Cesky.jmeno(String(chat.kontext.dropFirst(6))) : nil) { stitek(n, "exclamationmark.triangle") }
             }
             .frame(maxWidth: .infinity, alignment: .trailing).contextMenu { kopirovat(z.text) }
         } else { odpovedi(z.text, z).contextMenu { kopirovat(z.text); Button("Přečíst nahlas", systemImage: "speaker.wave.2") { diktat.precti(z.text) } } }
@@ -170,8 +170,8 @@ struct ChatView: View {
                 }
                 .padding(.leading, 16).padding(.trailing, 4)
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(diktat.bezi ? Barva.akcent : Barva.okraj, lineWidth: diktat.bezi ? 2 : 1))
-                if chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && chat.kontext == "jarvis" {
-                    kolecko("stop.fill", "Zastavit tuhle odpověď") { Task { await v.zastavJarvise() } }
+                if chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && !chat.kontext.hasPrefix("oblast:") {
+                    kolecko("stop.fill", "Zastavit tuhle odpověď") { Task { await v.zastavOdpoved(chat) } }
                 } else {
                     kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava)
                 }

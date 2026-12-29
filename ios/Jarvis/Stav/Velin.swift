@@ -365,7 +365,10 @@ final class Velin: ObservableObject {
         _ = zarad("Koukni na oblast „\(d.nazev)“: \(s.slovo.lowercased())\(d.duvod.isEmpty ? "" : ", \(d.duvod)"). Zjisti příčinu a napiš mi, co s tím.", kontext: "jarvis")
         zalozka = .chat
     }
-    func zastavJarvise() async { if await akce({ try await posli("POST", "api/jarvis/zastav") }) { await jarvis.obnov() } }
+    func zastavOdpoved(_ chat: Chat) async {
+        let telo = chat.kontext.hasPrefix("agent:") ? ["agent": String(chat.kontext.dropFirst(6))] : nil
+        if await akce({ try await posli("POST", "api/jarvis/zastav", telo) }) { await chat.obnov() }
+    }
     func stop(_ zastavit: Bool) async {
         var predano = true
         if await akce({ predano = try await posli("POST", zastavit ? "api/stop" : "api/start", zastavit ? ["potvrzeno": true] : nil).b("predano") ?? true }) {

@@ -114,10 +114,11 @@ struct Ukol: Identifiable, Equatable {
     init?(_ j: J) {
         guard let i = j.i("id") ?? j.i("cislo") else { return nil }
         id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("pro") ?? j.s("kdo") ?? ""
-        stav = j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc"); naCo = j.s("ceka_na") != nil
+        stav = j.s("stav").flatMap { $0.hasPrefix("hotov") || $0.hasPrefix("zrus") ? $0 : nil } ?? j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc"); naCo = j.s("ceka_na") != nil
     }
     var proc: String? { cekaNa.map { (naCo ? "čeká na: " : "") + $0 } }
-    var hotovy: Bool { stav.hasPrefix("hotov") }
+    var zruseny: Bool { stav.hasPrefix("zrus") }
+    var hotovy: Bool { stav.hasPrefix("hotov") || zruseny }
 }
 
 struct Oblast: Identifiable, Equatable {
