@@ -15,6 +15,9 @@ final class Zamek: ObservableObject {
         zamceno = !vypnuto && Zamykani.maZamknout(zapnuto: zapnuto, odesla: nil, ted: Date())
     }
     func pryc() { if odesla == nil { odesla = Date() } }
+    func zkontroluj() {
+        if let o = odesla, Zamykani.maZamknout(zapnuto: zapnuto, odesla: o, ted: Date()) { zamceno = true }
+    }
     func zpet() {
         let zeptatSe = odesla != nil || !nabidnuto
         if let o = odesla, Zamykani.maZamknout(zapnuto: zapnuto, odesla: o, ted: Date()) { zamceno = true }

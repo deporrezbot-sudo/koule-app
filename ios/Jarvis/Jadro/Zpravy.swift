@@ -45,6 +45,12 @@ struct KOdeslani: Identifiable, Equatable, Codable {
 }
 
 enum Rozhovor {
+    static func bezDiry(_ mame: [Zprava], _ nove: [Zprava], starsi: Bool) -> [Zprava] {
+        guard starsi, !nove.isEmpty else { return mame }
+        let zname = Set(mame.map(\.totoznost))
+        return nove.contains { zname.contains($0.totoznost) && $0.stav != .ceka } ? mame : []
+    }
+
     static func sluc(_ mame: [Zprava], _ nove: [Zprava], nejvys: Int = 200) -> [Zprava] {
         var podle: [String: Zprava] = [:]
         var poradi: [String] = []

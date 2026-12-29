@@ -3,6 +3,7 @@ import SwiftUI
 struct Zdroj<T> {
     var data: T?
     var kdy: Date?
+    var pcSpi = false
     var neumi = false
     var chyba: String?
 }
@@ -24,6 +25,11 @@ final class Velin: ObservableObject {
     @Published var jarvisPracuje = false
     @Published var zastaveno = false
     @Published var vOkne = 0
+    @Published var prehledKdy: Date?
+    @Published var pcSpi = false
+    @Published var chybaServeru: String?
+    var idZprav: [String: String] = [:]
+    @Published private(set) var posilaSe: String?
     @Published var oblasti = Zdroj<[Oblast]>()
     @Published var pracovnici = Zdroj<[Pracovnik]>()
     @Published var kalendar = Zdroj<[Udalost]>()
@@ -50,6 +56,7 @@ final class Velin: ObservableObject {
         self.spojeni = spojeni
         self.ted = ted
         prihlasit = spojeni == nil
+        nactiFrontu()
         if spojeni != nil { zUloziste() }
     }
 
@@ -59,16 +66,18 @@ final class Velin: ObservableObject {
         let c = Chat(kontext, self); chaty[kontext] = c
         return c
     }
-    var souhrn: Souhrn { .spocitej(zdravi.data ?? Zdravi(), spojeno: spojeno, ted: ted()) }
+    var souhrn: Souhrn { .spocitej(zdravi.data ?? Zdravi(), spojeno: spojeno, zastaveno: zastaveno, ted: ted()) }
+    var cekaNaTebe: Int { otazky.count + vOkne }
+    func stav(_ d: Domena) -> StavKarty { let s = d.skutecny(ted()); return !spojeno && s == .ok ? .nevim : s }
     var ulozeno: Bool { !spojeno && nacteno }
 
-    func nacti(_ cesta: String, uloz: Bool = true) async throws -> J {
+    func nacti(_ cesta: String, uloz: Bool = true, klic: String? = nil) async throws -> J {
         guard let s = spojeni else { throw Chyba.odhlaseno }
         let g = generace
         do {
             let d = try await s.volej("GET", cesta, nil)
             guard g == generace else { throw CancellationError() }
-            if uloz { Uloziste.uloz(cesta, d) }
+            if uloz { Uloziste.uloz(klic ?? cesta, d) }
             return J(data: d)
         } catch { try osetri(error, g); throw error }
     }
@@ -84,13 +93,13 @@ final class Velin: ObservableObject {
     }
     private func osetri(_ e: Error, _ g: Int) throws {
         guard g == generace else { throw CancellationError() }
-        if case Chyba.odhlaseno? = e as? Chyba { odhlas(volat: false); hlaska = Chyba.odhlaseno.errorDescription }
+        if case Chyba.odhlaseno? = e as? Chyba { odhlas(volat: false); hlaska = Chyba.odhlaseno.errorDescription! + (fronta.isEmpty ? "" : " Neodeslané zprávy zůstaly v telefonu a odejdou potom.") }
     }
 
-    private func napln<T>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ cesta: String, _ cti: (J) -> T) async {
+    private func napln<T>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ cesta: String, klic: String? = nil, _ cti: (J) -> T) async {
         do {
-            let j = try await nacti(cesta)
-            self[keyPath: kam] = Zdroj(data: cti(j), kdy: ted())
+            let j = try await nacti(cesta, klic: klic)
+            self[keyPath: kam] = Zdroj(data: cti(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false)
         } catch is CancellationError { return }
         catch Chyba.neumi { self[keyPath: kam] = Zdroj(neumi: true) }
         catch { self[keyPath: kam].chyba = error.localizedDescription }
@@ -99,12 +108,19 @@ final class Velin: ObservableObject {
     func obnovPrehled() async {
         do {
             let j = try await nacti("api/prehled")
-            prevezmi(j); spojeno = true; nacteno = true; zkuseno = true
+            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; zkuseno = true
         } catch is CancellationError { return }
-        catch { spojeno = false; zkuseno = true; return }
+        catch {
+            spojeno = false; zkuseno = true
+            switch error as? Chyba { case .sit?, .neodeslo?, .odhlaseno?, nil: chybaServeru = nil; default: chybaServeru = error.localizedDescription }
+            return
+        }
         await napln(\.zdravi, "api/velin/zdravi", Zdravi.init)
+        if oblastiKdy.map({ ted().timeIntervalSince($0) > 60 }) ?? true { oblastiKdy = ted(); await obnovOblasti() }
     }
+    private var oblastiKdy: Date?
     private func prevezmi(_ j: J) {
+        pcSpi = j.b("pc_spi") ?? false
         otazky = j.pole("otazky").compactMap(Otazka.init)
         agenti = j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
         psatelni = Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") })
@@ -120,7 +136,7 @@ final class Velin: ObservableObject {
     func obnovKalendar() async {
         let od = Cas.kalendar.startOfDay(for: ted()), d = od.addingTimeInterval(8 * 86400)
         func den(_ x: Date) -> String { String(Cas.iso(x).prefix(10)) }
-        await napln(\.kalendar, "api/velin/kalendar?od=\(den(od))&do=\(den(d))") { $0.pole("udalosti").compactMap(Udalost.init).sorted { $0.od < $1.od } }
+        await napln(\.kalendar, "api/velin/kalendar?od=\(den(od))&do=\(den(d))", klic: "kalendar") { $0.pole("udalosti").compactMap(Udalost.init).sorted { $0.od < $1.od } }
     }
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
@@ -128,15 +144,26 @@ final class Velin: ObservableObject {
     func obnovPush() async { await napln(\.push, "api/push/nastaveni", NastaveniPush.init) }
 
     private func zUloziste() {
-        if let u = Uloziste.nacti("api/prehled") { prevezmi(J(data: u.data)); umi = []; nacteno = true }
-        if let u = Uloziste.nacti("api/velin/zdravi") { zdravi = Zdroj(data: Zdravi(J(data: u.data)), kdy: u.kdy) }
-        if let u = Uloziste.nacti("api/oblasti") { oblasti = Zdroj(data: J(data: u.data).pole("oblasti").compactMap(Oblast.init), kdy: u.kdy) }
-        if let u = Uloziste.nacti("api/velin/ucty") { ucty = Zdroj(data: Ucet.serad(J(data: u.data).pole("ucty").compactMap(Ucet.init)), kdy: u.kdy) }
-        if let u = Uloziste.nacti("fronta"), var f = try? JSONDecoder().decode([KOdeslani].self, from: u.data) {
-            let znaKlic = Uloziste.nacti("api/prehled").map { J(data: $0.data).texty("umi").contains("klic") } ?? false
-            if !znaKlic { for i in f.indices where f[i].stav == .ceka && f[i].pokusu > 0 { f[i].stav = .nejiste } }
-            fronta = f
+        func z<T>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ klic: String, _ cti: (J) -> T) {
+            guard let u = Uloziste.nacti(klic) else { return }
+            let j = J(data: u.data)
+            self[keyPath: kam] = Zdroj(data: cti(j), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false)
         }
+        if let u = Uloziste.nacti("api/prehled") { let j = J(data: u.data); prevezmi(j); umi = []; nacteno = true; prehledKdy = j.cas("data_z") ?? u.kdy }
+        z(\.zdravi, "api/velin/zdravi", Zdravi.init)
+        z(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } }
+        z(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) }
+        z(\.kalendar, "kalendar") { $0.pole("udalosti").compactMap(Udalost.init).sorted { $0.od < $1.od } }
+        z(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init) }
+        z(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) }
+        z(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) }
+        z(\.push, "api/push/nastaveni", NastaveniPush.init)
+    }
+    private func nactiFrontu() {
+        guard let u = Uloziste.nacti("fronta"), var f = try? JSONDecoder().decode([KOdeslani].self, from: u.data) else { return }
+        let znaKlic = Uloziste.nacti("api/prehled").map { J(data: $0.data).texty("umi").contains("klic") } ?? false
+        if !znaKlic { for i in f.indices where f[i].stav == .ceka && f[i].pokusu > 0 { f[i].stav = .nejiste } }
+        fronta = f
     }
     private func ulozFrontu() { if let d = try? JSONEncoder().encode(fronta) { Uloziste.uloz("fronta", d) } }
 
@@ -172,9 +199,17 @@ final class Velin: ObservableObject {
         }
     }
     private var ceka: Set<String> = []
-    private func brzy(_ co: String, _ prace: @escaping @MainActor () async -> Void) {
+    private func brzy(_ co: String, za: Double = 0.4, _ prace: @escaping @MainActor () async -> Void) {
         guard ceka.insert(co).inserted else { return }
-        Task { try? await Task.sleep(nanoseconds: 400_000_000); ceka.remove(co); await prace() }
+        Task { try? await Task.sleep(nanoseconds: UInt64(za * 1e9)); ceka.remove(co); await prace() }
+    }
+    private func zmenaAgenta(_ a: J) {
+        guard let n = Agent(a) else { return }
+        agenti = (agenti.filter { $0.jmeno != n.jmeno } + [n]).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
+        if n.jmeno.lowercased() == "jarvis" {
+            jarvisStav = n.stav; jarvisPracuje = a.b("pracuje") ?? (n.stav == "pracuje")
+            brzy("chat:jarvis") { [weak self] in await self?.chaty["jarvis"]?.obnov() }
+        }
     }
     private func ramec(_ j: J) {
         let kontext = j.s("agent").map { "agent:" + $0 } ?? j.s("oblast").map { "oblast:" + $0 } ?? "jarvis"
@@ -184,7 +219,8 @@ final class Velin: ObservableObject {
         case "zprava":
             for (k, c) in chaty { brzy("chat:" + k) { await c.obnov() } }
             brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
-        case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled") { [weak self] in await self?.obnovPrehled() }
+        case "agent" where !j.o("agent").d.isEmpty: zmenaAgenta(j.o("agent"))
+        case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
         case "oblast", "vystup", "ukazka": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         default: break
         }
@@ -201,14 +237,31 @@ final class Velin: ObservableObject {
         fronta[i] = Rozhovor.znovu(fronta[i], klic: UUID().uuidString.lowercased())
         Task { await odesli() }
     }
+    func znovu(_ z: Zprava, kontext: String) {
+        var n = KOdeslani(klic: UUID().uuidString.lowercased(), text: z.text, kontext: kontext, cas: ted())
+        n.nahrazuje = z.klic
+        fronta.append(n)
+        Task { await odesli() }
+    }
+    func zrus(_ z: Zprava, _ chat: Chat) async {
+        await akce {
+            do { try await posli("DELETE", "api/jarvis/zprava/\(cast(z.zpravaId ?? z.id))"); chat.zpravy.removeAll { $0.id == z.id } }
+            catch Chyba.konflikt { hlaska = "Už odešla, zrušit nejde." }
+        }
+        await chat.obnov()
+    }
     func zahod(_ klic: String) { fronta.removeAll { $0.klic == klic } }
 
     func odesli() async {
         if let o = odesilani { await o.value; return }
+        guard spojeni != nil, fronta.contains(where: { $0.stav == .ceka }) else { return }
+        let g = generace
+        let pozadi = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
         let t = Task { await odesliVse() }
         odesilani = t
         await t.value
-        odesilani = nil
+        if g == generace { odesilani = nil; posilaSe = nil }
+        if pozadi != .invalid { UIApplication.shared.endBackgroundTask(pozadi) }
     }
     private func odesliVse() async {
         let znaKlic = umi.contains("klic")
@@ -219,14 +272,20 @@ final class Velin: ObservableObject {
             if !z.prilohy.isEmpty { telo["prilohy"] = z.prilohy }
             if let n = z.nahrazuje { telo["nahrazuje"] = n }
             if let i = fronta.firstIndex(where: { $0.klic == z.klic }) { fronta[i].pokusu += 1 }
+            posilaSe = z.klic
+            defer { if posilaSe == z.klic { posilaSe = nil } }
             let v: Rozhovor.Vysledek
             do {
                 let j = try await posli("POST", "api/jarvis/zprava", telo)
+                if let i = j.s("id") { idZprav[z.klic] = i }
                 v = .prijato(j.s("id") ?? "")
             } catch is CancellationError { return }
             catch Chyba.neodeslo, Chyba.klid { v = .neodeslo }
             catch Chyba.sit { v = .sit }
-            catch Chyba.odhlaseno { return }
+            catch Chyba.odhlaseno {
+                if let i = fronta.firstIndex(where: { $0.klic == z.klic }) { fronta[i].pokusu = 0 }
+                return
+            }
             catch { v = .odmitnuto; hlaska = error.localizedDescription }
             guard let i = fronta.firstIndex(where: { $0.klic == z.klic }) else { continue }
             var n = Rozhovor.poPokusu(fronta[i], v, znaKlic: znaKlic)
@@ -264,8 +323,8 @@ final class Velin: ObservableObject {
     func stop(_ zastavit: Bool) async {
         if await akce({ try await posli("POST", zastavit ? "api/stop" : "api/start", zastavit ? ["potvrzeno": true] : nil) }) { zastaveno = zastavit; await obnovPrehled() }
     }
-    func novyUkol(_ text: String, _ agent: String?) async -> Bool {
-        var t: [String: Any] = ["text": text, "klic": UUID().uuidString.lowercased()]
+    func novyUkol(_ text: String, _ agent: String?, klic: String) async -> Bool {
+        var t: [String: Any] = ["text": text, "klic": klic]
         if let agent { t["agent"] = agent }
         let ok = await akce { try await posli("POST", "api/ukoly", t) }
         if ok { await obnovPrehled() }
@@ -286,29 +345,39 @@ final class Velin: ObservableObject {
         let cil = Uloziste.misto(v)
         if FileManager.default.fileExists(atPath: cil.path) { return cil }
         do { try await s.stahni("api/vystupy/\(cast(v.id))", do: cil) }
-        catch Chyba.neumi { try await s.stahni("api/ukazky/\(cast(v.id))", do: cil) }
+        catch Chyba.neumi {
+            do { try await s.stahni("api/ukazky/\(cast(v.id))", do: cil) }
+            catch Chyba.neumi { throw Chyba.text("Tenhle soubor už na serveru není.") }
+        }
         return cil
     }
     func cast(_ t: String) -> String { t.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? "" }
 
-    func pripoj(_ s: Spojeni) {
-        vycisti(); spojeni = s; prihlasit = false; predvyplneno = nil
+    func pripoj(_ s: Spojeni, stejny: Bool) {
+        if let stare = spojeni { Task { _ = try? await stare.volej("POST", "api/odhlaseni", [:]) } }
+        var f = fronta
+        if !stejny { for i in f.indices { f[i].stav = .selhalo } }
+        vycisti(); fronta = f; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
-        let s = spojeni
-        if volat, let s { Task { _ = try? await s.volej("POST", "api/odhlaseni", [:]) } }
+        let s = spojeni, f = fronta
+        if volat, let s {
+            Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
+        }
         Klicenka.smaz("token")
         vycisti(); prihlasit = true
+        if !volat { fronta = f }
     }
     private func vycisti() {
         generace += 1
-        zastavBeh(); odesilani?.cancel(); odesilani = nil
-        spojeni = nil; chaty = [:]; fronta = []
+        zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
+        spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
         otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; jarvisStav = ""; jarvisPracuje = false; zastaveno = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
-        spojeno = false; nacteno = false; zkuseno = false; zalozka = .prehled; cil = nil; hlasOtevren = false
+        spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
+        zalozka = .prehled; cil = nil; hlasOtevren = false
     }
 
     func otevri(_ u: URL) {
@@ -322,6 +391,11 @@ final class Velin: ObservableObject {
         case .vystup: zalozka = .oblasti
         default: zalozka = .prehled
         }
-        cil = o
+        let g = generace
+        Task {
+            if case .zprava = o { await jarvis.obnov() }
+            await obnovPrehled()
+            if g == generace { cil = o }
+        }
     }
 }

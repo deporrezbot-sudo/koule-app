@@ -101,10 +101,12 @@ struct Galerie: View {
             if dal { Button("Načíst starší") { Task { await nacti(pred: vse.last?.id) } }.padding() }
         }
         .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
+        .onAppear { if z.data == nil, let u = Uloziste.nacti(cesta) { z = Zdroj(data: J(data: u.data).pole("vystupy").compactMap(Vystup.init), kdy: u.kdy) } }
     }
+    private var cesta: String { "api/vystupy?oblast=\(v.cast(oblast))" }
     private func nacti(pred: String? = nil) async {
         do {
-            let j = try await v.nacti("api/vystupy?oblast=\(v.cast(oblast))" + (pred.map { "&pred=" + v.cast($0) } ?? ""), uloz: false)
+            let j = try await v.nacti(cesta + (pred.map { "&pred=" + v.cast($0) } ?? ""), uloz: pred == nil)
             let n = j.pole("vystupy").compactMap(Vystup.init)
             let mame = pred == nil ? [] : (z.data ?? [])
             z = Zdroj(data: mame + n.filter { x in !mame.contains { $0.id == x.id } }, kdy: v.ted()); dal = j.b("starsi") ?? false
@@ -142,6 +144,7 @@ struct Prohlizec: View {
     @State private var soubor: URL?
     @State private var chyba = ""
     @State private var prehravac: AVPlayer?
+    @State private var pripominka = ""
     var body: some View {
         NavigationStack {
             Group {
@@ -159,6 +162,11 @@ struct Prohlizec: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
+                    HStack {
+                        TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
+                        Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                     if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko()) }
                 }.padding(16).background(Barva.pozadi)
             }
@@ -172,6 +180,13 @@ struct Prohlizec: View {
             catch is CancellationError {} catch { chyba = error.localizedDescription }
         }
         .onDisappear { prehravac?.pause() }
+    }
+    private func posli() {
+        let t = pripominka.trimmingCharacters(in: .whitespacesAndNewlines), co = "„\(vystup.popis)“ (\(vystup.nazev.isEmpty ? vystup.id : vystup.nazev))"
+        if let a = vystup.agent, v.umi.contains("agent"), v.psatelni.contains(a) { _ = v.zarad("Připomínka k \(co): \(t)", kontext: "agent:" + a) }
+        else { _ = v.zarad("Připomínka k ukázce \(co)\(vystup.agent.map { ", dělal ji \($0)" } ?? ""), předej ji prosím: \(t)", kontext: "jarvis") }
+        pripominka = ""; v.hlaska = "Připomínka odchází."
+        zavri()
     }
 }
 struct Zvetseni<O: View>: View {

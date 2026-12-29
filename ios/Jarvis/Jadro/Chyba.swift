@@ -1,0 +1,27 @@
+import Foundation
+
+enum Chyba: LocalizedError, Equatable {
+    case text(String), odhlaseno, klid(String?), konflikt(String?), neumi, sit, neodeslo
+    var errorDescription: String? {
+        switch self {
+        case .text(let t): return t
+        case .odhlaseno: return "Telefon je odhlášený. Přihlas se znovu kódem z okna Kanceláře."
+        case .klid(let t): return t ?? "Server chce chvíli klid, zkus to za moment."
+        case .konflikt(let t): return t ?? "Už vyřízeno jinde."
+        case .neumi: return "Server tohle zatím neumí."
+        case .sit, .neodeslo: return "Server se neozývá. Je zapnutý Tailscale?"
+        }
+    }
+
+    static func ze(kod: Int, telo: Data, cteni: Bool) -> Chyba {
+        let j = J(data: telo), veta = j.s("chyba"), duvod = j.s("duvod")
+        switch kod {
+        case 401: return .odhlaseno
+        case 404 where veta == nil || (cteni && duvod == nil), 405, 501: return .neumi
+        case 409: return .konflikt(duvod == "zodpovezeno" ? "Už odpovězeno jinde." : veta)
+        case 429: return .klid(veta)
+        case 502, 503, 504: return .sit
+        default: return .text(veta ?? "Server odpověděl chybou \(kod).")
+        }
+    }
+}

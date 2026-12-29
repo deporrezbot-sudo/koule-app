@@ -70,9 +70,11 @@ struct Obrazovka<T, O: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                if zdroj.neumi { Prazdno(znak: "hourglass", text: "Server tohle zatím neumí", pod: "Přibude s další částí serveru.") }
+                if zdroj.neumi { Prazdno(znak: "hourglass", text: "Server tohle zatím neumí", pod: "Přibude s novější verzí serveru.") }
                 else if let d = zdroj.data {
-                    if zdroj.chyba != nil || !v.spojeno, let k = zdroj.kdy { StaraData(kdy: k) }
+                    if let k = zdroj.kdy {
+                        if zdroj.pcSpi { StaraData(kdy: k, pcSpi: true) } else if zdroj.chyba != nil || (v.zkuseno && !v.spojeno) { StaraData(kdy: k) }
+                    }
                     if prazdne(d) { Prazdno(znak: znak, text: nic) } else { obsah(d) }
                 } else if let c = zdroj.chyba { Prazdno(znak: "wifi.slash", text: c) }
                 else { ProgressView().padding(.top, 60) }
@@ -88,9 +90,10 @@ struct Obrazovka<T, O: View>: View {
 
 struct StaraData: View {
     let kdy: Date
+    var pcSpi = false
     @EnvironmentObject var v: Velin
     var body: some View {
-        Label("Uloženo v telefonu, stav \(Cas.stari(kdy, v.ted()))", systemImage: "clock.arrow.circlepath")
+        Label(pcSpi ? "PC spí, stav \(Cas.stari(kdy, v.ted()))" : "Bez spojení, stav \(Cas.stari(kdy, v.ted()))", systemImage: pcSpi ? "moon.zzz" : "clock.arrow.circlepath")
             .font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -176,6 +179,15 @@ struct Tlacitko: ButtonStyle {
                 .opacity(c.isPressed ? 0.6 : 1)
         }
     }
+}
+
+struct Poznamka: View {
+    let t: String
+    init(_ t: String) { self.t = t }
+    var body: some View { Text(t).font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6) }
+}
+struct Textove: ButtonStyle {
+    func makeBody(configuration c: Configuration) -> some View { c.label.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()).foregroundStyle(Barva.akcent).opacity(c.isPressed ? 0.5 : 1) }
 }
 
 struct Zalomeni: Layout {

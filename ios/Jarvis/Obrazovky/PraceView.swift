@@ -12,21 +12,23 @@ struct PraceView: View {
             ScrollViewReader { p in
                 ScrollView {
                     VStack(spacing: 10) {
-                        if !v.spojeno, v.nacteno { Label("Bez spojení, tohle je poslední známý stav.", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading) }
+                        if let k = v.prehledKdy { if v.zkuseno && !v.spojeno { StaraData(kdy: k) } else if v.pcSpi { StaraData(kdy: k, pcSpi: true) } }
                         Nadpis("Čeká na tebe")
-                        if v.otazky.isEmpty { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
+                        if !v.nacteno && !v.zkuseno { ProgressView().padding() }
+                        else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
                         ForEach(v.otazky) { KartaOtazky(o: $0).id("o\($0.id)") }
-                        if v.vOkne > 0 { Karta { Label("V okně na PC čeká ještě \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
+                        if v.vOkne > 0 { Karta { Label("V okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
                         ukoly
                         lide
                         agenti
+                        Color.clear.frame(height: 1).id("dole")
                     }.padding(.horizontal, 16).padding(.bottom, 24)
                 }
                 .onAppear { cil(p) }.onChange(of: v.cil) { cil(p) }
             }
             .background(Barva.pozadi).navigationTitle("Práce").navigationBarTitleDisplayMode(.inline)
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
-            .toolbar { if v.umi.contains("ukoly") { Button { novy = true } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") } }
+            .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
             .navigationDestination(item: $agent) { a in
                 ChatView(chat: v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
                     .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(Barva.plocha) }
@@ -41,7 +43,7 @@ struct PraceView: View {
         switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), v.spojeno { v.hlaska = "Tahle otázka už je vyřízená." }
         case .ukol(let i)?: kam = "u\(i)"; hotove = true
         default: return }
-        v.cil = nil
+        v.cil = nil; agent = nil; uprava = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
     }
 
@@ -51,12 +53,12 @@ struct PraceView: View {
         if bezi.isEmpty { Karta { Text("Žádný rozdělaný úkol").font(.subheadline).foregroundStyle(Barva.slabsi) } }
         ForEach(bezi) { u in radek(u).id("u\(u.id)") }
         if !hot.isEmpty {
-            Button(hotove ? "Skrýt hotové" : "Ukázat hotové (\(hot.count))") { withAnimation { hotove.toggle() } }.font(.footnote)
+            Button(hotove ? "Skrýt hotové" : "Ukázat hotové (\(hot.count))") { withAnimation { hotove.toggle() } }.buttonStyle(Textove()).font(.footnote)
             if hotove { ForEach(hot) { u in radek(u).id("u\(u.id)") } }
         }
     }
     private func radek(_ u: Ukol) -> some View {
-        Button { if v.umi.contains("ukoly") { uprava = u } } label: {
+        Button { if v.umi.contains("ukoly") { uprava = u } else { v.hlaska = "Měnit úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: {
             Karta {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) { Text(Cesky.nelamat(u.text)).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 8); Text("č. \(u.id)").font(.caption).foregroundStyle(Barva.slabsi).fixedSize() }
@@ -64,7 +66,8 @@ struct PraceView: View {
                     else {
                         if let p = u.procent { ProgressView(value: Double(min(max(p, 0), 100)), total: 100).tint(Barva.akcent) }
                         Text([u.agent.isEmpty ? nil : Cesky.jmeno(u.agent), u.procent.map { "\($0) %" }, u.odhad.map { "hotovo asi \(Cas.stejnyDen($0, v.ted()) ? "" : Cas.den($0, v.ted()).lowercased() + " ")\(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi)
-                        if let c = u.cekaNa { Label("čeká na: \(Cesky.nelamat(c))", systemImage: "hourglass").font(.caption).foregroundStyle(Barva.pozor).multilineTextAlignment(.leading) }
+                        if u.stav == "stoji" { Label("stojí" + (u.cekaNa.map { ": " + Cesky.nelamat($0) } ?? ""), systemImage: "pause.circle.fill").font(.caption).foregroundStyle(Barva.chyba).multilineTextAlignment(.leading) }
+                        else if u.stav == "ceka" { Label("čeká" + (u.cekaNa.map { ": " + Cesky.nelamat($0) } ?? ""), systemImage: "hourglass").font(.caption).foregroundStyle(Barva.pozor).multilineTextAlignment(.leading) }
                     }
                 }
             }
@@ -72,8 +75,11 @@ struct PraceView: View {
     }
 
     @ViewBuilder private var lide: some View {
-        if let l = v.pracovnici.data, !l.isEmpty {
-            Nadpis("Pracovníci")
+        Nadpis("Pracovníci")
+        if v.pracovnici.neumi { Karta { Text("Výkon pracovníků server zatím neumí.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+        else if v.pracovnici.data == nil { Karta { if let c = v.pracovnici.chyba { Label(c, systemImage: "wifi.slash").font(.subheadline).foregroundStyle(Barva.pozor) } else { ProgressView() } } }
+        if let l = v.pracovnici.data {
+            if v.pracovnici.pcSpi, let k = v.pracovnici.kdy { StaraData(kdy: k, pcSpi: true) }
             ForEach(l) { p in
                 Karta {
                     VStack(alignment: .leading, spacing: 8) {
@@ -90,6 +96,7 @@ struct PraceView: View {
     @ViewBuilder private var agenti: some View {
         if !v.agenti.isEmpty {
             Nadpis("Agenti")
+            if v.spojeno, !v.umi.contains("agent") { Poznamka("Psát agentům přímo server zatím neumí. Vzkaz předá Jarvis.") }
             VStack(spacing: 0) {
                 ForEach(v.agenti) { a in
                     let psat = v.psatelni.contains(a.jmeno) && v.umi.contains("agent")
@@ -146,6 +153,7 @@ struct UpravaUkolu: View {
     @State private var text = ""
     @State private var agent = ""
     @State private var uklada = false
+    @State private var klic = UUID().uuidString.lowercased()
     var body: some View {
         NavigationStack {
             Form {
@@ -160,7 +168,7 @@ struct UpravaUkolu: View {
             .navigationTitle(ukol.map { "Úkol č. \($0.id)" } ?? "Nový úkol").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { zavri() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { return await v.zmenUkol(ukol, ["text": text, "agent": agent]) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { return await v.zmenUkol(ukol, ["text": text, "agent": agent]) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent, klic: klic) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
         }
         .presentationDetents([.medium, .large])

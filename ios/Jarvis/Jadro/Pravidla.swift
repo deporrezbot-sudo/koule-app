@@ -58,7 +58,7 @@ enum Cas {
 struct Souhrn: Equatable {
     var jede: Bool, nadpis: String, problemy: [String], ztisenych: Int, celkem: StavKarty
 
-    static func spocitej(_ z: Zdravi, spojeno: Bool, ted: Date) -> Souhrn {
+    static func spocitej(_ z: Zdravi, spojeno: Bool, zastaveno: Bool = false, ted: Date) -> Souhrn {
         let slysitelne = z.domeny.filter { !$0.ztisena(ted) }
         let zle = slysitelne.filter { $0.skutecny(ted) != .ok }
             .sorted { ($0.skutecny(ted).zavaznost, $1.nazev) > ($1.skutecny(ted).zavaznost, $0.nazev) }
@@ -66,6 +66,8 @@ struct Souhrn: Equatable {
         let hor = zle.first?.skutecny(ted) ?? .ok
         if !spojeno { return Souhrn(jede: false, nadpis: "Server se neozývá", problemy: zle.map(\.id), ztisenych: ztisenych, celkem: .nevim) }
         if slysitelne.isEmpty { return Souhrn(jede: false, nadpis: z.domeny.isEmpty ? "Zatím nic nevím" : "Všechno je ztišené", problemy: [], ztisenych: ztisenych, celkem: .nevim) }
+        if zastaveno, hor != .chyba { return Souhrn(jede: false, nadpis: "Všechno je zastavené", problemy: zle.map(\.id), ztisenych: ztisenych, celkem: .pozor) }
+        if zle.isEmpty, z.nehlidane?.isEmpty != true { return Souhrn(jede: false, nadpis: "Hlídané věci jedou", problemy: [], ztisenych: ztisenych, celkem: .ok) }
         if zle.isEmpty { return Souhrn(jede: true, nadpis: "VŠE JEDE", problemy: [], ztisenych: ztisenych, celkem: .ok) }
         let n: String
         switch hor {

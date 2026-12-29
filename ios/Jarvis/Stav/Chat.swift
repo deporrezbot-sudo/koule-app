@@ -46,14 +46,18 @@ final class Chat: ObservableObject, Identifiable {
 
     private func prevezmi(_ j: J, zUloziste: Bool) {
         let nove = cti(j)
-        let nej = zpravy.isEmpty
-        zpravy = Rozhovor.sluc(zpravy, nove, nejvys: max(200, zpravy.count))
-        if nej || !nacteno { starsi = j.b("starsi") ?? false }
+        let jsouStarsi = j.b("starsi") ?? false
+        let navazuje = Rozhovor.bezDiry(zpravy, nove, starsi: jsouStarsi)
+        if navazuje.isEmpty { starsi = jsouStarsi }
+        zpravy = Rozhovor.sluc(navazuje, nove, nejvys: max(200, navazuje.count))
         guard !zUloziste else { return }
         nacteno = true
         pracuje = j.b(Soukrome.klicPise) ?? j.b("pracuje") ?? false
         if let na = j.s("tah_konec_na"), let jak = j.s("tah_konec") { konce[na] = jak }
-        if let velin { velin.fronta = Rozhovor.zbyva(velin.fronta.filter { $0.kontext == kontext }, zpravy) + velin.fronta.filter { $0.kontext != kontext } }
+        if let velin {
+            for z in nove { if let k = z.klic { velin.idZprav[k] = z.id } }
+            velin.fronta = Rozhovor.zbyva(velin.fronta.filter { $0.kontext == kontext }, zpravy) + velin.fronta.filter { $0.kontext != kontext }
+        }
         if !pracuje { rozepsane = ""; kusy = [:] }
     }
 

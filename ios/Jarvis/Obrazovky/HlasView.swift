@@ -22,5 +22,5 @@ struct HlasView: View {
         .environment(\.colorScheme, .dark).preferredColorScheme(.dark)
         .onChange(of: v.jarvisStav) { h.obarvi() }.onDisappear { h.zavri() }
     }
-    private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return "Jarvis pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
+    private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return h.bezSpojeni ? "Čekám na spojení…" : "Jarvis pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
 }

@@ -21,6 +21,7 @@ struct JarvisApp: App {
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {
                     case .active: zamek.zpet(); velin.spust()
+                    case .inactive: zamek.zkontroluj()
                     case .background: zamek.pryc(); velin.zastavBeh()
                     default: break
                     }
@@ -41,7 +42,7 @@ struct Koren: View {
             PrehledView().tabItem { Label("Přehled", systemImage: "gauge.with.dots.needle.50percent") }.tag(Zalozka.prehled)
             ChatZalozka().tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Zalozka.chat)
             OblastiView().tabItem { Label("Oblasti", systemImage: "square.grid.2x2") }.tag(Zalozka.oblasti).badge(v.oblasti.data?.filter { $0.ceka > 0 }.count ?? 0)
-            PraceView().tabItem { Label("Práce", systemImage: "checklist") }.tag(Zalozka.prace).badge(v.otazky.count)
+            PraceView().tabItem { Label("Práce", systemImage: "checklist") }.tag(Zalozka.prace).badge(v.cekaNaTebe)
             NastaveniView().tabItem { Label("Nastavení", systemImage: "gearshape") }.tag(Zalozka.nastaveni)
         }
         .overlay(alignment: .top) {
@@ -53,7 +54,7 @@ struct Koren: View {
         }
         .animation(.default, value: v.hlaska)
         .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
-        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().environmentObject(v) }
+        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().environmentObject(v).zakryt() }
     }
     @ViewBuilder private var hlas: some View {
         HlasView(v).environmentObject(v)

@@ -4,7 +4,8 @@ import Speech
 
 final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
     private let rozpoznavac = SFSpeechRecognizer(locale: Locale(identifier: "cs-CZ"))
-    private let motor = AVAudioEngine()
+    private var motor = AVAudioEngine()
+    private var poslech = 0
     private var pozadavek: SFSpeechAudioBufferRecognitionRequest?
     private var ukol: SFSpeechRecognitionTask?
     private var ticho: Timer?
@@ -35,6 +36,10 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
     func poslouchej() throws {
         guard let rozpoznavac, rozpoznavac.isAvailable else { throw NSError(domain: "Hlas", code: 1, userInfo: [NSLocalizedDescriptionKey: "Rozpoznávání češtiny teď nejde."]) }
         zastavMluveni()
+        poslech += 1
+        let tenhle = poslech
+        ukol?.cancel(); ukol = nil
+        motor = AVAudioEngine()
         let s = AVAudioSession.sharedInstance()
         try s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
         try s.setActive(true, options: .notifyOthersOnDeactivation)
@@ -53,7 +58,7 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
         }
         vstup.removeTap(onBus: 0)
         vstup.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buf, _ in
-            self?.pozadavek?.append(buf)
+            p.append(buf)
             guard let ch = buf.floatChannelData?[0] else { return }
             let n = Int(buf.frameLength)
             var suma: Float = 0
@@ -63,12 +68,13 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
             DispatchQueue.main.async { self?.naHlasitost?(v) }
         }
         motor.prepare()
-        try motor.start()
+        do { try motor.start() } catch { uvolni(); throw error }
         posloucha = true
 
         ukol = rozpoznavac.recognitionTask(with: p) { [weak self] vysledek, chyba in
             guard let self else { return }
             DispatchQueue.main.async {
+                guard tenhle == self.poslech else { return }
                 if let vysledek {
                     self.text = vysledek.bestTranscription.formattedString
                     self.naPrepis?(self.text)
@@ -92,11 +98,13 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
         motor.stop()
         motor.inputNode.removeTap(onBus: 0)
         pozadavek?.endAudio()
+        let tenhle = poslech
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-            guard let self else { return }
+            guard let self, tenhle == self.poslech else { return }
             self.ukol?.cancel()
             self.ukol = nil
             self.pozadavek = nil
+            self.uvolni()
             self.naKonecPoslechu?(self.text.trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }

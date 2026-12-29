@@ -8,6 +8,7 @@ final class HlasovyRezim: ObservableObject {
     @Published var prepis = ""
     @Published var odpoved = ""
     @Published var chyba = ""
+    @Published var bezSpojeni = false
     let koule = KouleOvladac()
     let hlas = Hlas()
     private var cekani: Task<Void, Never>?
@@ -65,8 +66,9 @@ final class HlasovyRezim: ObservableObject {
             for _ in 0..<600 {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard let self, !Task.isCancelled else { return }
+                id = velin.idZprav[klic] ?? id
+                self.bezSpojeni = !velin.spojeno
                 if let f = velin.fronta.first(where: { $0.klic == klic }) {
-                    id = f.idServeru ?? id
                     if f.stav == .nejiste || f.stav == .selhalo { self.selhalo("Zpráva nejspíš neodešla. V chatu ji můžeš poslat znovu."); return }
                     if f.stav == .ceka { continue }
                 }

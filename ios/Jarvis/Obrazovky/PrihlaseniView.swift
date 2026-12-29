@@ -16,8 +16,8 @@ struct PrihlaseniView: View {
                     Text("Připojit Jarvise").font(.title.weight(.bold))
                     Text("Zapni v iPhonu Tailscale. V okně Kanceláře na PC klikni dole na Mobil a pak na Ukázat kód.").foregroundStyle(Barva.slabsi)
                     if DataScannerViewController.isSupported { Button { qr = true } label: { Label("Načíst QR kód", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko()) }
-                    pole("Adresa serveru", $adresa).keyboardType(.URL)
-                    pole("Kód", $kod).keyboardType(.asciiCapableNumberPad).font(.title3.monospacedDigit())
+                    pole("Adresa serveru", "https://….ts.net", $adresa).keyboardType(.URL)
+                    pole("Kód", "6 číslic", $kod).keyboardType(.asciiCapableNumberPad).font(.title3.monospacedDigit())
                     if !chyba.isEmpty { Label(chyba, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.chyba) }
                     Button { Task { await prihlas() } } label: { Text(pracuje ? "Připojuji…" : "Připojit").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(hlavni: true)).disabled(pracuje || kod.isEmpty || adresa.isEmpty)
                 }.padding(20)
@@ -31,16 +31,17 @@ struct PrihlaseniView: View {
         .sheet(isPresented: $qr) { CteckaQR { t in guard let u = URL(string: t), case .prihlas(let a, let k)? = Odkaz.cti(u) else { return false }; adresa = a; kod = k; qr = false; return true }.ignoresSafeArea() }
     }
     private func predvypln() { if let p = v.predvyplneno { adresa = p.adresa; kod = p.kod } }
-    private func pole(_ n: String, _ t: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Text(n).font(.footnote).foregroundStyle(Barva.slabsi); TextField(n, text: t).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)) }
+    private func pole(_ n: String, _ napoveda: String, _ t: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 5) { Text(n).font(.footnote).foregroundStyle(Barva.slabsi); TextField(n, text: t, prompt: Text(napoveda).foregroundStyle(Barva.slabsi)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)) }
     }
     private func prihlas() async {
         guard let u = Odkaz.adresaVTailnetu(adresa) else { chyba = "Adresa musí být z Tailscale: https://….ts.net"; return }
         pracuje = true; chyba = ""; defer { pracuje = false }
         do {
             let t = try await ServerSpojeni.prihlas(adresa: u, kod: kod.trimmingCharacters(in: .whitespaces), nazev: "Jarvis, \(UIDevice.current.name)")
+            let stejny = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u
             guard Klicenka.uloz(u.absoluteString, "adresa"), Klicenka.uloz(t, "token") else { chyba = "Přístup se nepodařilo uložit do iPhonu, zkus to znovu."; return }
-            v.pripoj(ServerSpojeni(adresa: u, token: t))
+            v.pripoj(ServerSpojeni(adresa: u, token: t), stejny: stejny)
         } catch Chyba.odhlaseno { chyba = "Kód neplatí. Nech si ukázat nový." }
         catch { chyba = error.localizedDescription }
     }

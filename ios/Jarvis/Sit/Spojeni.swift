@@ -1,19 +1,5 @@
 import Foundation
 
-enum Chyba: LocalizedError, Equatable {
-    case text(String), odhlaseno, klid(String?), konflikt(String?), neumi, sit, neodeslo
-    var errorDescription: String? {
-        switch self {
-        case .text(let t): return t
-        case .odhlaseno: return "Telefon je odhlášený. Přihlas se znovu kódem z okna Kanceláře."
-        case .klid(let t): return t ?? "Server chce chvíli klid, zkus to za moment."
-        case .konflikt(let t): return t ?? "Už vyřízeno jinde."
-        case .neumi: return "Server tohle zatím neumí."
-        case .sit, .neodeslo: return "Server se neozývá. Je zapnutý Tailscale?"
-        }
-    }
-}
-
 @MainActor
 protocol Spojeni: AnyObject {
     func volej(_ metoda: String, _ cesta: String, _ telo: [String: Any]?) async throws -> Data
@@ -71,7 +57,7 @@ final class ServerSpojeni: Spojeni {
         let soubor: URL, o: URLResponse
         do { (soubor, o) = try await sezeni.download(for: r) } catch { throw Self.preloz(error) }
         defer { try? FileManager.default.removeItem(at: soubor) }
-        if let h = o as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { try Self.zkontroluj(o, (try? Data(contentsOf: soubor)) ?? Data()) }
+        if let h = o as? HTTPURLResponse, !(200..<300).contains(h.statusCode) { try Self.zkontroluj(o, (try? Data(contentsOf: soubor)) ?? Data(), "GET") }
         try? FileManager.default.removeItem(at: cil)
         try FileManager.default.moveItem(at: soubor, to: cil)
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: cil.path)
@@ -123,7 +109,7 @@ final class ServerSpojeni: Spojeni {
     private static func proved(_ s: URLSession, _ r: URLRequest) async throws -> Data {
         let d: Data, o: URLResponse
         do { (d, o) = try await s.data(for: r) } catch { throw preloz(error) }
-        try zkontroluj(o, d)
+        try zkontroluj(o, d, r.httpMethod ?? "GET")
         return d
     }
     private static func preloz(_ e: Error) -> Error {
@@ -135,18 +121,10 @@ final class ServerSpojeni: Spojeni {
         default: return Chyba.sit
         }
     }
-    private static func zkontroluj(_ o: URLResponse, _ d: Data) throws {
+    private static func zkontroluj(_ o: URLResponse, _ d: Data, _ metoda: String) throws {
         guard let h = o as? HTTPURLResponse else { throw Chyba.sit }
         guard !(200..<300).contains(h.statusCode) else { return }
-        let j = J(data: d), veta = j.s("chyba"), duvod = j.s("duvod")
-        switch h.statusCode {
-        case 401: throw Chyba.odhlaseno
-        case 404 where veta == nil, 405, 501: throw Chyba.neumi
-        case 409: throw Chyba.konflikt(duvod == "zodpovezeno" ? "Už odpovězeno jinde." : veta)
-        case 429: throw Chyba.klid(veta)
-        case 502, 503, 504: throw Chyba.sit
-        default: throw Chyba.text(veta ?? "Server odpověděl chybou \(h.statusCode).")
-        }
+        throw Chyba.ze(kod: h.statusCode, telo: d, cteni: metoda == "GET")
     }
 }
 

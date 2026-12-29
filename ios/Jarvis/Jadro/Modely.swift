@@ -40,15 +40,22 @@ struct Domena: Identifiable, Equatable {
     func ztisena(_ ted: Date) -> Bool { ztisenoDo.map { $0 > ted } ?? false }
     func skutecny(_ ted: Date) -> StavKarty {
         guard let dataZ else { return stav == .ok ? .nevim : stav }
-        if let platnost, ted.timeIntervalSince(dataZ) > Double(platnost) { return .nevim }
+        if ted.timeIntervalSince(dataZ) > Double(platnost ?? 900) { return .nevim }
         return stav
     }
 }
 
 struct Zdravi {
     var domeny: [Domena] = [], pcSpi = false, dataZ: Date?
+    var nehlidane: [String]?
     init() {}
-    init(_ j: J) { domeny = j.pole("domeny").map(Domena.init).filter { !$0.id.isEmpty }; pcSpi = j.b("pc_spi") ?? false; dataZ = j.cas("data_z") }
+    init(_ j: J) { domeny = j.pole("domeny").enumerated().map { i, x in
+            var d = Domena(x)
+            if d.id.isEmpty { d.id = "neznama-\(i)"; d.nazev = x.s("nazev") ?? "Neznámá oblast"; d.stav = .nevim }
+            return d
+        }
+        nehlidane = j.ma("nehlidane") ? j.texty("nehlidane") : nil
+        pcSpi = j.b("pc_spi") ?? false; dataZ = j.cas("data_z") }
 }
 
 struct Otazka: Identifiable, Equatable {
@@ -84,8 +91,8 @@ struct Ukol: Identifiable, Equatable {
     var id: Int, text: String, agent: String, stav: String, procent: Int?, odhad: Date?, cekaNa: String?
     init?(_ j: J) {
         guard let i = j.i("id") ?? j.i("cislo") else { return nil }
-        id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("kdo") ?? ""
-        stav = j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na")
+        id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("pro") ?? j.s("kdo") ?? ""
+        stav = j.s("ted") ?? j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na") ?? j.s("proc")
     }
     var hotovy: Bool { stav.hasPrefix("hotov") }
 }
