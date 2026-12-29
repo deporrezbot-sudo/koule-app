@@ -38,7 +38,7 @@ struct RutinyView: View {
     var body: some View {
         Obrazovka(nazev: "Rutiny", zdroj: v.rutiny, prazdne: { $0.isEmpty }, znak: "arrow.triangle.2.circlepath", nic: "Zatím žádné rutiny", obnov: { await v.obnovRutiny() }) { r in
             ForEach(r) { x in
-                Karta(okraj: x.stav == .ok ? Barva.okraj : Barva.stavu(x.stav)) {
+                Karta {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack { Text(x.nazev).font(.headline); Spacer(); Label(x.stav.slovo, systemImage: x.stav.znak).font(.caption.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) }
                         if !x.duvod.isEmpty { Text(Cesky.nelamat(x.duvod)).font(.subheadline).foregroundStyle(Barva.slabsi) }
@@ -58,7 +58,7 @@ struct UctyView: View {
         Obrazovka(nazev: "Účty", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", obnov: { await v.obnovUcty() }) { u in
             ForEach(u) { x in
                 let dnu = x.platba.map { Cas.dnu(od: v.ted(), do: $0) }
-                Karta(okraj: (dnu.map { (0...3).contains($0) } ?? false) ? Barva.pozor : Barva.okraj) {
+                Karta {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(x.sluzba).font(.headline); Spacer()
@@ -82,6 +82,7 @@ struct NastaveniView: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
     @AppStorage("nahlas") private var nahlas = true
+    @AppStorage("vzhled") private var vzhled = Vzhled.vychozi
     @State private var odhlasit = false
     var body: some View {
         NavigationStack {
@@ -96,6 +97,7 @@ struct NastaveniView: View {
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
                 } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy. Ozve se jen to, co hoří nebo čeká na tebe. „Hoří“ je tvůj budík a porucha, která právě působí škodu; projde i při vypnutých upozorněních, dokud ho nevypneš tady.") }
+                Section { Picker("Vzhled", selection: $vzhled) { ForEach(Vzhled.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") }
                 Section { Toggle("Číst odpovědi nahlas u koule", isOn: $nahlas) } header: { hl("Hlas") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section { NavigationLink { UctyView() } label: { Label("Účty", systemImage: "creditcard") } }
@@ -111,7 +113,8 @@ struct NastaveniView: View {
                 } header: { hl("Připojení") }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
             }
-            .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden).background(Barva.pozadi)
+            .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.large)
         }
         .task { await v.obnovPush() }
         .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy.") }

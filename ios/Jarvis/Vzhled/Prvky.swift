@@ -6,20 +6,27 @@ enum Barva {
         func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
         return Color(UIColor { $0.userInterfaceStyle == .dark ? c(t) : c(s) })
     }
-    static let pozadi = dve(0xffffff, 0x000000)
-    static let plocha = dve(0xf7f7f9, 0x18191d)
-    static let plocha2 = dve(0xececf0, 0x25262a)
-    static let list = dve(0xffffff, 0x18191d)
-    static let text = dve(0x060606, 0xfbfbfc)
+    static let pozadi = dve(0xf1f1f4, 0x000000)
+    static let plocha = dve(0xffffff, 0x1b1c20)
+    static let plocha2 = dve(0xe8e9ee, 0x2b2c32)
+    static let list = dve(0xf1f1f4, 0x101114)
+    static let text = dve(0x101114, 0xfbfbfc)
     static let slabsi = dve(0x5c5f6b, 0xa3a5b0)
-    static let okraj = dve(0xe4e4e8, 0x33343a)
-    static let akcent = dve(0x2c65cf, 0x4c8ef8)
+    static let okraj = dve(0xdfe0e5, 0x33343a)
+    static let akcent = dve(0x1f5eff, 0x6a9dff)
+    static let naBarve = dve(0xffffff, 0x101114)
     static let ok = dve(0x1d7f43, 0x43c778)
     static let pozor = dve(0xa85f00, 0xffb547)
     static let chyba = dve(0xc9202c, 0xff6b6b)
     static let nevim = dve(0x5c5f6b, 0xa3a5b0)
 
     static func stavu(_ s: StavKarty) -> Color { switch s { case .ok: return ok; case .pozor: return pozor; case .chyba: return chyba; case .nevim: return nevim } }
+    static func svetla(_ t: String?) -> Bool {
+        guard let c = hex(t) else { return false }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return 0.299 * r + 0.587 * g + 0.114 * b > 0.5
+    }
     static func hex(_ t: String?) -> Color? {
         guard let t, let v = UInt32(t.replacingOccurrences(of: "#", with: ""), radix: 16), t.count >= 6 else { return nil }
         return Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
@@ -31,19 +38,56 @@ extension StavKarty {
 }
 
 struct Karta<O: View>: View {
-    var okraj: Color = Barva.okraj
     @ViewBuilder var obsah: O
     var body: some View {
-        obsah.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(okraj, lineWidth: 0.7))
+        obsah.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+struct Ikona: View {
+    let znak: String
+    var barva: Color = Barva.akcent
+    var body: some View {
+        Image(systemName: znak).font(.system(size: 17, weight: .semibold)).foregroundStyle(Barva.naBarve)
+            .frame(width: 36, height: 36).background(barva, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
+    }
+}
+struct Sipka: View { var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).accessibilityHidden(true) } }
+struct Cara: View { var odsad: CGFloat = 48; var body: some View { Divider().padding(.leading, odsad) } }
+
+enum Vzhled: String, CaseIterable, Identifiable {
+    case svetly, tmavy, telefon
+    var id: String { rawValue }
+    var nazev: String { switch self { case .svetly: return "Světlý"; case .tmavy: return "Tmavý"; case .telefon: return "Podle iPhonu" } }
+    var schema: ColorScheme? { switch self { case .svetly: return .light; case .tmavy: return .dark; case .telefon: return nil } }
+    static let vychozi = Vzhled.svetly
+}
+
+struct Moznosti: Layout {
+    var mezera: CGFloat = 8
+    func sizeThatFits(proposal p: ProposedViewSize, subviews s: Subviews, cache: inout ()) -> CGSize {
+        let w = p.width ?? 320
+        return CGSize(width: w, height: mista(w, s).map(\.maxY).max() ?? 0)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews s: Subviews, cache: inout ()) {
+        for (x, r) in zip(s, mista(b.width, s)) { x.place(at: CGPoint(x: b.minX + r.minX, y: b.minY + r.minY), proposal: ProposedViewSize(r.size)) }
+    }
+    private func mista(_ w: CGFloat, _ s: Subviews) -> [CGRect] {
+        let pul = (w - mezera) / 2
+        if s.count == 2, s.allSatisfy({ $0.sizeThatFits(.unspecified).width <= pul }) {
+            let h = s.map { $0.sizeThatFits(ProposedViewSize(width: pul, height: nil)).height }.max() ?? 0
+            return [CGRect(x: 0, y: 0, width: pul, height: h), CGRect(x: pul + mezera, y: 0, width: pul, height: h)]
+        }
+        var y: CGFloat = 0
+        return s.map { x in let h = x.sizeThatFits(ProposedViewSize(width: w, height: nil)).height; defer { y += h + mezera }; return CGRect(x: 0, y: y, width: w, height: h) }
     }
 }
 
 struct Nadpis: View {
     let t: String
     init(_ t: String) { self.t = t }
-    var body: some View { Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).accessibilityAddTraits(.isHeader) }
+    var body: some View { Text(t).font(.title3.weight(.semibold)).foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).accessibilityAddTraits(.isHeader) }
 }
 
 struct Prazdno: View {
@@ -64,13 +108,14 @@ struct Obrazovka<T, O: View>: View {
     let zdroj: Zdroj<T>
     let prazdne: (T) -> Bool
     let znak: String, nic: String
+    var velky = false
     let obnov: () async -> Void
     @ViewBuilder var obsah: (T) -> O
     @EnvironmentObject var v: Velin
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 if zdroj.neumi { Prazdno(znak: "hourglass", text: "Server tohle zatím neumí", pod: "Přibude s novější verzí serveru.") }
                 else if let d = zdroj.data {
                     if let k = zdroj.kdy {
@@ -83,7 +128,7 @@ struct Obrazovka<T, O: View>: View {
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
         .background(Barva.pozadi)
-        .navigationTitle(nazev).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(nazev).navigationBarTitleDisplayMode(velky ? .large : .inline)
         .refreshable { await obnov() }
         .task { await obnov() }
     }
@@ -141,8 +186,7 @@ private struct Kod: View {
             .foregroundStyle(Barva.slabsi).padding(.horizontal, 12).padding(.vertical, 8).background(Barva.plocha2)
             ScrollView(.horizontal, showsIndicators: false) { Text(text).font(.footnote.monospaced()).padding(12) }
         }
-        .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Barva.okraj, lineWidth: 0.7))
+        .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -154,10 +198,10 @@ private struct Tabulka: View {
                 radek(hlava).fontWeight(.semibold)
                 ForEach(Array(radky.enumerated()), id: \.offset) { i, r in
                     Divider().gridCellUnsizedAxes(.horizontal)
-                    radek(r).background(i % 2 == 1 ? Barva.plocha : .clear)
+                    radek(r)
                 }
             }
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Barva.okraj, lineWidth: 0.7)).clipShape(RoundedRectangle(cornerRadius: 8))
+            .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
     private func radek(_ b: [String]) -> some View {
@@ -167,16 +211,18 @@ private struct Tabulka: View {
 
 struct Tlacitko: ButtonStyle {
     var hlavni = false
-    var barva: Color = Barva.akcent
-    func makeBody(configuration c: Configuration) -> some View { Telo(c: c, hlavni: hlavni, barva: barva) }
+    var siroke = false
+    var naPozadi = false
+    var vyska: CGFloat = 48
+    func makeBody(configuration c: Configuration) -> some View { Telo(c: c, s: self) }
     private struct Telo: View {
-        let c: ButtonStyleConfiguration, hlavni: Bool, barva: Color
+        let c: ButtonStyleConfiguration, s: Tlacitko
         @Environment(\.isEnabled) private var jde
         var body: some View {
-            c.label.font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 44)
-                .foregroundStyle(!jde ? Barva.slabsi : hlavni ? Color(uiColor: .systemBackground) : barva)
-                .background(!jde ? Barva.plocha2 : hlavni ? barva : barva.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            c.label.font(.callout.weight(.semibold)).multilineTextAlignment(.center)
+                .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: s.siroke ? .infinity : nil, minHeight: s.vyska)
+                .foregroundStyle(!jde ? Barva.slabsi : s.hlavni ? Barva.naBarve : Barva.text)
+                .background(jde && s.hlavni ? Barva.akcent : s.naPozadi ? Barva.plocha : Barva.plocha2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .opacity(c.isPressed ? 0.6 : 1)
         }
     }

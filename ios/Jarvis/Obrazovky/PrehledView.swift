@@ -3,17 +3,16 @@ import SwiftUI
 struct PrehledView: View {
     @EnvironmentObject var v: Velin
     @State private var cesta = NavigationPath()
-    @Environment(\.dynamicTypeSize) private var pismo
-    private var velke: Bool { pismo.isAccessibilitySize }
+    @State private var vystup: Vystup?
 
     var body: some View {
         NavigationStack(path: $cesta) {
-            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                ScrollView {
-                    VStack(spacing: 12) {
+            ScrollView {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    VStack(spacing: 14) {
                         hlavicka
                         if let d = PlatnostPodpisu.zbyva(v.ted()), d <= 2 {
-                            Karta(okraj: Barva.pozor) { Label(d < 0 ? "Podpis appky vypršel" : d == 0 ? "Appka dnes přestane jít otevřít. Je potřeba ji obnovit." : "Appku je potřeba obnovit do \(Cesky.pocet(d, "dne", "dnů", "dnů")).", systemImage: "calendar.badge.exclamationmark").font(.subheadline).foregroundStyle(Barva.pozor) }
+                            Karta { Label(d < 0 ? "Podpis appky vypršel" : d == 0 ? "Appka dnes přestane jít otevřít. Je potřeba ji obnovit." : "Appku je potřeba obnovit do \(Cesky.pocet(d, "dne", "dnů", "dnů")).", systemImage: "calendar.badge.exclamationmark").font(.subheadline).foregroundStyle(Barva.pozor) }
                         }
                         cekaNaTebe
                         platby
@@ -24,7 +23,7 @@ struct PrehledView: View {
                 }
             }
             .background(Barva.pozadi)
-            .navigationTitle("Přehled").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(nadpis).navigationBarTitleDisplayMode(.large)
             .refreshable { await v.obnovPrehled() }
             .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0) }
             .navigationDestination(for: Sekce.self) { $0.obrazovka }
@@ -32,6 +31,7 @@ struct PrehledView: View {
         }
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .task { await v.obnovUcty() }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
     private func cil() {
         switch v.cil {
@@ -41,28 +41,29 @@ struct PrehledView: View {
         }
     }
 
-    private var hlavicka: some View {
-        let s = v.souhrn, neumi = v.zdravi.neumi && v.spojeno
-        return VStack(spacing: 6) {
-            if neumi {
-                Image(systemName: "hourglass").font(.system(size: 40)).foregroundStyle(Barva.nevim)
-                Text("Hlídání stavu se teprve chystá").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-                Text("Otázky, úkoly a chat už fungují.").font(.subheadline).foregroundStyle(Barva.slabsi)
-            } else if !v.zkuseno && !v.spojeno {
-                ProgressView().padding(.vertical, 14); Text("Připojuji se…").font(.title3.weight(.semibold))
-                if let k = v.zdravi.kdy ?? v.prehledKdy { Text("Zatím vidíš stav \(Cas.stari(k, v.ted())).").font(.subheadline).foregroundStyle(Barva.slabsi) }
-            } else if let c = v.chybaServeru {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 44)).foregroundStyle(Barva.pozor)
-                Text("Server hlásí chybu").font(.title.weight(.bold)); Text(c).font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.center)
-            } else {
-                Image(systemName: s.celkem.znak).font(.system(size: 44)).foregroundStyle(Barva.stavu(s.celkem))
-                Text(s.nadpis).font(.title.weight(.bold)).multilineTextAlignment(.center)
-                if let p = pod(s) { Text(p).font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.center) }
-                if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko()).padding(.top, 6) }
-            }
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 18)
+    private var nadpis: String {
+        if v.zdravi.neumi && v.spojeno { return "Přehled" }
+        if !v.zkuseno && !v.spojeno { return "Připojuji se…" }
+        if v.chybaServeru != nil { return "Server hlásí chybu" }
+        if !v.spojeno { return "Server se neozývá" }
+        switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: return "Dobré ráno"; case 9..<18: return "Dobrý den"; default: return "Dobrý večer" }
     }
+    private var hlavicka: some View {
+        let s = v.souhrn
+        return VStack(alignment: .leading, spacing: 4) {
+            if v.zdravi.neumi && v.spojeno { veta("Hlídání stavu se teprve chystá", "hourglass", Barva.nevim); drobne("Otázky, úkoly a chat už fungují.") }
+            else if !v.zkuseno && !v.spojeno {
+                HStack(spacing: 10) { ProgressView(); if let k = v.zdravi.kdy ?? v.prehledKdy { drobne("Zatím vidíš stav \(Cas.stari(k, v.ted())).") } }
+            } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
+            else {
+                if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
+                if let p = pod(s) { drobne(p) }
+                if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4)
+    }
+    private func veta(_ t: String, _ znak: String, _ b: Color) -> some View { Label { Text(t).foregroundStyle(Barva.text) } icon: { Image(systemName: znak).foregroundStyle(b) }.font(.title3.weight(.medium)) }
+    private func drobne(_ t: String) -> some View { Text(t).font(.subheadline).foregroundStyle(Barva.slabsi) }
     private func pod(_ s: Souhrn) -> String? {
         var c: [String] = []
         if !v.spojeno { c.append("Je zapnutý Tailscale?"); if let k = v.zdravi.kdy ?? v.prehledKdy { c.append("Poslední stav \(Cas.stari(k, v.ted())).") } }
@@ -75,59 +76,52 @@ struct PrehledView: View {
     }
 
     @ViewBuilder private var cekaNaTebe: some View {
-        if v.cekaNaTebe > 0 {
+        if let o = v.otazky.first { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).id(o.id) }
+        let dalsich = v.cekaNaTebe - (v.otazky.isEmpty ? 0 : 1)
+        if dalsich > 0 {
             Button { v.zalozka = .prace } label: {
-                Karta(okraj: Barva.pozor) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "hand.raised.fill").foregroundStyle(Barva.pozor).font(.title3).frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\((2...4).contains(v.cekaNaTebe) ? "Čekají" : "Čeká") na tebe \(Cesky.pocet(v.cekaNaTebe, "věc", "věci", "věcí"))").font(.headline)
-                            if let o = v.otazky.first { Text(Cesky.nelamat(o.text)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading) }
-                            else { Text("Vyřídit jde v okně na PC.").font(.subheadline).foregroundStyle(Barva.slabsi) }
-                        }
-                        Spacer(minLength: 0); Image(systemName: "chevron.right").foregroundStyle(Barva.slabsi)
-                    }
-                }
+                Karta { radek("hand.raised.fill", Barva.pozor, "\((2...4).contains(dalsich) ? "Čekají" : "Čeká") na tebe \(v.otazky.isEmpty ? "" : "ještě ")\(Cesky.pocet(dalsich, "věc", "věci", "věcí"))", v.otazky.isEmpty ? "Vyřídit jde v okně na PC." : nil) }
             }.buttonStyle(.plain)
         }
+    }
+    private func radek(_ znak: String, _ b: Color, _ t: String, _ pod: String? = nil) -> some View {
+        HStack(spacing: 12) {
+            Ikona(znak: znak, barva: b)
+            VStack(alignment: .leading, spacing: 2) { Text(t).font(.body.weight(.medium)).multilineTextAlignment(.leading); if let pod { Text(pod).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) } }
+            Spacer(minLength: 0); Sipka()
+        }.frame(minHeight: 36).contentShape(Rectangle())
     }
 
     @ViewBuilder private var platby: some View {
         ForEach(v.ucty.data?.filter { $0.platba.map { (0...3).contains(Cas.dnu(od: v.ted(), do: $0)) } ?? false } ?? []) { u in
-            NavigationLink(value: Sekce.ucty) {
-                Karta(okraj: Barva.pozor) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "creditcard.fill").foregroundStyle(Barva.pozor).font(.title3).frame(width: 28)
-                        VStack(alignment: .leading, spacing: 2) { Text(u.sluzba).font(.headline); if let p = u.platba { Text("Platba \(Cas.den(p, v.ted()).lowercased())").font(.subheadline).foregroundStyle(Barva.slabsi) } }
-                        Spacer(minLength: 0); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Barva.slabsi)
-                    }
-                }
-            }.buttonStyle(.plain)
+            NavigationLink(value: Sekce.ucty) { Karta { radek("creditcard.fill", Barva.pozor, u.sluzba, u.platba.map { "Platba \(Cas.den($0, v.ted()).lowercased())" }) } }.buttonStyle(.plain)
         }
     }
 
-    private var karty: some View {
+    @ViewBuilder private var karty: some View {
         let ted = v.ted(), s = v.souhrn
         let vse = v.zdravi.data?.domeny ?? []
-        let problemy = s.problemy.compactMap { id in vse.first { $0.id == id } }
-        let ostatni = vse.filter { d in !s.problemy.contains(d.id) }
-        return VStack(spacing: 10) {
-            ForEach(problemy) { d in NavigationLink(value: d.id) { KartaDomeny(d: d, s: v.stav(d), ted: ted) }.buttonStyle(.plain) }
-            LazyVGrid(columns: velke ? [GridItem(.flexible())] : [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 10) {
-                ForEach(ostatni) { d in NavigationLink(value: d.id) { DlazdiceDomeny(d: d, s: v.stav(d), ted: ted) }.buttonStyle(.plain) }
+        let serazene = s.problemy.compactMap { id in vse.first { $0.id == id } } + vse.filter { d in !s.problemy.contains(d.id) }
+        if !serazene.isEmpty {
+            Karta {
+                VStack(spacing: 12) {
+                    ForEach(serazene) { d in
+                        NavigationLink(value: d.id) { RadekDomeny(d: d, s: v.stav(d), ted: ted) }.buttonStyle(.plain)
+                        if d.id != serazene.last?.id { Cara() }
+                    }
+                }
             }
         }
     }
     private var dalsi: some View {
-        VStack(spacing: 0) {
-            ForEach(Sekce.allCases) { s in
-                NavigationLink(value: s) {
-                    HStack(spacing: 14) { Image(systemName: s.znak).frame(width: 26).foregroundStyle(Barva.akcent); Text(s.nazev); Spacer(); Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Barva.slabsi) }
-                        .padding(.vertical, 14).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                if s != Sekce.allCases.last { Divider() }
+        Karta {
+            VStack(spacing: 12) {
+                ForEach(Sekce.allCases) { s in
+                    NavigationLink(value: s) { radek(s.znak, Barva.akcent, s.nazev) }.buttonStyle(.plain)
+                    if s != Sekce.allCases.last { Cara() }
+                }
             }
-        }.padding(.top, 8)
+        }
     }
 }
 
@@ -139,44 +133,31 @@ enum Sekce: String, CaseIterable, Identifiable, Hashable {
     @MainActor @ViewBuilder var obrazovka: some View { switch self { case .kalendar: KalendarView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView() } }
 }
 
-struct KartaDomeny: View {
+struct RadekDomeny: View {
     let d: Domena, s: StavKarty, ted: Date
     var body: some View {
-        Karta(okraj: Barva.stavu(s)) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: s.znak).foregroundStyle(Barva.stavu(s)).font(.title3).frame(width: 28)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(d.nazev).font(.headline)
-                    Text(duvod(d, s, ted)).font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
-                    if let c = casKarty(d, s, ted) { Text(c).font(.caption).foregroundStyle(Barva.slabsi) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Barva.slabsi)
+        let t = d.ztisena(ted)
+        HStack(alignment: .center, spacing: 12) {
+            Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.stavu(s))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.nazev).font(.body.weight(.medium))
+                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
+                if let c = casKarty(d, s, ted) { Text(c).font(.caption).foregroundStyle(Barva.slabsi) }
             }
-        }.accessibilityElement(children: .combine).accessibilityValue(s.slovo)
+            Spacer(minLength: 0)
+            Image(systemName: t ? "bell.slash.fill" : s.znak).font(.footnote).foregroundStyle(t ? Barva.nevim : Barva.stavu(s))
+            Sipka()
+        }.contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityValue(s.slovo)
     }
+}
+extension Domena {
+    var znak: String { Soukrome.znaky[id] ?? "square.grid.2x2.fill" }
 }
 func casKarty(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String? { s == .nevim && d.stav != .nevim ? nil : d.dataZ.map { "stav \(Cas.stari($0, ted))" } }
 func duvod(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String {
     if s == .nevim, d.stav != .nevim { return "Nevím, naposledy " + (d.dataZ.map { Cas.stari($0, ted) } ?? "neznámo kdy") }
     return Cesky.nelamat(d.duvod.isEmpty ? s.slovo : d.duvod)
 }
-struct DlazdiceDomeny: View {
-    let d: Domena, s: StavKarty, ted: Date
-    var body: some View {
-        let t = d.ztisena(ted)
-        Karta {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack { Image(systemName: t ? "bell.slash.fill" : s.znak).foregroundStyle(t ? Barva.nevim : Barva.stavu(s)); Spacer() }
-                Text(d.nazev).font(.subheadline.weight(.semibold)).lineLimit(2, reservesSpace: false)
-                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading)
-                if let c = casKarty(d, s, ted) { Text(c).font(.caption2).foregroundStyle(Barva.slabsi) }
-                Spacer(minLength: 0)
-            }
-        }.accessibilityElement(children: .combine).accessibilityValue(s.slovo)
-    }
-}
-
 struct DomenaView: View {
     let id: String
     @EnvironmentObject var v: Velin
@@ -184,7 +165,7 @@ struct DomenaView: View {
         ScrollView {
             if let d = v.zdravi.data?.domeny.first(where: { $0.id == id }) {
                 let ted = v.ted(), s = v.stav(d)
-                VStack(alignment: .leading, spacing: 14) {
+                Karta { VStack(alignment: .leading, spacing: 14) {
                     Label(s.slovo, systemImage: s.znak).font(.title2.weight(.bold)).foregroundStyle(Barva.stavu(s))
                     Text(duvod(d, s, ted)).font(.body)
                     if let c = d.dataZ { Text("Stav \(Cas.stari(c, ted))").font(.footnote).foregroundStyle(Barva.slabsi) }
@@ -202,7 +183,7 @@ struct DomenaView: View {
                         }
                     }
                     Text("„Ověřit znovu“ jen znovu zjistí stav, nic nespustí.").font(.footnote).foregroundStyle(Barva.slabsi)
-                }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                } }.padding(16)
             } else { Prazdno(znak: "questionmark.circle", text: "Tahle oblast už v přehledu není") }
         }
         .background(Barva.pozadi).navigationTitle(v.zdravi.data?.domeny.first { $0.id == id }?.nazev ?? "").navigationBarTitleDisplayMode(.inline)

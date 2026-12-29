@@ -16,7 +16,7 @@ struct PrihlaseniView: View {
                     Text("Připojit Jarvise").font(.title.weight(.bold))
                     if let d = v.duvodOdhlaseni { Label(d, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.pozor) }
                     Text("Zapni v iPhonu Tailscale. V okně Kanceláře na PC klikni dole na Mobil a pak na Ukázat kód.").foregroundStyle(Barva.slabsi)
-                    if DataScannerViewController.isSupported { Button { qr = true } label: { Label("Načíst QR kód", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko()) }
+                    if DataScannerViewController.isSupported { Button { qr = true } label: { Label("Načíst QR kód", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(naPozadi: true)) }
                     pole("Adresa serveru", "https://….ts.net", $adresa).keyboardType(.URL)
                     pole("Kód", "6 číslic", $kod).keyboardType(.asciiCapableNumberPad).font(.title3.monospacedDigit())
                     if !chyba.isEmpty { Label(chyba, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.chyba) }
@@ -33,7 +33,7 @@ struct PrihlaseniView: View {
     }
     private func predvypln() { if let p = v.predvyplneno { adresa = p.adresa; kod = p.kod } }
     private func pole(_ n: String, _ napoveda: String, _ t: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Text(n).font(.footnote).foregroundStyle(Barva.slabsi); TextField(n, text: t, prompt: Text(napoveda).foregroundStyle(Barva.slabsi)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)) }
+        VStack(alignment: .leading, spacing: 5) { Text(n).font(.footnote).foregroundStyle(Barva.slabsi); TextField(n, text: t, prompt: Text(napoveda).foregroundStyle(Barva.slabsi)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(14).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
     }
     private func prihlas() async {
         guard let u = Odkaz.adresaVTailnetu(adresa) else { chyba = "Adresa musí být z Tailscale: https://….ts.net"; return }

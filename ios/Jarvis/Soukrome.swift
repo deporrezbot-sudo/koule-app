@@ -7,4 +7,5 @@ enum Soukrome {
     static let klicPro = ""
     static let klicPise = ""
     static let jmena: [String: String] = [:]
+    static let znaky: [String: String] = [:]
 }

@@ -102,7 +102,7 @@ struct ChatView: View {
             if !t.isEmpty { Text(Cesky.nelamat(t)).foregroundStyle(Barva.text) }
             ForEach(p, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote).foregroundStyle(Barva.slabsi) }
         }
-        .padding(.horizontal, 16).padding(.vertical, 11).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 22)).padding(.leading, 48)
+        .padding(.horizontal, 16).padding(.vertical, 11).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(.leading, 48)
     }
     private func odpovedi(_ t: String, _ z: Zprava?) -> some View {
         HStack(alignment: .top, spacing: 10) {
@@ -148,7 +148,7 @@ struct ChatView: View {
                     HStack {
                         ForEach(prilohy) { p in
                             Button { prilohy.removeAll { $0 == p } } label: { Label(p.nazev, systemImage: "xmark.circle.fill").font(.footnote).lineLimit(1) }
-                                .padding(.horizontal, 10).padding(.vertical, 7).background(Barva.plocha2, in: Capsule()).accessibilityLabel("Odebrat \(p.nazev)")
+                                .padding(.horizontal, 12).padding(.vertical, 8).background(Barva.plocha, in: Capsule()).accessibilityLabel("Odebrat \(p.nazev)")
                         }
                         if nahrava { ProgressView().padding(.horizontal, 8) }
                     }
@@ -169,7 +169,8 @@ struct ChatView: View {
                         .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
                 }
                 .padding(.leading, 16).padding(.trailing, 4)
-                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(diktat.bezi ? Barva.akcent : Barva.okraj, lineWidth: diktat.bezi ? 2 : 1))
+                .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay { if diktat.bezi { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2) } }
                 if chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && !chat.kontext.hasPrefix("oblast:") {
                     kolecko("stop.fill", "Zastavit tuhle odpověď") { Task { await v.zastavOdpoved(chat) } }
                 } else {
@@ -179,7 +180,6 @@ struct ChatView: View {
             if !diktat.chyba.isEmpty { Text(diktat.chyba).font(.footnote).foregroundStyle(Barva.pozor) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(Barva.pozadi)
-        .overlay(alignment: .top) { Rectangle().fill(Barva.okraj).frame(height: 0.5) }
     }
     private var prazdny: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prilohy.isEmpty }
     private func kolecko(_ i: String, _ popis: String, _ a: @escaping () -> Void) -> some View {
@@ -221,7 +221,7 @@ private struct Kolecko: View {
     let znak: String
     @Environment(\.isEnabled) private var jde
     var body: some View {
-        Image(systemName: znak).font(.system(size: 17, weight: .bold)).foregroundStyle(jde ? Color(uiColor: .systemBackground) : Barva.slabsi)
+        Image(systemName: znak).font(.system(size: 17, weight: .bold)).foregroundStyle(jde ? Barva.naBarve : Barva.slabsi)
             .frame(width: 36, height: 36).background(jde ? Barva.akcent : Barva.plocha2, in: Circle())
     }
 }

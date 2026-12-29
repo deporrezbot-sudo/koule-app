@@ -33,13 +33,14 @@ struct JarvisApp: App {
 struct Koren: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
+    @AppStorage("vzhled") private var vzhled = Vzhled.vychozi
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
-            .tint(Barva.akcent)
+            .tint(Barva.akcent).preferredColorScheme(vzhled.schema)
     }
     private var zalozky: some View {
         TabView(selection: $v.zalozka) {
-            PrehledView().tabItem { Label("Přehled", systemImage: "gauge.with.dots.needle.50percent") }.tag(Zalozka.prehled)
+            PrehledView().tabItem { Label("Přehled", systemImage: "house") }.tag(Zalozka.prehled)
             ChatZalozka().tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Zalozka.chat)
             OblastiView().tabItem { Label("Oblasti", systemImage: "square.grid.2x2") }.tag(Zalozka.oblasti).badge(v.oblasti.data?.filter { $0.ceka > 0 }.count ?? 0)
             PraceView().tabItem { Label("Práce", systemImage: "checklist") }.tag(Zalozka.prace).badge(v.cekaNaTebe)
@@ -77,7 +78,7 @@ private struct Hlaska: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let h = v.hlaska {
-                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14)).shadow(radius: 8, y: 2).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
+                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).shadow(color: .black.opacity(0.18), radius: 14, y: 4).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
                     .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
             }
         }

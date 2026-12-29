@@ -10,11 +10,13 @@ struct OblastiView: View {
         NavigationStack(path: $cesta) {
             Group {
             if v.oblasti.data == nil, v.umi.contains("vystupy") || (!v.spojeno && v.galerieUlozena) { Galerie(oblast: nil) } else {
-            Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", obnov: { await v.obnovOblasti() }) { o in
-                VStack(spacing: 0) {
-                    ForEach(o) { x in
-                        NavigationLink(value: x.id) { radek(x) }.buttonStyle(.plain)
-                        if x.id != o.last?.id { Divider().padding(.leading, 30) }
+            Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", velky: true, obnov: { await v.obnovOblasti() }) { o in
+                Karta {
+                    VStack(spacing: 10) {
+                        ForEach(o) { x in
+                            NavigationLink(value: x.id) { radek(x) }.buttonStyle(.plain)
+                            if x.id != o.last?.id { Cara() }
+                        }
                     }
                 }
             }
@@ -31,17 +33,19 @@ struct OblastiView: View {
         Task { vystup = await v.vystup(id) }
     }
     private func radek(_ o: Oblast) -> some View {
-        HStack(spacing: 14) {
-            Circle().fill(Barva.hex(o.barva) ?? Barva.akcent).frame(width: 12, height: 12)
+        HStack(spacing: 12) {
+            let b = Barva.hex(o.barva) ?? Barva.akcent
+            Text(o.nazev.prefix(1).uppercased()).font(.system(size: 17, weight: .bold)).foregroundStyle(Barva.svetla(o.barva) ? Color.black.opacity(0.8) : .white)
+                .frame(width: 36, height: 36).background(b, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(o.nazev).font(.body.weight(o.neprectene > 0 ? .semibold : .regular))
+                Text(o.nazev).font(.body.weight(o.neprectene > 0 ? .semibold : .medium))
                 if o.ceka > 0 { Label("čeká na tebe: \(o.ceka)", systemImage: "hand.raised.fill").font(.caption).foregroundStyle(Barva.pozor) }
             }
             Spacer()
             if o.ztisenoDo.map({ $0 > v.ted() }) ?? false { Image(systemName: "bell.slash").foregroundStyle(Barva.slabsi).accessibilityLabel("Ztišeno") }
             if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).background(Barva.plocha2, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
-            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Barva.slabsi)
-        }.padding(.vertical, 14).contentShape(Rectangle())
+            Sipka()
+        }.frame(minHeight: 44).contentShape(Rectangle())
     }
 }
 
@@ -105,10 +109,10 @@ struct Galerie: View {
     @State private var otevreny: Vystup?
     private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
     var body: some View {
-        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
+        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", velky: oblast == nil, obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
             if oblast == nil, agenti.count > 1 || !agent.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
+                ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a, naPozadi: true, vyska: 44)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
             }
             let vse = agent.isEmpty ? nactene : nactene.filter { $0.agent == agent }
             if vse.isEmpty { Poznamka("Od něj tu teď nic není.") }
@@ -156,7 +160,7 @@ struct DlazdiceVystupu: View {
                 else { Image(systemName: v.druh == "video" ? "play.rectangle" : v.druh == "pdf" ? "doc.richtext" : "photo").font(.title).foregroundStyle(Barva.slabsi) }
                 if v.druh == "video", nahled != nil { Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4) }
             }
-            .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
             Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
             if v.cekaNaTebe { Label("čeká na tebe", systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(Barva.pozor) }
@@ -193,7 +197,7 @@ struct Prohlizec: View {
                     obsah.frame(maxWidth: .infinity, maxHeight: .infinity)
                     ScrollView { panel.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyska = $0 } }
                         .scrollBounceBehavior(.basedOnSize).frame(height: cela ? 0 : min(vyska, strop)).opacity(cela ? 0 : 1).allowsHitTesting(!cela).accessibilityHidden(cela)
-                    if !cela, vyska > strop + 1 { Label(ceka == nil ? "Níž je toho víc, posuň." : "Možnosti pokračují níž, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity).padding(.vertical, 8) }
+                    if !cela, vyska > strop + 1 { Label("Níž je toho víc, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity).padding(.vertical, 8) }
                 }
             }
             .background(Barva.pozadi).navigationBarTitleDisplayMode(.inline)
@@ -215,13 +219,21 @@ struct Prohlizec: View {
             default: Prazdno(znak: "doc", text: vystup.nazev)
             }
         } else if !chyba.isEmpty {
-            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko()) } }.frame(maxWidth: .infinity) }
+            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko(naPozadi: true)) } }.frame(maxWidth: .infinity) }
         }
         else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
     }
     private var panel: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(Cesky.nelamat(vystup.popis)).font(.subheadline).lineLimit(ceka == nil || celyPopis ? nil : 1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { celyPopis.toggle() }
+            if ceka == nil { Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading) }
+            else {
+                Button { celyPopis.toggle() } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(Cesky.nelamat(vystup.popis)).font(.subheadline).lineLimit(celyPopis ? nil : 1).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: celyPopis ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi)
+                    }.frame(minHeight: 36).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint(celyPopis ? "Zkrátí popis" : "Ukáže celý popis")
+            }
             if let o = ceka { KartaOtazky(o: o).id(o.id).onAppear { otazka = o.id } }
             else {
                 if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
@@ -230,12 +242,13 @@ struct Prohlizec: View {
             if ceka != nil, !pisePripominku, pripominka.isEmpty { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
             else {
                 HStack {
-                    TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj))
+                    TextField("Připomínka", text: $pripominka, prompt: Text("Napsat připomínku").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).padding(12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .onChange(of: pripominka) { if !pripominka.isEmpty { pisePripominku = true } }
                     Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if ceka != nil { Text("Připomínka se jen pošle agentovi, otázka zůstane otevřená.").font(.caption).foregroundStyle(Barva.slabsi) }
             }
-            if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko()) }
+            if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko(naPozadi: true)) }
         }.padding(.horizontal, 16).padding(.vertical, 10)
     }
     private func stahni() async {
