@@ -125,6 +125,9 @@ extension Cas { static func stejnyDen(_ a: Date, _ b: Date) -> Bool { dnu(od: a,
 
 struct KartaOtazky: View {
     let o: Otazka
+    var uVystupu = false
+    @State private var vystup: Vystup?
+    @State private var otevira = false
     @EnvironmentObject var v: Velin
     @State private var vlastni = false
     @State private var text = ""
@@ -135,6 +138,11 @@ struct KartaOtazky: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
                 TextOdpovedi(text: o.text).font(.callout)
+                if !uVystupu, let id = o.vystupId {
+                    Button { otevira = true; Task { vystup = await v.vystup(id); otevira = false; if vystup == nil { v.hlaska = v.spojeno ? "Tahle věc už na serveru není." : "Bez spojení to nejde ukázat." } } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "play.rectangle") }
+                        .buttonStyle(Tlacitko()).disabled(otevira)
+                        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
+                }
                 if let n = v.nejiste[o.id] { Label(n, systemImage: "questionmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
                 if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                 if o.oKreditech { kredity }

@@ -59,13 +59,13 @@ struct Zdravi {
 }
 
 struct Otazka: Identifiable, Equatable {
-    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?, vystupId: String?
     init?(_ j: J) {
         guard let i = j.i("id"), let t = j.s("text") else { return nil }
         id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = (j.d["kredity"] as? NSNumber)?.doubleValue ?? j.s("kredity").flatMap(Double.init); ucel = j.s("ucel")
         if let k = kredity, !(k.isFinite && k >= 0 && k < 1_000_000) { kredity = nil }
         proAgenta = j.s("pro_agenta").flatMap { $0.isEmpty ? nil : $0 }
-        platiDo = j.cas("plati_do")
+        platiDo = j.cas("plati_do"); vystupId = j.s("vystup_id")
         oKreditech = j.ma("kredity")
         vOkne = (j.b("jen_v_okne") ?? false) || oKreditech
         kPodpisu = nil
@@ -131,12 +131,19 @@ struct Oblast: Identifiable, Equatable {
 
 struct Vystup: Identifiable, Equatable {
     var id: String, oblast: String?, projekt: String?, popis: String, nazev: String, mime: String, nahled: String?, disk: URL?, cas: Date?, agent: String?
+    var sirka: Int?, vyska: Int?, delka: Int?, otazkaId: Int?, stavSouboru: String?, rozhodnuti: String?, cekaNaTebe: Bool
     init?(_ j: J) {
         guard let i = j.s("id") else { return nil }
         id = i; oblast = j.s("oblast"); projekt = j.s("projekt"); nazev = j.s("nazev") ?? ""; popis = j.s("popis") ?? nazev
         mime = j.s("mime") ?? ""; nahled = j.s("nahled"); cas = j.cas("cas"); agent = j.s("agent")
+        sirka = j.i("sirka"); vyska = j.i("vyska"); delka = (j.d["delka_s"] as? NSNumber).map { Int($0.doubleValue.rounded()) }
+        otazkaId = j.i("otazka_id"); stavSouboru = j.s("stav_souboru")
+        let druhStavu = j.o("stav").s("druh") ?? j.s("stav")
+        cekaNaTebe = druhStavu == "ceka"; rozhodnuti = druhStavu == "rozhodnuto" ? j.o("stav").s("odpoved") ?? "rozhodnuto" : nil
         disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
+    var stopaz: String? { druh == "video" ? delka.map { "\($0 / 60):" + String(format: "%02d", $0 % 60) } : nil }
+    var souborPryc: String? { stavSouboru == "chybi" ? "Soubor už na PC není." : stavSouboru == "zmenen" ? "Soubor agent mezitím přepsal novou verzí." : nil }
     var druh: String { mime.hasPrefix("image/") ? "obrazek" : mime.hasPrefix("video/") ? "video" : mime == "application/pdf" ? "pdf" : "jine" }
     var pripona: String {
         let p = (nazev as NSString).pathExtension.filter { $0.isLetter || $0.isNumber }

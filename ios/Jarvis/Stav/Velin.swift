@@ -25,6 +25,7 @@ final class Velin: ObservableObject {
     @Published var jarvisPracuje = false
     @Published var zastaveno = false
     @Published var zastavenoOd: Date?
+    @Published var vystupyZmena = 0
     @Published var nejiste: [Int: String] = [:]
     @Published var vOkne = 0
     @Published var vOkneZname = false
@@ -228,7 +229,8 @@ final class Velin: ObservableObject {
             brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         case "agent" where !j.o("agent").d.isEmpty: zmenaAgenta(j.o("agent"))
         case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
-        case "oblast", "vystup", "ukazka": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
+        case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
+        case "oblast": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         default: break
         }
     }
@@ -388,6 +390,9 @@ final class Velin: ObservableObject {
         let drive = push.data
         push.data = n
         if await !akce({ try await posli("PUT", "api/push/nastaveni", n.telo) }) { push.data = drive }
+    }
+    func vystup(_ id: String) async -> Vystup? {
+        (try? await nacti("api/vystupy?id=\(cast(id))", uloz: false))?.pole("vystupy").compactMap(Vystup.init).first { $0.id == id }
     }
     func soubor(_ v: Vystup) async throws -> URL {
         guard let s = spojeni else { throw Chyba.odhlaseno }
