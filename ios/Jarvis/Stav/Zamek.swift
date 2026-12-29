@@ -8,6 +8,7 @@ final class Zamek: ObservableObject {
     @AppStorage("zamek") var zapnuto = true
     private var odesla: Date?
     private var ptaSe = false
+    private var nabidnuto = false
 
     init(vypnuto: Bool = false) {
         zamceno = false
@@ -15,9 +16,10 @@ final class Zamek: ObservableObject {
     }
     func pryc() { if odesla == nil { odesla = Date() } }
     func zpet() {
+        let zeptatSe = odesla != nil || !nabidnuto
         if let o = odesla, Zamykani.maZamknout(zapnuto: zapnuto, odesla: o, ted: Date()) { zamceno = true }
         odesla = nil
-        if zamceno { Task { await odemkni() } }
+        if zamceno && zeptatSe { nabidnuto = true; Task { await odemkni() } }
     }
     func odemkni() async {
         guard zamceno, !ptaSe else { return }

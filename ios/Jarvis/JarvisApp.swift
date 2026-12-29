@@ -32,13 +32,9 @@ struct JarvisApp: App {
 struct Koren: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
-    @Environment(\.scenePhase) private var faze
     var body: some View {
-        ZStack {
-            if zamek.zamceno { Zamceno() } else { zalozky }
-            if faze != .active, !zamek.zamceno { Barva.pozadi.ignoresSafeArea().overlay { Znacka().scaleEffect(2.5) } }
-        }
-        .tint(Barva.akcent)
+        Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
+            .tint(Barva.akcent)
     }
     private var zalozky: some View {
         TabView(selection: $v.zalozka) {
@@ -56,7 +52,7 @@ struct Koren: View {
             }
         }
         .animation(.default, value: v.hlaska)
-        .fullScreenCover(isPresented: $v.hlasOtevren) { hlas }
+        .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
         .sheet(isPresented: $v.prihlasit) { PrihlaseniView().environmentObject(v) }
     }
     @ViewBuilder private var hlas: some View {
@@ -75,3 +71,11 @@ struct Zamceno: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Barva.pozadi)
     }
 }
+
+private struct Zakryti: ViewModifier {
+    @Environment(\.scenePhase) private var faze
+    func body(content: Content) -> some View {
+        content.overlay { if faze != .active { Barva.pozadi.ignoresSafeArea().overlay { Znacka().scaleEffect(2.5) } } }
+    }
+}
+extension View { func zakryt() -> some View { modifier(Zakryti()) } }

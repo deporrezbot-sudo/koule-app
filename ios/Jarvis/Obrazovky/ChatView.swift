@@ -257,7 +257,7 @@ struct ChatZalozka: View {
                 .confirmationDialog("Zastavit všechno?", isPresented: $stop, titleVisibility: .visible) {
                     Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
                     Button("Zpět", role: .cancel) {}
-                } message: { Text("Všichni agenti přestanou pracovat a zůstanou stát, dokud nedáš START.") }
+                } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") }
         }
     }
     private var stav: String {

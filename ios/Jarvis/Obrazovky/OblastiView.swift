@@ -19,7 +19,7 @@ struct OblastiView: View {
             .safeAreaInset(edge: .top) { if v.oblasti.neumi { DnesniUkazky() } }
             .navigationDestination(for: String.self) { OblastView(id: $0) }
         }
-        .sheet(item: $vystup) { Prohlizec(vystup: $0) }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt() }
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
     }
     private func cil() {
@@ -55,7 +55,7 @@ private struct DnesniUkazky: View {
         }
         .padding(.horizontal, 16).background(Barva.pozadi)
         .task { if let j = try? await v.nacti("api/ukazky") { u = j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() } }
-        .sheet(item: $otevreny) { Prohlizec(vystup: $0) }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
     }
 }
 
@@ -100,7 +100,7 @@ struct Galerie: View {
             }
             if dal { Button("Načíst starší") { Task { await nacti(pred: vse.last?.id) } }.padding() }
         }
-        .sheet(item: $otevreny) { Prohlizec(vystup: $0) }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0).zakryt() }
     }
     private func nacti(pred: String? = nil) async {
         do {

@@ -33,8 +33,8 @@ struct PraceView: View {
             }
         }
         .task { await v.obnovPracovniky() }
-        .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil) }
-        .sheet(item: $uprava) { UpravaUkolu(ukol: $0) }
+        .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt() }
+        .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt() }
     }
     private func cil(_ p: ScrollViewProxy) {
         let kam: String
