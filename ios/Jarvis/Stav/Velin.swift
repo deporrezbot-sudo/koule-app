@@ -342,7 +342,7 @@ final class Velin: ObservableObject {
         await vyrid(o, ["text": Otazka.zamitnuti(poznamka)], "Zamítnuto, nic se neutratí.", nejiste: "Nevím, jestli zamítnutí došlo. Ověř to v okně na PC.")
     }
     private func vyrid(_ o: Otazka, _ telo: [String: Any], _ hotovo: String, nejiste: String) async {
-        nejiste[o.id] = nil
+        self.nejiste[o.id] = nil
         var uloha = UIBackgroundTaskIdentifier.invalid
         uloha = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(uloha); uloha = .invalid }
         defer { if uloha != .invalid { UIApplication.shared.endBackgroundTask(uloha) } }
