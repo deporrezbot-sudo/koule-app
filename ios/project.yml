@@ -29,7 +29,9 @@ targets:
         CFBundleDevelopmentRegion: cs
         UILaunchScreen: { UIColorName: "" }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIUserInterfaceStyle: Dark
+        NSFaceIDUsageDescription: Aby se k Jarvisovi nedostal nikdo cizí.
+        NSCameraUsageDescription: Pro načtení přihlašovacího QR kódu.
+        CFBundleURLTypes: [{ CFBundleURLName: jarvis, CFBundleURLSchemes: [jarvis] }]
         NSMicrophoneUsageDescription: Abys mohl Jarvisovi říct, co chceš.
         NSSpeechRecognitionUsageDescription: Jarvis převádí tvůj hlas na text (v telefonu, když to iOS umí, jinak přes Apple).
         ITSAppUsesNonExemptEncryption: false

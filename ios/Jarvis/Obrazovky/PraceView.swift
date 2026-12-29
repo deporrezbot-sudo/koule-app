@@ -1,0 +1,170 @@
+import SwiftUI
+
+struct PraceView: View {
+    @EnvironmentObject var v: Velin
+    @State private var novy = false
+    @State private var uprava: Ukol?
+    @State private var agent: Agent?
+    @State private var hotove = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { p in
+                ScrollView {
+                    VStack(spacing: 10) {
+                        if !v.spojeno, v.nacteno { Label("Bez spojení, tohle je poslední známý stav.", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading) }
+                        Nadpis("Čeká na tebe")
+                        if v.otazky.isEmpty { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
+                        ForEach(v.otazky) { KartaOtazky(o: $0).id("o\($0.id)") }
+                        if v.vOkne > 0 { Karta { Label("V okně na PC čeká ještě \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
+                        ukoly
+                        lide
+                        agenti
+                    }.padding(.horizontal, 16).padding(.bottom, 24)
+                }
+                .onAppear { cil(p) }.onChange(of: v.cil) { cil(p) }
+            }
+            .background(Barva.pozadi).navigationTitle("Práce").navigationBarTitleDisplayMode(.inline)
+            .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
+            .toolbar { if v.umi.contains("ukoly") { Button { novy = true } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") } }
+            .navigationDestination(item: $agent) { a in
+                ChatView(chat: v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
+                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(Barva.plocha) }
+            }
+        }
+        .task { await v.obnovPracovniky() }
+        .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil) }
+        .sheet(item: $uprava) { UpravaUkolu(ukol: $0) }
+    }
+    private func cil(_ p: ScrollViewProxy) {
+        let kam: String
+        switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), v.spojeno { v.hlaska = "Tahle otázka už je vyřízená." }
+        case .ukol(let i)?: kam = "u\(i)"; hotove = true
+        default: return }
+        v.cil = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
+    }
+
+    @ViewBuilder private var ukoly: some View {
+        let bezi = v.ukoly.filter { !$0.hotovy }, hot = v.ukoly.filter(\.hotovy)
+        Nadpis("Úkoly")
+        if bezi.isEmpty { Karta { Text("Žádný rozdělaný úkol").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+        ForEach(bezi) { u in radek(u).id("u\(u.id)") }
+        if !hot.isEmpty {
+            Button(hotove ? "Skrýt hotové" : "Ukázat hotové (\(hot.count))") { withAnimation { hotove.toggle() } }.font(.footnote)
+            if hotove { ForEach(hot) { u in radek(u).id("u\(u.id)") } }
+        }
+    }
+    private func radek(_ u: Ukol) -> some View {
+        Button { if v.umi.contains("ukoly") { uprava = u } } label: {
+            Karta {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) { Text(Cesky.nelamat(u.text)).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 8); Text("č. \(u.id)").font(.caption).foregroundStyle(Barva.slabsi).fixedSize() }
+                    if u.hotovy { Label("hotovo", systemImage: "checkmark").font(.caption).foregroundStyle(Barva.ok) }
+                    else {
+                        if let p = u.procent { ProgressView(value: Double(min(max(p, 0), 100)), total: 100).tint(Barva.akcent) }
+                        Text([u.agent.isEmpty ? nil : Cesky.jmeno(u.agent), u.procent.map { "\($0) %" }, u.odhad.map { "hotovo asi \(Cas.stejnyDen($0, v.ted()) ? "" : Cas.den($0, v.ted()).lowercased() + " ")\(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi)
+                        if let c = u.cekaNa { Label("čeká na: \(Cesky.nelamat(c))", systemImage: "hourglass").font(.caption).foregroundStyle(Barva.pozor).multilineTextAlignment(.leading) }
+                    }
+                }
+            }
+        }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var lide: some View {
+        if let l = v.pracovnici.data, !l.isEmpty {
+            Nadpis("Pracovníci")
+            ForEach(l) { p in
+                Karta {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack { Text(p.jmeno).font(.headline); Spacer(); if let z = p.strojZije { Label(z ? "stroj běží" : "stroj vypnutý", systemImage: z ? "desktopcomputer" : "powersleep").font(.caption).foregroundStyle(z ? Barva.ok : Barva.slabsi) } }
+                        let udaje: [(String, String)] = [("dnes", p.dnes), ("za týden", p.tyden), ("kreditů", p.kredity)].compactMap { n, h in h.map { (n, "\($0)") } }
+                        if !udaje.isEmpty { HStack(spacing: 22) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading) { Text(u.1).font(.title3.weight(.semibold)).monospacedDigit(); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) } } } }
+                        if let s = p.splneno, let c = p.celkem { Label("postup splněn \(s) z \(c)", systemImage: s == c ? "checkmark.circle" : "exclamationmark.triangle").font(.footnote).foregroundStyle(s == c ? Barva.ok : Barva.pozor) }
+                        if let n = p.nabor { Text("Nábor: \(n)").font(.subheadline).foregroundStyle(Barva.slabsi) }
+                    }
+                }
+            }
+        }
+    }
+    @ViewBuilder private var agenti: some View {
+        if !v.agenti.isEmpty {
+            Nadpis("Agenti")
+            VStack(spacing: 0) {
+                ForEach(v.agenti) { a in
+                    let psat = v.psatelni.contains(a.jmeno) && v.umi.contains("agent")
+                    Button { if psat { agent = a } } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Circle().fill(barva(a.stav)).frame(width: 9, height: 9).padding(.top, 7)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack { Text(Cesky.jmeno(a.jmeno)).font(.subheadline.weight(.semibold)); Text(a.slovo).font(.caption).foregroundStyle(Barva.slabsi) }
+                                if !a.dela.isEmpty { Text(Cesky.nelamat(a.dela)).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
+                            }
+                            Spacer(minLength: 0)
+                            if psat { Image(systemName: "bubble.left").foregroundStyle(Barva.akcent) }
+                        }.padding(.vertical, 10).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityHint(psat ? "Napsat agentovi" : "")
+                    Divider()
+                }
+            }
+        }
+    }
+    private func barva(_ s: String) -> Color { switch s { case "pracuje": return Barva.ok; case "potrebuje_te": return Barva.pozor; case "stoji": return Barva.chyba; default: return Barva.nevim } }
+}
+extension Agent: Hashable { func hash(into h: inout Hasher) { h.combine(jmeno) } }
+extension Cas { static func stejnyDen(_ a: Date, _ b: Date) -> Bool { dnu(od: a, do: b) == 0 } }
+
+struct KartaOtazky: View {
+    let o: Otazka
+    @EnvironmentObject var v: Velin
+    @State private var vlastni = false
+    @State private var text = ""
+    @State private var posila = false
+    var body: some View {
+        Karta(okraj: Barva.pozor) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack { Text(Cesky.jmeno(o.agent)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.pozor); Spacer(); if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.slabsi) } }
+                TextOdpovedi(text: o.text).font(.callout)
+                if o.vOkne { Label((o.kredity.map { Cesky.pocet($0, "kredit", "kredity", "kreditů") + ". " } ?? "") + "Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
+                else {
+                    Zalomeni {
+                        ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko()) }
+                        Button(vlastni ? "Zavřít" : "Napsat") { vlastni.toggle() }.buttonStyle(Tlacitko(barva: Barva.slabsi))
+                    }.disabled(posila || !v.spojeno).opacity(posila || !v.spojeno ? 0.5 : 1)
+                    if vlastni { HStack { TextField("Vlastní odpověď", text: $text, axis: .vertical).lineLimit(1...5).padding(10).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Barva.okraj)); Button("Poslat") { posli(text) }.buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno) } }
+                }
+            }
+        }
+    }
+    private func posli(_ t: String) { guard !posila else { return }; posila = true; Task { await v.odpovez(o, t); posila = false } }
+}
+
+struct UpravaUkolu: View {
+    let ukol: Ukol?
+    @EnvironmentObject var v: Velin
+    @Environment(\.dismiss) private var zavri
+    @State private var text = ""
+    @State private var agent = ""
+    @State private var uklada = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Co je potřeba", text: $text, axis: .vertical).lineLimit(2...6)
+                Picker("Kdo", selection: $agent) {
+                    Text("Rozhodne Jarvis").tag("")
+                    ForEach(v.agenti) { Text(Cesky.jmeno($0.jmeno)).tag($0.jmeno) }
+                    if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(agent).tag(agent) }
+                }
+                if let ukol, !ukol.hotovy { Button("Označit jako hotový") { uloz { await v.zmenUkol(ukol, ["stav": "hotovo"]) } } }
+            }
+            .navigationTitle(ukol.map { "Úkol č. \($0.id)" } ?? "Nový úkol").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { zavri() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Uložit") { uloz { if let ukol { return await v.zmenUkol(ukol, ["text": text, "agent": agent]) } else { return await v.novyUkol(text, agent.isEmpty ? nil : agent) } } }.disabled(uklada || text.trimmingCharacters(in: .whitespaces).isEmpty) }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .onAppear { text = ukol?.text ?? ""; agent = ukol?.agent ?? "" }
+    }
+    private func uloz(_ p: @escaping () async -> Bool) { uklada = true; Task { if await p() { zavri() }; uklada = false } }
+}

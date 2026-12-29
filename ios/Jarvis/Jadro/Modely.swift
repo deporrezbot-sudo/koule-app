@@ -1,0 +1,172 @@
+import Foundation
+
+struct J {
+    let d: [String: Any]
+    init(_ a: Any?) { d = (a as? [String: Any]) ?? [:] }
+    init(data: Data) { self.init(try? JSONSerialization.jsonObject(with: data)) }
+    func ma(_ k: String) -> Bool { d[k] != nil && !(d[k] is NSNull) }
+    func s(_ k: String) -> String? {
+        switch d[k] {
+        case let t as String: return t.isEmpty ? nil : t
+        case let n as NSNumber: return n.stringValue
+        default: return nil
+        }
+    }
+    func i(_ k: String) -> Int? { (d[k] as? NSNumber)?.intValue ?? (d[k] as? String).flatMap { Int($0) } }
+    func b(_ k: String) -> Bool? { (d[k] as? NSNumber)?.boolValue }
+    func cas(_ k: String) -> Date? { s(k).flatMap(Cas.cti) }
+    func o(_ k: String) -> J { J(d[k]) }
+    func pole(_ k: String) -> [J] { (d[k] as? [Any] ?? []).map { J($0) } }
+    func texty(_ k: String) -> [String] {
+        if let p = d[k] as? [Any] { return p.compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue } }
+        return (d[k] as? String)?.split(separator: "|").map(String.init) ?? []
+    }
+}
+
+enum StavKarty: String, Codable {
+    case ok, pozor, chyba, nevim
+    init(_ t: String?) { self = StavKarty(rawValue: (t ?? "").lowercased()) ?? .nevim }
+    var zavaznost: Int { switch self { case .chyba: return 3; case .pozor: return 2; case .nevim: return 1; case .ok: return 0 } }
+    var slovo: String { switch self { case .ok: return "V pořádku"; case .pozor: return "Pozor"; case .chyba: return "Chyba"; case .nevim: return "Nevím" } }
+}
+
+struct Domena: Identifiable, Equatable {
+    var id: String, nazev: String, stav: StavKarty, duvod: String
+    var dataZ: Date?, platnost: Int?, ztisenoDo: Date?, odkaz: String?
+    init(_ j: J) {
+        id = j.s("id") ?? ""; nazev = j.s("nazev") ?? id; stav = StavKarty(j.s("stav")); duvod = j.s("duvod") ?? ""
+        dataZ = j.cas("data_z"); platnost = j.i("platnost_s"); ztisenoDo = j.cas("ztiseno_do"); odkaz = j.s("odkaz")
+    }
+    func ztisena(_ ted: Date) -> Bool { ztisenoDo.map { $0 > ted } ?? false }
+    func skutecny(_ ted: Date) -> StavKarty {
+        guard let dataZ else { return stav == .ok ? .nevim : stav }
+        if let platnost, ted.timeIntervalSince(dataZ) > Double(platnost) { return .nevim }
+        return stav
+    }
+}
+
+struct Zdravi {
+    var domeny: [Domena] = [], pcSpi = false, dataZ: Date?
+    init() {}
+    init(_ j: J) { domeny = j.pole("domeny").map(Domena.init).filter { !$0.id.isEmpty }; pcSpi = j.b("pc_spi") ?? false; dataZ = j.cas("data_z") }
+}
+
+struct Otazka: Identifiable, Equatable {
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Int?, vOkne: Bool
+    init?(_ j: J) {
+        guard let i = j.i("id"), let t = j.s("text") else { return nil }
+        id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = j.i("kredity")
+        vOkne = (j.b("jen_v_okne") ?? false) || kredity != nil
+    }
+}
+
+struct Agent: Identifiable, Equatable {
+    var jmeno: String, stav: String, dela: String, cekaNa: String?
+    var id: String { jmeno }
+    init?(_ j: J) {
+        guard let n = j.s("jmeno") ?? j.s("id") else { return nil }
+        jmeno = n; stav = j.s("stav") ?? ""; dela = j.s("dela") ?? ""; cekaNa = j.s("ceka_na")
+    }
+    var slovo: String {
+        switch stav {
+        case "pracuje": return "pracuje"
+        case "ceka": return "čeká"
+        case "potrebuje_te": return "potřebuje tě"
+        case "stoji": return "stojí"
+        case "zastaven": return "zastavený"
+        default: return stav.isEmpty ? "neznámý stav" : stav
+        }
+    }
+    var poradi: Int { ["potrebuje_te": 0, "stoji": 1, "pracuje": 2, "ceka": 3, "zastaven": 4][stav] ?? 5 }
+}
+
+struct Ukol: Identifiable, Equatable {
+    var id: Int, text: String, agent: String, stav: String, procent: Int?, odhad: Date?, cekaNa: String?
+    init?(_ j: J) {
+        guard let i = j.i("id") ?? j.i("cislo") else { return nil }
+        id = i; text = j.s("text") ?? j.s("co") ?? j.s("nazev") ?? ""; agent = j.s("agent") ?? j.s("kdo") ?? ""
+        stav = j.s("stav") ?? ""; procent = j.i("procent"); odhad = j.cas("hotovo_v") ?? j.cas("odhad"); cekaNa = j.s("ceka_na")
+    }
+    var hotovy: Bool { stav.hasPrefix("hotov") }
+}
+
+struct Oblast: Identifiable, Equatable {
+    var id: String, nazev: String, barva: String?, poradi: Int, neprectene: Int, ceka: Int, ztisenoDo: Date?
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; nazev = j.s("nazev") ?? i; barva = j.s("barva"); poradi = j.i("poradi") ?? 999
+        neprectene = j.i("neprectene") ?? 0; ceka = j.i("ceka") ?? 0; ztisenoDo = j.cas("ztiseno_do")
+    }
+}
+
+struct Vystup: Identifiable, Equatable {
+    var id: String, oblast: String?, projekt: String?, popis: String, nazev: String, mime: String, nahled: String?, disk: URL?, cas: Date?, agent: String?
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; oblast = j.s("oblast"); projekt = j.s("projekt"); nazev = j.s("nazev") ?? ""; popis = j.s("popis") ?? nazev
+        mime = j.s("mime") ?? ""; nahled = j.s("nahled"); cas = j.cas("cas"); agent = j.s("agent")
+        disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+    }
+    var druh: String { mime.hasPrefix("image/") ? "obrazek" : mime.hasPrefix("video/") ? "video" : mime == "application/pdf" ? "pdf" : "jine" }
+    var pripona: String {
+        let p = (nazev as NSString).pathExtension.filter { $0.isLetter || $0.isNumber }
+        return p.isEmpty ? (druh == "obrazek" ? "jpg" : druh == "video" ? "mp4" : "pdf") : p
+    }
+}
+
+struct Pracovnik: Identifiable, Equatable {
+    var jmeno: String, dnes: Int?, tyden: Int?, splneno: Int?, celkem: Int?, kredity: Int?, strojZije: Bool?, nabor: String?
+    var id: String { jmeno }
+    init?(_ j: J) {
+        guard let n = j.s("jmeno") else { return nil }
+        jmeno = n; dnes = j.i("videa_dnes"); tyden = j.i("videa_tyden"); kredity = j.i("kredity"); strojZije = j.b("stroj_zije"); nabor = j.s("nabor")
+        splneno = j.o("dodrzeni").i("splneno"); celkem = j.o("dodrzeni").i("celkem")
+    }
+}
+
+struct Udalost: Identifiable, Equatable {
+    var id: String, nazev: String, od: Date, `do`: Date?, domena: String?
+    init?(_ j: J) {
+        guard let n = j.s("nazev"), let o = j.cas("od") else { return nil }
+        nazev = n; od = o; `do` = j.cas("do"); domena = j.s("domena"); id = j.s("id") ?? "\(n)-\(o.timeIntervalSince1970)"
+    }
+}
+
+struct CekajiciEmail: Identifiable, Equatable {
+    var id: String, odesilatel: String, predmet: String, cekaOd: Date?
+    init?(_ j: J) {
+        guard let o = j.s("odesilatel") else { return nil }
+        odesilatel = o; predmet = j.s("predmet") ?? "(bez předmětu)"; cekaOd = j.cas("ceka_od"); id = j.s("id") ?? o + predmet
+    }
+}
+
+struct Rutina: Identifiable, Equatable {
+    var id: String, nazev: String, stav: StavKarty, duvod: String, posledni: Date?, dalsi: Date?, denik: [String]
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; nazev = j.s("nazev") ?? i; stav = StavKarty(j.s("stav")); duvod = j.s("duvod") ?? ""
+        posledni = j.cas("posledni_beh"); dalsi = j.cas("dalsi_beh"); denik = j.texty("denik")
+    }
+}
+
+struct Ucet: Identifiable, Equatable {
+    var sluzba: String, email: String?, platba: Date?
+    var id: String { sluzba + (email ?? "") }
+    init?(_ j: J) {
+        guard let s = j.s("sluzba") else { return nil }
+        sluzba = s; email = j.s("email"); platba = j.cas("dalsi_platba")
+    }
+    static func serad(_ u: [Ucet]) -> [Ucet] { u.sorted { ($0.platba ?? .distantFuture, $0.sluzba) < ($1.platba ?? .distantFuture, $1.sluzba) } }
+}
+
+struct NastaveniPush: Equatable {
+    var tichoOd = "22:00", tichoDo = "08:00", horiVNoci = true, vypnutoDo: Date?
+    init() {}
+    init(_ j: J) {
+        tichoOd = j.s("ticho_od") ?? tichoOd; tichoDo = j.s("ticho_do") ?? tichoDo
+        horiVNoci = j.b("hori_v_noci") ?? true; vypnutoDo = j.cas("vypnuto_do")
+    }
+    var telo: [String: Any] {
+        ["ticho_od": tichoOd, "ticho_do": tichoDo, "hori_v_noci": horiVNoci, "vypnuto_do": vypnutoDo.map { Cas.iso($0) as Any } ?? NSNull()]
+    }
+}

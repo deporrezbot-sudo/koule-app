@@ -1,0 +1,86 @@
+import SwiftUI
+
+@MainActor
+final class Chat: ObservableObject, Identifiable {
+    let kontext: String
+    var id: String { kontext }
+    @Published var zpravy: [Zprava] = []
+    @Published var pracuje = false
+    @Published var starsi = false
+    @Published var nacteno = false
+    @Published var chyba: String?
+    @Published var rozepsane = ""
+    @Published var konce: [String: String] = [:]
+    private weak var velin: Velin?
+    private var kusy: [Int: String] = [:]
+    private var kusyK = ""
+
+    init(_ kontext: String, _ velin: Velin) {
+        self.kontext = kontext
+        self.velin = velin
+        if let u = Uloziste.nacti(cesta) { prevezmi(J(data: u.data), zUloziste: true) }
+    }
+    private var cesta: String {
+        var c = "api/jarvis/zpravy?pocet=50"
+        if kontext.hasPrefix("oblast:") { c += "&oblast=" + (velin?.cast(String(kontext.dropFirst(7))) ?? "") }
+        if kontext.hasPrefix("agent:") { c += "&agent=" + (velin?.cast(String(kontext.dropFirst(6))) ?? "") }
+        return c
+    }
+    var fronta: [KOdeslani] { velin?.fronta.filter { $0.kontext == kontext } ?? [] }
+
+    func obnov() async {
+        guard let velin else { return }
+        if kontext != "jarvis", !velin.umi.contains("agent") { if velin.spojeno { chyba = Chyba.neumi.errorDescription }; return }
+        do { prevezmi(try await velin.nacti(cesta), zUloziste: false); chyba = nil }
+        catch is CancellationError {}
+        catch { chyba = error.localizedDescription }
+    }
+    func nactiStarsi() async {
+        guard let velin, starsi, let p = zpravy.first(where: { $0.stav != .ceka }) else { return }
+        guard let j = try? await velin.nacti(cesta + "&pred=" + velin.cast(p.id), uloz: false) else { return }
+        let nove = cti(j)
+        starsi = (j.b("starsi") ?? false) && !nove.isEmpty
+        zpravy = Rozhovor.sluc(zpravy, nove, nejvys: .max)
+    }
+    private func cti(_ j: J) -> [Zprava] { j.pole("zpravy").compactMap { Zprava($0, uzivatel: Soukrome.uzivatel, klicPro: Soukrome.klicPro) } }
+
+    private func prevezmi(_ j: J, zUloziste: Bool) {
+        let nove = cti(j)
+        let nej = zpravy.isEmpty
+        zpravy = Rozhovor.sluc(zpravy, nove, nejvys: max(200, zpravy.count))
+        if nej || !nacteno { starsi = j.b("starsi") ?? false }
+        guard !zUloziste else { return }
+        nacteno = true
+        pracuje = j.b(Soukrome.klicPise) ?? j.b("pracuje") ?? false
+        if let na = j.s("tah_konec_na"), let jak = j.s("tah_konec") { konce[na] = jak }
+        if let velin { velin.fronta = Rozhovor.zbyva(velin.fronta.filter { $0.kontext == kontext }, zpravy) + velin.fronta.filter { $0.kontext != kontext } }
+        if !pracuje { rozepsane = ""; kusy = [:] }
+    }
+
+    func kus(_ j: J) {
+        let k = j.s("zprava_id") ?? ""
+        if k != kusyK { kusy = [:]; kusyK = k }
+        kusy[j.i("poradi") ?? kusy.count] = j.d["kus"] as? String ?? ""
+        rozepsane = kusy.keys.sorted().map { kusy[$0]! }.joined()
+        pracuje = true
+    }
+    func hotovo(_ j: J) {
+        let jak = j.s("jak") ?? "ok"
+        for i in j.texty("zprava_ids") { konce[i] = jak }
+    }
+
+    func konec(_ klic: String, idServeru: String?) -> (jak: String, text: String)? {
+        guard let z = zpravy.last(where: { $0.klic == klic || (idServeru != nil && ($0.id == idServeru || $0.zpravaId == idServeru)) }) else { return nil }
+        guard let jak = konce[z.id] ?? z.zpravaId.flatMap({ konce[$0] }), !pracuje else { return nil }
+        let id = [z.id, z.zpravaId].compactMap { $0 }
+        return (jak, zpravy.filter { !$0.moje && $0.odpovedNa.map(id.contains) == true }.map(\.text).joined(separator: "\n\n"))
+    }
+    static func poznamka(_ jak: String?) -> String? {
+        switch jak {
+        case "preruseno": return "Přerušeno, zbytek možná chybí."
+        case "chyba": return "Jarvisovi to spadlo, zbytek možná chybí."
+        case "limit": return "Jarvisovi došel limit účtu. Pokračovat může, až se obnoví."
+        default: return nil
+        }
+    }
+}

@@ -1,0 +1,191 @@
+import SwiftUI
+import AVKit
+import PDFKit
+
+struct OblastiView: View {
+    @EnvironmentObject var v: Velin
+    @State private var vystup: Vystup?
+    @State private var cesta: [String] = []
+    var body: some View {
+        NavigationStack(path: $cesta) {
+            Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", obnov: { await v.obnovOblasti() }) { o in
+                VStack(spacing: 0) {
+                    ForEach(o) { x in
+                        NavigationLink(value: x.id) { radek(x) }.buttonStyle(.plain)
+                        if x.id != o.last?.id { Divider().padding(.leading, 30) }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top) { if v.oblasti.neumi { DnesniUkazky() } }
+            .navigationDestination(for: String.self) { OblastView(id: $0) }
+        }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0) }
+        .onAppear(perform: cil).onChange(of: v.cil) { cil() }
+    }
+    private func cil() {
+        guard case .vystup(let id)? = v.cil else { return }
+        v.cil = nil
+        Task { if let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false) { vystup = j.pole("vystupy").compactMap(Vystup.init).first { $0.id == id } } }
+    }
+    private func radek(_ o: Oblast) -> some View {
+        HStack(spacing: 14) {
+            Circle().fill(Barva.hex(o.barva) ?? Barva.akcent).frame(width: 12, height: 12)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(o.nazev).font(.body.weight(o.neprectene > 0 ? .semibold : .regular))
+                if o.ceka > 0 { Label("čeká na tebe: \(o.ceka)", systemImage: "hand.raised.fill").font(.caption).foregroundStyle(Barva.pozor) }
+            }
+            Spacer()
+            if o.ztisenoDo.map({ $0 > v.ted() }) ?? false { Image(systemName: "bell.slash").foregroundStyle(Barva.slabsi).accessibilityLabel("Ztišeno") }
+            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).background(Barva.plocha2, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Barva.slabsi)
+        }.padding(.vertical, 14).contentShape(Rectangle())
+    }
+}
+
+private struct DnesniUkazky: View {
+    @EnvironmentObject var v: Velin
+    @State private var u: [Vystup] = []
+    @State private var otevreny: Vystup?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !u.isEmpty {
+                Nadpis("Naposledy ukázali agenti")
+                ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(u) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).frame(width: 150) }.buttonStyle(.plain) } } }
+            }
+        }
+        .padding(.horizontal, 16).background(Barva.pozadi)
+        .task { if let j = try? await v.nacti("api/ukazky") { u = j.pole("ukazky").compactMap(Vystup.init).filter { $0.druh != "jine" }.reversed() } }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0) }
+    }
+}
+
+struct OblastView: View {
+    let id: String
+    @EnvironmentObject var v: Velin
+    @State private var galerie = false
+    var body: some View {
+        let o = v.oblasti.data?.first { $0.id == id }
+        VStack(spacing: 0) {
+            Picker("Zobrazit", selection: $galerie) { Text("Rozhovor").tag(false); Text("Hotové věci").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
+            if galerie { Galerie(oblast: id) } else { ChatView(chat: v.chat("oblast:" + id), nazev: o?.nazev ?? id, vlozeny: true) }
+        }
+        .background(Barva.pozadi).navigationTitle(o?.nazev ?? id).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Menu {
+                if o?.ztisenoDo.map({ $0 > v.ted() }) ?? false { Button("Zrušit ztišení", systemImage: "bell") { ztis(nil) } }
+                else { Button("Ztišit do rána", systemImage: "bell.slash") { ztis(rano(v.ted())) }; Button("Ztišit na týden", systemImage: "bell.slash") { ztis(v.ted().addingTimeInterval(7 * 86400)) } }
+            } label: { Image(systemName: "bell") }.accessibilityLabel("Upozornění oblasti")
+        }
+        .onChange(of: v.chat("oblast:" + id).zpravy.last?.id, initial: true) { _, posl in
+            guard let posl, v.spojeno, (o?.neprectene ?? 0) > 0 else { return }
+            Task { _ = try? await v.posli("POST", "api/oblasti/\(v.cast(id))/precteno", ["az_do": posl]); await v.obnovOblasti() }
+        }
+    }
+    private func ztis(_ kdy: Date?) { Task { if await v.akce({ try await v.posli("POST", "api/oblasti/\(v.cast(id))/ztis", ["do": kdy.map { Cas.iso($0) as Any } ?? NSNull()]) }) { await v.obnovOblasti() } } }
+}
+
+struct Galerie: View {
+    let oblast: String
+    @EnvironmentObject var v: Velin
+    @State private var z = Zdroj<[Vystup]>()
+    @State private var dal = false
+    @State private var otevreny: Vystup?
+    private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
+    var body: some View {
+        Obrazovka(nazev: v.oblasti.data?.first { $0.id == oblast }?.nazev ?? "", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: "Zatím nic hotového", obnov: { await nacti() }) { vse in
+            let projekty = vse.map { $0.projekt ?? "Ostatní" }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            ForEach(projekty, id: \.self) { p in
+                Nadpis(Cesky.nelamat(p))
+                LazyVGrid(columns: sloupce, spacing: 10) { ForEach(vse.filter { ($0.projekt ?? "Ostatní") == p }) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x) }.buttonStyle(.plain) } }
+            }
+            if dal { Button("Načíst starší") { Task { await nacti(pred: vse.last?.id) } }.padding() }
+        }
+        .sheet(item: $otevreny) { Prohlizec(vystup: $0) }
+    }
+    private func nacti(pred: String? = nil) async {
+        do {
+            let j = try await v.nacti("api/vystupy?oblast=\(v.cast(oblast))" + (pred.map { "&pred=" + v.cast($0) } ?? ""), uloz: false)
+            let n = j.pole("vystupy").compactMap(Vystup.init)
+            let mame = pred == nil ? [] : (z.data ?? [])
+            z = Zdroj(data: mame + n.filter { x in !mame.contains { $0.id == x.id } }, kdy: v.ted()); dal = j.b("starsi") ?? false
+        } catch is CancellationError {} catch Chyba.neumi { z = Zdroj(neumi: true) } catch { z.chyba = error.localizedDescription }
+    }
+}
+
+struct DlazdiceVystupu: View {
+    let v: Vystup
+    @EnvironmentObject var velin: Velin
+    @State private var nahled: UIImage?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                Rectangle().fill(Barva.plocha2)
+                if let nahled { Image(uiImage: nahled).resizable().scaledToFill() }
+                else { Image(systemName: v.druh == "video" ? "play.rectangle" : v.druh == "pdf" ? "doc.richtext" : "photo").font(.title).foregroundStyle(Barva.slabsi) }
+                if v.druh == "video", nahled != nil { Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4) }
+            }
+            .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12))
+            Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
+            if let c = v.cas { Text(Cas.stari(c, velin.ted())).font(.caption2).foregroundStyle(Barva.slabsi) }
+        }
+        .task(id: v.id) {
+            guard nahled == nil, let n = v.nahled, let s = velin.spojeni, let d = try? await s.volej("GET", n, nil), let u = UIImage(data: d) else { return }
+            nahled = await u.byPreparingThumbnail(ofSize: CGSize(width: 480, height: 480 * u.size.height / max(u.size.width, 1)))
+        }
+    }
+}
+
+struct Prohlizec: View {
+    let vystup: Vystup
+    @EnvironmentObject var v: Velin
+    @Environment(\.dismiss) private var zavri
+    @State private var soubor: URL?
+    @State private var chyba = ""
+    @State private var prehravac: AVPlayer?
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let soubor {
+                    switch vystup.druh {
+                    case "video": VideoPlayer(player: prehravac)
+                    case "pdf": PdfView(url: soubor)
+                    case "obrazek": if let i = UIImage(contentsOfFile: soubor.path) { Zvetseni { Image(uiImage: i).resizable().scaledToFit() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
+                    default: Prazdno(znak: "doc", text: vystup.nazev)
+                    }
+                } else if !chyba.isEmpty { Prazdno(znak: "wifi.slash", text: chyba) }
+                else { ProgressView("Stahuji…") }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Barva.pozadi)
+            .safeAreaInset(edge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(Cesky.nelamat(vystup.popis)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko()) }
+                }.padding(16).background(Barva.pozadi)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Zavřít") { zavri() } }
+                ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
+            }
+        }
+        .task {
+            do { let u = try await v.soubor(vystup); if vystup.druh == "video" { prehravac = AVPlayer(url: u) }; soubor = u }
+            catch is CancellationError {} catch { chyba = error.localizedDescription }
+        }
+        .onDisappear { prehravac?.pause() }
+    }
+}
+struct Zvetseni<O: View>: View {
+    @ViewBuilder var obsah: O
+    @State private var m: CGFloat = 1
+    @GestureState private var g: CGFloat = 1
+    var body: some View {
+        ScrollView([.horizontal, .vertical], showsIndicators: false) { obsah.containerRelativeFrame(.horizontal) { d, _ in d * max(1, m * g) } }
+            .gesture(MagnifyGesture().updating($g) { x, s, _ in s = x.magnification }.onEnded { m = min(5, max(1, m * $0.magnification)) })
+            .onTapGesture(count: 2) { withAnimation { m = m > 1 ? 1 : 2.5 } }
+    }
+}
+struct PdfView: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> PDFView { let v = PDFView(); v.autoScales = true; v.document = PDFDocument(url: url); return v }
+    func updateUIView(_ v: PDFView, context: Context) {}
+}

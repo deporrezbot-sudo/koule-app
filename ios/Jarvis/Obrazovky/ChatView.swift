@@ -1,0 +1,269 @@
+import SwiftUI
+import PhotosUI
+import UniformTypeIdentifiers
+
+struct ChatView: View {
+    @EnvironmentObject var v: Velin
+    @ObservedObject var chat: Chat
+    let nazev: String
+    var vlozeny = false
+    @State private var text = ""
+    @State private var vyber: String?
+    @StateObject private var diktat = Diktat()
+    @FocusState private var pise: Bool
+    @State private var foto: PhotosPickerItem?
+    @State private var soubory = false
+    @State private var fotky = false
+    @State private var prilohy: [Priloha] = []
+    @State private var nahrava = false
+
+    struct Priloha: Identifiable, Equatable { let id: String, nazev: String }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            seznam
+            if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor).padding(.horizontal, 16).padding(.vertical, 6) }
+            vstup
+        }
+        .background(Barva.pozadi)
+        .task(id: chat.kontext) {
+            while !Task.isCancelled {
+                await chat.obnov()
+                try? await Task.sleep(nanoseconds: chat.pracuje || !chat.fronta.isEmpty ? 3_000_000_000 : 20_000_000_000)
+            }
+        }
+        .photosPicker(isPresented: $fotky, selection: $foto, matching: .images)
+        .onChange(of: foto) { _, f in if let f { foto = nil; Task { await nahrajFotku(f) } } }
+        .fileImporter(isPresented: $soubory, allowedContentTypes: [.item]) { r in if case .success(let u) = r { Task { await nahrajSoubor(u) } } }
+        .onDisappear { diktat.konec() }
+    }
+
+    private var seznam: some View {
+        ScrollViewReader { p in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    if chat.starsi { Button("Načíst starší") { Task { await chat.nactiStarsi() } }.font(.footnote).frame(maxWidth: .infinity) }
+                    if chat.zpravy.isEmpty && chat.fronta.isEmpty {
+                        if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+                    }
+                    ForEach(chat.zpravy) { z in radek(z).id(z.id) }
+                    ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
+                    if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
+                    else if chat.pracuje { Pracuje() }
+                    Color.clear.frame(height: 1).id("konec")
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: chat.zpravy.last?.id) { withAnimation { p.scrollTo("konec", anchor: .bottom) } }
+            .onChange(of: chat.fronta.count) { withAnimation { p.scrollTo("konec", anchor: .bottom) } }
+            .onChange(of: chat.rozepsane) { p.scrollTo("konec", anchor: .bottom) }
+            .onAppear { cil(p) }
+            .onChange(of: v.cil) { cil(p) }
+        }
+    }
+    private func cil(_ p: ScrollViewProxy) {
+        guard case .zprava(let id)? = v.cil, chat.kontext == "jarvis" else { return }
+        v.cil = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(id, anchor: .center) } }
+    }
+
+    @ViewBuilder private func radek(_ z: Zprava) -> some View {
+        if z.moje {
+            VStack(alignment: .trailing, spacing: 4) {
+                bublina(z.text, z.prilohy)
+                if z.stav == .ceka { stitek("čeká, až si ji Jarvis přečte", "clock") }
+                if let n = Chat.poznamka(chat.konce[z.id] ?? z.zpravaId.flatMap { chat.konce[$0] }) { stitek(n, "exclamationmark.triangle") }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing).contextMenu { kopirovat(z.text) }
+        } else { odpovedi(z.text, z).contextMenu { kopirovat(z.text); Button("Přečíst nahlas", systemImage: "speaker.wave.2") { diktat.precti(z.text) } } }
+    }
+    private func bublina(_ t: String, _ p: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !t.isEmpty { Text(Cesky.nelamat(t)).foregroundStyle(Barva.text) }
+            ForEach(p, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote).foregroundStyle(Barva.slabsi) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 11).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 22)).padding(.leading, 48)
+    }
+    private func odpovedi(_ t: String, _ z: Zprava?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Znacka().padding(.top, 1)
+            VStack(alignment: .leading, spacing: 6) {
+                TextOdpovedi(text: t)
+                HStack(spacing: 8) {
+                    if let c = z?.cas { Text(Cas.stari(c, v.ted())) }
+                    if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
+                }.font(.caption).foregroundStyle(Barva.slabsi)
+            }
+        }
+    }
+    private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.caption).foregroundStyle(Barva.slabsi) }
+    private func kopirovat(_ t: String) -> some View { Button("Kopírovat", systemImage: "doc.on.doc") { UIPasteboard.general.string = t } }
+
+    private func cekajici(_ f: KOdeslani) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            bublina(f.text, f.prilohy.isEmpty ? [] : [Cesky.pocet(f.prilohy.count, "příloha", "přílohy", "příloh")]).opacity(f.stav == .odeslano ? 1 : 0.75)
+            switch f.stav {
+            case .ceka: stitek(v.spojeno ? "odesílá se" : "odejde, až se server ozve", "clock")
+            case .odeslano: stitek("odesláno", "checkmark")
+            case .nejiste: vyreseni("Nevím, jestli došla", f)
+            case .selhalo: vyreseni("Neodeslalo se", f)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .contextMenu { kopirovat(f.text); if f.stav == .ceka { Button("Zrušit", systemImage: "trash", role: .destructive) { v.zahod(f.klic) } } }
+    }
+    private func vyreseni(_ t: String, _ f: KOdeslani) -> some View {
+        HStack(spacing: 14) {
+            Label(t, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Barva.pozor)
+            Button("Poslat znovu") { v.znovu(f.klic) }.fontWeight(.semibold)
+            Button("Smazat") { v.zahod(f.klic) }.foregroundStyle(Barva.slabsi)
+        }.font(.footnote)
+    }
+
+    private var vstup: some View {
+        VStack(spacing: 6) {
+            if !prilohy.isEmpty || nahrava {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(prilohy) { p in
+                            Button { prilohy.removeAll { $0 == p } } label: { Label(p.nazev, systemImage: "xmark.circle.fill").font(.footnote).lineLimit(1) }
+                                .padding(.horizontal, 10).padding(.vertical, 7).background(Barva.plocha2, in: Capsule()).accessibilityLabel("Odebrat \(p.nazev)")
+                        }
+                        if nahrava { ProgressView().padding(.horizontal, 8) }
+                    }
+                }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                if v.umi.contains("prilohy") {
+                    Menu {
+                        Button("Fotka", systemImage: "photo") { fotky = true }
+                        Button("Soubor", systemImage: "doc") { soubory = true }
+                    } label: { Image(systemName: "plus").font(.title3).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
+                }
+                HStack(alignment: .bottom, spacing: 4) {
+                    TextField(diktat.bezi ? "Poslouchám…" : "Zpráva", text: $text, axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
+                    Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.title3).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
+                        .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
+                }
+                .padding(.leading, 16).padding(.trailing, 4)
+                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(diktat.bezi ? Barva.akcent : Barva.okraj, lineWidth: diktat.bezi ? 2 : 1))
+                if chat.pracuje && prazdny && v.umi.contains("zastav") && chat.kontext == "jarvis" {
+                    kolecko("stop.fill", "Zastavit Jarvise") { Task { await v.zastavJarvise() } }
+                } else {
+                    kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava).opacity(prazdny || nahrava ? 0.35 : 1)
+                }
+            }
+            if !diktat.chyba.isEmpty { Text(diktat.chyba).font(.footnote).foregroundStyle(Barva.pozor) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8).background(Barva.pozadi)
+        .overlay(alignment: .top) { Rectangle().fill(Barva.okraj).frame(height: 0.5) }
+    }
+    private var prazdny: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prilohy.isEmpty }
+    private func kolecko(_ i: String, _ popis: String, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) { Image(systemName: i).font(.body.weight(.bold)).foregroundStyle(Color(uiColor: .systemBackground)).frame(width: 36, height: 36).background(Barva.akcent, in: Circle()) }.frame(width: 44, height: 44).accessibilityLabel(popis)
+    }
+    private func odesli() {
+        guard !prazdny else { return }
+        diktat.konec()
+        _ = v.zarad(text.trimmingCharacters(in: .whitespacesAndNewlines), kontext: chat.kontext, prilohy: prilohy.map(\.id))
+        text = ""; prilohy = []
+    }
+
+    private func nahrajFotku(_ f: PhotosPickerItem) async {
+        guard let d = try? await f.loadTransferable(type: Data.self), let o = UIImage(data: d) else { v.hlaska = "Fotku se nepodařilo načíst."; return }
+        let nej = max(o.size.width, o.size.height), m = min(1, 3000 / max(nej, 1)), s = CGSize(width: o.size.width * m, height: o.size.height * m)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        let j = UIGraphicsImageRenderer(size: s, format: fmt).jpegData(withCompressionQuality: 0.88) { _ in o.draw(in: CGRect(origin: .zero, size: s)) }
+        await nahraj(j, "fotka-\(Cas.hodiny(Date()).replacingOccurrences(of: ":", with: "")).jpg", "image/jpeg")
+    }
+    private func nahrajSoubor(_ u: URL) async {
+        let pristup = u.startAccessingSecurityScopedResource(); defer { if pristup { u.stopAccessingSecurityScopedResource() } }
+        let n = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard n <= 20 * 1024 * 1024 else { v.hlaska = "Soubor je větší než 20 MB."; return }
+        guard let d = try? Data(contentsOf: u) else { v.hlaska = "Soubor se nepodařilo přečíst."; return }
+        await nahraj(d, u.lastPathComponent, UTType(filenameExtension: u.pathExtension)?.preferredMIMEType ?? "application/octet-stream")
+    }
+    private func nahraj(_ d: Data, _ nazev: String, _ mime: String) async {
+        guard d.count <= 20 * 1024 * 1024 else { v.hlaska = "Soubor je větší než 20 MB."; return }
+        nahrava = true; defer { nahrava = false }
+        await v.akce {
+            guard let s = v.spojeni else { throw Chyba.odhlaseno }
+            guard let id = J(data: try await s.nahraj("api/prilohy?nazev=" + v.cast(nazev), d, mime: mime)).s("id") else { throw Chyba.text("Server přílohu nepřijal.") }
+            prilohy.append(Priloha(id: id, nazev: nazev))
+        }
+    }
+}
+
+struct Znacka: View {
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(Color(red: 0.88, green: 0.08, blue: 0.12), lineWidth: 2.5)
+            Circle().fill(Color(red: 0.88, green: 0.08, blue: 0.12)).padding(7)
+        }.frame(width: 24, height: 24).accessibilityHidden(true)
+    }
+}
+struct Pracuje: View {
+    @State private var t = false
+    var body: some View {
+        HStack(spacing: 10) { Znacka().opacity(t ? 0.35 : 1); Text("Jarvis pracuje…").foregroundStyle(Barva.slabsi) }
+            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever()) { t = true } }
+    }
+}
+
+@MainActor
+final class Diktat: ObservableObject {
+    @Published var bezi = false
+    @Published var chyba = ""
+    private let hlas = Hlas()
+    func prepni(_ zaklad: String, _ zmena: @escaping (String) -> Void) {
+        if bezi { hlas.skonci(); return }
+        chyba = ""
+        let pred = zaklad.isEmpty || zaklad.hasSuffix(" ") ? zaklad : zaklad + " "
+        hlas.naPrepis = { [weak self] t in if self?.bezi == true { zmena(pred + t) } }
+        hlas.naKonecPoslechu = { [weak self] t in if self?.bezi == true, !t.isEmpty { zmena(pred + t) }; self?.bezi = false }
+        Task {
+            guard await Hlas.povoleni() else { chyba = "Povol mikrofon a rozpoznávání řeči v Nastavení iPhonu."; return }
+            do { try hlas.poslouchej(); bezi = true } catch { chyba = error.localizedDescription }
+        }
+    }
+    func konec() { if bezi { bezi = false; hlas.skonci() }; hlas.zastavMluveni() }
+    func precti(_ t: String) { hlas.zastavMluveni(); hlas.rekni(t) }
+}
+
+struct ChatZalozka: View {
+    @EnvironmentObject var v: Velin
+    @State private var stop = false
+    var body: some View {
+        NavigationStack {
+            ChatView(chat: v.jarvis, nazev: "Jarvis")
+                .navigationTitle("Jarvis").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        VStack(spacing: 0) {
+                            Text("Jarvis").font(.headline)
+                            Text(stav).font(.caption).foregroundStyle(v.zastaveno || !v.spojeno ? Barva.pozor : Barva.slabsi)
+                        }
+                    }
+                    ToolbarItem(placement: .topBarLeading) {
+                        if v.umi.contains("stop") {
+                            if v.zastaveno { Button("START") { Task { await v.stop(false) } }.fontWeight(.bold).tint(Barva.ok) }
+                            else { Button("STOP", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty") }
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button { v.hlasOtevren = true } label: { Image(systemName: "waveform.circle.fill").font(.title2) }.accessibilityLabel("Mluvit s Jarvisem") }
+                }
+                .confirmationDialog("Zastavit všechno?", isPresented: $stop, titleVisibility: .visible) {
+                    Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
+                    Button("Zpět", role: .cancel) {}
+                } message: { Text("Všichni agenti přestanou pracovat a zůstanou stát, dokud nedáš START.") }
+        }
+    }
+    private var stav: String {
+        if !v.spojeno { return v.nacteno ? "bez spojení" : "připojuji…" }
+        if v.zastaveno { return "všechno zastavené" }
+        if v.zdravi.data?.pcSpi == true { return "omezený režim, PC spí" }
+        switch v.jarvisStav { case "pracuje": return "pracuje"; case "potrebuje_te": return "čeká na tebe"; case "stoji": return "stojí"; case "zastaven": return "zastavený"; default: return v.jarvisPracuje ? "pracuje" : "připravený" }
+    }
+}

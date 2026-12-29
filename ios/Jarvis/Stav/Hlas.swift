@@ -105,20 +105,13 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.soloAmbient, mode: .spokenAudio)
         try? s.setActive(true)
-        let u = AVSpeechUtterance(string: Self.bezZnacek(co))
+        let u = AVSpeechUtterance(string: Blok.proHlas(co))
         u.voice = Self.ceskyHlas()
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
         syntetizator.speak(u)
     }
     var mluvi: Bool { syntetizator.isSpeaking }
 
-    static func bezZnacek(_ t: String) -> String {
-        var s = t.replacingOccurrences(of: #"```[\s\S]*?```"#, with: " ", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"\[([^\]]+)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"https?://\S+"#, with: "odkaz", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"[*_#`>|]"#, with: "", options: .regularExpression)
-        return s
-    }
     func zastavMluveni() { if syntetizator.isSpeaking { syntetizator.stopSpeaking(at: .immediate) } }
 
     static func ceskyHlas() -> AVSpeechSynthesisVoice? {
