@@ -122,6 +122,47 @@ struct Ukol: Identifiable, Equatable {
     var hotovy: Bool { stav.hasPrefix("hotov") || zruseny }
 }
 
+struct Pokyn: Identifiable, Equatable {
+    struct Cast: Equatable { var id: String, text: String, cas: Date?, prilohy: Bool }
+    struct Prace: Equatable { var text: String, pro: String, procent: Int?, proc: String?, hotovy: Bool }
+    var id: Int, nazev: String, cas: Date?, stav: String, cekaOd: Date?, kdy: Date?, pripomenuto: Int, cekaNa: String?, kdo: [String], procent: Int?
+    var zpravy: [Cast], odpoved: String?, odpovedCas: Date?, ukoly: [Prace]
+    private var po: Bool
+    init?(_ j: J) {
+        guard let i = j.i("id") else { return nil }
+        id = i; cas = j.cas("cas"); stav = j.s("stav") ?? ""; cekaOd = j.cas("ceka_od"); kdy = j.cas("kdy"); pripomenuto = j.i("pripomenuto") ?? 0
+        cekaNa = j.s("ceka_na"); kdo = j.texty("kdo"); procent = j.i("procent"); odpoved = j.s("odpoved"); odpovedCas = j.cas("odpoved_cas"); po = j.b("po") ?? false
+        zpravy = j.pole("zpravy").compactMap { z in z.s("id").map { Cast(id: $0, text: z.s("text") ?? "", cas: z.cas("cas"), prilohy: z.b("prilohy") ?? false) } }
+        ukoly = j.pole("ukoly").map { Prace(text: $0.s("text") ?? "", pro: $0.s("pro") ?? "", procent: $0.i("procent"), proc: $0.s("proc"), hotovy: $0.s("ted") == "hotovo") }
+        nazev = j.s("nazev") ?? zpravy.first { !$0.text.isEmpty }?.text ?? "Pokyn č. \(i)"
+    }
+    var bezOdpovedi: Bool { ["ceka", "vzato"].contains(stav) }
+    var vyrizeny: Bool { ["odpovezeno", "hotovo"].contains(stav) }
+    func dlouho(_ ted: Date) -> Bool { bezOdpovedi && (po || cekaOd.map { ted.timeIntervalSince($0) > 900 } ?? false) }
+    func popis(_ ted: Date) -> String {
+        func kdyz(_ t: String, _ d: Date?) -> String { t + (d.map { " \(Cas.stari($0, ted))" } ?? "") }
+        let ceka = cekaOd.map { " \(Cas.trvani($0, ted))" } ?? ""
+        switch stav {
+        case "ceka": return "Čeká na odpověď" + ceka
+        case "vzato": return "Jarvis četl, bez odpovědi" + ceka
+        case "na_tebe": return "Čeká na tebe" + (cekaNa.map { ": \($0)" } ?? "")
+        case "resi": return (kdo.isEmpty ? "Řeší se" : "Řeší " + kdo.map(Cesky.jmeno).joined(separator: ", ")) + (procent.map { ", \($0) %" } ?? "")
+        case "slibeno": return kdyz("Odpověděl, výsledek dodá", odpovedCas)
+        case "odpovezeno": return kdyz("Odpovězeno", odpovedCas ?? kdy)
+        case "hotovo": return kdyz("Hotovo", kdy)
+        default: return stav.isEmpty ? "Neznámý stav" : stav
+        }
+    }
+    static func souhrn(_ p: [Pokyn], _ ted: Date) -> (text: String, stav: StavKarty) {
+        let bez = p.filter(\.bezOdpovedi), naTebe = p.filter { $0.stav == "na_tebe" }.count, zbytek = p.filter { !$0.vyrizeny && !$0.bezOdpovedi && $0.stav != "na_tebe" }.count
+        var v: [String] = []
+        if !bez.isEmpty { v.append("\(bez.count) bez odpovědi" + (bez.compactMap(\.cekaOd).min().map { (bez.count > 1 ? ", nejdéle " : " ") + Cas.trvani($0, ted) } ?? "")) }
+        if naTebe > 0 { v.append(naTebe == 1 ? "1 čeká na tebe" : naTebe < 5 ? "\(naTebe) čekají na tebe" : "\(naTebe) čeká na tebe") }
+        if v.isEmpty { return zbytek > 0 ? ("\(zbytek) se řeší", .nevim) : ("Všechno vyřízené", .ok) }
+        return (v.joined(separator: ", "), bez.contains { $0.dlouho(ted) } ? .chyba : naTebe > 0 ? .pozor : .nevim)
+    }
+}
+
 struct Oblast: Identifiable, Equatable {
     var id: String, nazev: String, barva: String?, poradi: Int, neprectene: Int, ceka: Int, ztisenoDo: Date?
     init?(_ j: J) {

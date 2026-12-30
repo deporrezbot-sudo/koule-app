@@ -19,6 +19,7 @@ enum Chyba: LocalizedError, Equatable {
         let j = J(data: telo), veta = j.s("chyba"), duvod = j.s("duvod")
         if kod == 400, duvod == "klic" { return .klic }
         if duvod == "pc_spi", kod == 409 || kod == 503 { return .pcSpi }
+        if kod == 409, duvod == "zmenen", let veta { return .text(veta) }
         switch kod {
         case 401: return .odhlaseno
         case 404 where veta == nil || (cteni && duvod == nil), 405, 501: return .neumi

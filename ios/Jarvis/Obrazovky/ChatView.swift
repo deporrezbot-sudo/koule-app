@@ -16,11 +16,13 @@ struct ChatView: View {
     @State private var fotky = false
     @State private var prilohy: [Priloha] = []
     @State private var nahrava = false
+    @State private var drziDo = Date.distantPast
 
     struct Priloha: Identifiable, Equatable { let id: String, nazev: String }
 
     var body: some View {
         VStack(spacing: 0) {
+            if chat.kontext == "jarvis", let p = v.pokyny, !p.isEmpty { PruhPokynu(pokyny: p) }
             seznam
             if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor).padding(.horizontal, 16).padding(.vertical, 6) }
             vstup
@@ -57,9 +59,9 @@ struct ChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
-            .onChange(of: chat.zpravy.last?.id) { withAnimation { p.scrollTo("konec", anchor: .bottom) } }
-            .onChange(of: chat.fronta.count) { withAnimation { p.scrollTo("konec", anchor: .bottom) } }
-            .onChange(of: chat.rozepsane) { p.scrollTo("konec", anchor: .bottom) }
+            .onChange(of: chat.zpravy.last?.id) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
+            .onChange(of: chat.fronta.count) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
+            .onChange(of: chat.rozepsane) { if drziDo < Date() { p.scrollTo("konec", anchor: .bottom) } }
             .onAppear { cil(p) }
             .onChange(of: v.cil) { cil(p) }
         }
@@ -67,7 +69,15 @@ struct ChatView: View {
     private func cil(_ p: ScrollViewProxy) {
         guard case .zprava(let id)? = v.cil, chat.kontext == "jarvis" else { return }
         v.cil = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(id, anchor: .center) } }
+        drziDo = Date().addingTimeInterval(60)
+        Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            func radek() -> String? { chat.zpravy.first { $0.id == id || $0.zpravaId == id }?.id }
+            for _ in 0..<6 where radek() == nil && chat.starsi { await chat.nactiStarsi() }
+            guard let r = radek() else { drziDo = .distantPast; v.hlaska = "Tahle zpráva v rozhovoru není."; return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            withAnimation { p.scrollTo(r, anchor: .center) }
+        }
     }
 
     @ViewBuilder private func radek(_ z: Zprava) -> some View {
@@ -187,7 +197,7 @@ struct ChatView: View {
     }
     private func odesli() {
         guard !prazdny else { return }
-        diktat.konec()
+        diktat.konec(); drziDo = .distantPast
         _ = v.zarad(text.trimmingCharacters(in: .whitespacesAndNewlines), kontext: chat.kontext, prilohy: prilohy.map(\.id))
         text = ""; prilohy = []
     }

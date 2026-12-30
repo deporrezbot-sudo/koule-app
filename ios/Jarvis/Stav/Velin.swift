@@ -33,6 +33,18 @@ final class Velin: ObservableObject {
     @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
+    @Published var pokyny: [Pokyn]? {
+        didSet {
+            guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map(\.id) != n.map(\.id) else { return }
+            pokynySePosunuly = true; uklidPokynu?.cancel()
+            uklidPokynu = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
+                self?.pokynySePosunuly = false
+            }
+        }
+    }
+    @Published private(set) var pokynySePosunuly = false
+    private var uklidPokynu: Task<Void, Never>?
     @Published var psatelni: Set<String> = []
     @Published var umi: Set<String> = []
     @Published var jarvisStav = ""
@@ -160,6 +172,7 @@ final class Velin: ObservableObject {
         agenti = j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
         psatelni = Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") })
         ukoly = j.pole("ukoly").compactMap(Ukol.init)
+        prevezmiPokyny(j)
         umi = Set(j.texty("umi"))
         jarvisStav = j.o("jarvis").s("stav") ?? ""
         jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
@@ -167,6 +180,12 @@ final class Velin: ObservableObject {
         vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
         smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false; faceIdZmena = smiKredity && KlicSchvaleni.zmeneno
     }
+    private func prevezmiPokyny(_ j: J) {
+        let n = j.ma("pokyny") ? j.pole("pokyny").compactMap(Pokyn.init) : nil
+        if n != pokyny { pokyny = n }
+    }
+    var pokynyZive: Bool { spojeno && !pcSpi }
+    var pokynyTed: Date { pokynyZive ? ted() : prehledKdy ?? ted() }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
     func obnovPracovniky() async { await napln(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) } }
     func obnovKalendar() async {
@@ -258,6 +277,7 @@ final class Velin: ObservableObject {
             brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         case "agent" where !j.o("agent").d.isEmpty: zmenaAgenta(j.o("agent"))
         case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
+        case "pokyny" where j.ma("pokyny"): prevezmiPokyny(j)
         case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
         case "oblast": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         default: break
@@ -415,6 +435,17 @@ final class Velin: ObservableObject {
             await obnovPrehled()
         }
     }
+    func zmenPokyn(_ p: Pokyn, hotovo: Bool) async {
+        do {
+            let j = try await posli("POST", "api/pokyny/\(p.id)", ["akce": hotovo ? "hotovo" : "vratit"])
+            if let n = Pokyn(j.o("pokyn")), let i = pokyny?.firstIndex(where: { $0.id == n.id }) { pokyny?[i] = n }
+            hlaska = (hotovo ? "Odškrtnuto: " : "Vráceno Jarvisovi: ") + (p.nazev.count > 60 ? p.nazev.prefix(60) + "…" : p.nazev)
+        }
+        catch is CancellationError { return }
+        catch Chyba.sit { hlaska = "Nevím, jestli to došlo. Klidně to zkus znovu." }
+        catch { hlaska = error.localizedDescription }
+        await obnovPrehled()
+    }
     func novyUkol(_ text: String, _ agent: String?, klic: String) async -> Bool {
         var t: [String: Any] = ["text": text, "klic": klic]
         if let agent { t["agent"] = agent }
@@ -477,7 +508,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
