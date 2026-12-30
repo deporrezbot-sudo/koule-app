@@ -34,9 +34,22 @@ final class Velin: ObservableObject {
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
     @Published var odlozene: [Ukol]? {
-        didSet { if let s = oldValue, let n = odlozene, !s.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) { odlozenePosun = Date() } }
+        didSet {
+            guard let s = oldValue, let n = odlozene, !s.isEmpty, !n.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) else { return }
+            odlozeneSePosunuly = true; uklidOdlozenych?.cancel()
+            uklidOdlozenych = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
+                self?.odlozeneSePosunuly = false
+            }
+        }
     }
-    private var odlozenePosun = Date.distantPast
+    @Published private(set) var odlozeneSePosunuly = false
+    private var uklidOdlozenych: Task<Void, Never>?
+    @Published private var prubehyVse: [String: [Prubeh]] = [:]
+    func prubehy(_ kontext: String) -> [Prubeh] {
+        guard spojeno, !pcSpi else { return [] }
+        return prubehyVse[kontext.hasPrefix("agent:") ? String(kontext.dropFirst(6)).lowercased() : kontext] ?? []
+    }
     @Published var pokyny: [Pokyn]? {
         didSet {
             guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map({ "\($0.id)\($0.vyrizeny)" }) != n.map({ "\($0.id)\($0.vyrizeny)" }) else { return }
@@ -179,6 +192,7 @@ final class Velin: ObservableObject {
         let o = j.ma("odlozene") ? j.pole("odlozene").compactMap(Ukol.init) : nil
         if o != odlozene { odlozene = o }
         prevezmiPokyny(j)
+        prubehyVse = Dictionary(j.o("prubehy").d.keys.map { ($0.lowercased(), j.o("prubehy").pole($0).compactMap(Prubeh.init)) }, uniquingKeysWith: { a, _ in a })
         umi = Set(j.texty("umi"))
         jarvisStav = j.o("jarvis").s("stav") ?? ""
         jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
@@ -283,6 +297,7 @@ final class Velin: ObservableObject {
             brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         case "agent" where !j.o("agent").d.isEmpty: zmenaAgenta(j.o("agent"))
         case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
+        case "prubehy": if let a = j.s("agent")?.lowercased() { prubehyVse[a] = j.pole("prubehy").compactMap(Prubeh.init) }
         case "pokyny" where j.ma("pokyny"): prevezmiPokyny(j)
         case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
         case "oblast": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
@@ -465,10 +480,17 @@ final class Velin: ObservableObject {
         return ok
     }
     func pustUkol(_ u: Ukol) async {
-        guard Date().timeIntervalSince(odlozenePosun) > 1.2 else { return }
         do {
-            let j = try await posli("PATCH", "api/ukoly/\(u.id)", ["pustit": true])
-            hlaska = j.s("zprava") ?? (j.b("agent_stoji") == true ? "Úkol č. \(u.id) počká, agent teď stojí." : "Puštěno: \(u.text.count > 60 ? u.text.prefix(60) + "…" : u.text)")
+            let j = try await posli("PATCH", "api/ukoly/\(u.id)", ["pustit": true]), n = j.o("ukol")
+            if let z = j.s("zprava") { hlaska = z }
+            else if j.b("agent_stoji") == true { hlaska = "Úkol č. \(u.id) počká, agent teď stojí." }
+            else if n.s("ted") ?? "bezi" != "bezi" { hlaska = "Agent dostal zprávu, úkol zatím čeká" + ((n.s("ceka_na") ?? n.s("proc")).map { ": \($0)" } ?? ".") }
+            else {
+                hlaska = "Puštěno: \(u.text.count > 60 ? u.text.prefix(60) + "…" : u.text)"
+                if let novy = Ukol(n) { odlozene?.removeAll { $0.id == u.id }; if !ukoly.contains(where: { $0.id == u.id }) { ukoly.append(novy) } }
+                brzy("prehled", za: 5) { [weak self] in await self?.obnovPrehled() }
+                return
+            }
         }
         catch is CancellationError { return }
         catch Chyba.sit { hlaska = "Nevím, jestli to došlo. Klidně to zkus znovu." }
@@ -531,7 +553,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil

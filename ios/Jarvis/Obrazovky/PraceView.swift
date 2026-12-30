@@ -8,6 +8,7 @@ struct PraceView: View {
     @State private var hotove = false
     @State private var odlozene = false
     @State private var pousti: Set<Int> = []
+    @Environment(\.dynamicTypeSize) private var pismo
     @State private var vystup: Vystup?
 
     var body: some View {
@@ -64,10 +65,10 @@ struct PraceView: View {
                 HStack(spacing: 6) { Text("Odložené \(o.count)"); Image(systemName: "chevron.down").font(.caption.weight(.semibold)).rotationEffect(.degrees(odlozene ? 180 : 0)).accessibilityHidden(true) }
             }.buttonStyle(Textove()).font(.footnote).accessibilityHint(odlozene ? "Skrýt" : "Ukázat").id("odlozene")
             if odlozene { Karta { VStack(spacing: 12) { ForEach(o) { u in
-                HStack(alignment: .center, spacing: 12) {
+                (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
                     radek(u)
                     Button("Pustit") { pousti.insert(u.id); Task { await v.pustUkol(u); pousti.remove(u.id) } }
-                        .buttonStyle(Tlacitko(vyska: 44)).fixedSize().disabled(pousti.contains(u.id) || !v.spojeno).accessibilityLabel("Pustit úkol č. \(u.id)")
+                        .buttonStyle(Tlacitko(vyska: 44)).fixedSize().disabled(pousti.contains(u.id) || !v.spojeno || v.odlozeneSePosunuly).accessibilityLabel("Pustit úkol č. \(u.id)")
                 }.id("u\(u.id)")
                 if u.id != o.last?.id { Divider() }
             } } } }

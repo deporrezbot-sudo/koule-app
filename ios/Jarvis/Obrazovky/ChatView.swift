@@ -28,6 +28,7 @@ struct ChatView: View {
             if chat.kontext == "jarvis", let p = v.pokyny, !p.isEmpty { PruhPokynu(pokyny: p) { pokynyOtevrene = true } }
             seznam
             if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor).padding(.horizontal, 16).padding(.vertical, 6) }
+            PruhPrubehu(prubehy: v.prubehy(chat.kontext), nejvys: pise ? 1 : 4)
             vstup
         }
         .background(Barva.pozadi)

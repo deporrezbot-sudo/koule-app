@@ -14,6 +14,7 @@ struct J {
     }
     func i(_ k: String) -> Int? { (d[k] as? NSNumber)?.intValue ?? (d[k] as? String).flatMap { Int($0) } }
     func b(_ k: String) -> Bool? { (d[k] as? NSNumber)?.boolValue }
+    func cislo(_ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
     func cas(_ k: String) -> Date? { s(k).flatMap(Cas.cti) }
     func o(_ k: String) -> J { J(d[k]) }
     func pole(_ k: String) -> [J] { (d[k] as? [Any] ?? []).map { J($0) } }
@@ -120,6 +121,56 @@ struct Ukol: Identifiable, Equatable {
     var proc: String? { cekaNa.map { (naCo ? "čeká na: " : $0.hasPrefix("na ") ? "čeká " : "") + $0 } }
     var zruseny: Bool { stav.hasPrefix("zrus") }
     var hotovy: Bool { stav.hasPrefix("hotov") || zruseny }
+}
+
+struct Prubeh: Identifiable, Equatable {
+    var id: String, popis: String, stav: String, od: Date?, konec: Date?, stojiOd: Date?, druh: String?, hotovo: Double?, celkem: Double?, jednotka: String, procent: Int?, zbyva: Double?, duvod: String?
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; popis = j.s("popis") ?? "Příkaz bez popisu"; stav = j.s("stav") ?? ""; od = j.cas("od"); konec = j.cas("konec"); stojiOd = j.cas("stoji_od"); druh = j.s("druh")
+        hotovo = j.cislo("hotovo"); celkem = j.cislo("celkem"); jednotka = j.s("jednotka") ?? ""; zbyva = j.cislo("zbyva_s"); duvod = j.s("duvod")
+        procent = j.cislo("procent").map { Int(min(100, max(0, $0))) }
+    }
+    var bezi: Bool { stav == "bezi" || stav == "stoji" }
+    var pruh: Double? { bezi ? procent.map { Double($0) / 100 } : nil }
+    var karta: StavKarty? { switch stav { case "stoji": return .pozor; case "hotovo": return .ok; case "chyba": return .chyba; default: return nil } }
+    var slovo: String {
+        switch stav {
+        case "bezi": return procent.map { "\($0) %" } ?? "běží"
+        case "stoji": return procent.map { "\($0) %" } ?? "stojí"
+        case "fronta": return "ve frontě"
+        default: return stav.isEmpty ? "neznámý stav" : stav
+        }
+    }
+    func udaje(_ ted: Date) -> [String] {
+        func doba(_ a: Date?, _ b: Date?, _ pred: String) -> String? { a.map { let s = (b ?? ted).timeIntervalSince($0); return pred + (s < 60 ? " méně než minutu" : " " + Cas.trvani($0, b ?? ted)) } }
+        switch stav {
+        case "bezi": return [druh, kolik, zbyvaText, doba(od, nil, "běží")].compactMap { $0 }
+        case "stoji": return [kolik, doba(stojiOd, nil, "nic se neděje"), doba(od, nil, "běží")].compactMap { $0 }
+        case "fronta": return ["čeká, až doběhne jiná těžká práce"]
+        case "hotovo": return [doba(od, konec, "trvalo")].compactMap { $0 }
+        case "chyba": return [duvod, doba(od, konec, duvod == nil ? "skončilo chybou, běželo" : "běželo")].compactMap { $0 }
+        default: return [duvod, doba(od, konec, "běželo")].compactMap { $0 }
+        }
+    }
+    var kolik: String? {
+        guard let h = hotovo, h.isFinite, h >= 0, h < 1e18, jednotka != "%" else { return nil }
+        let c = celkem.flatMap { $0.isFinite && $0 > 0 && $0 < 1e18 ? $0 : nil }
+        func slozit(_ f: (Double) -> String, _ j: String) -> String { f(h) + (c.map { " z " + f($0) } ?? "") + (j.isEmpty ? "" : " " + j) }
+        func cislo(_ x: Double, _ desetin: Bool) -> String { desetin && x != x.rounded() ? String(format: "%.1f", x).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: ",0", with: "") : "\(Int(x.rounded(.down)))" }
+        if jednotka == "s" { return slozit({ "\(Int($0) / 60):" + String(format: "%02d", Int($0) % 60) }, "") }
+        guard jednotka == "B" else { return slozit({ cislo($0, true) }, jednotka) }
+        let nej = c ?? h, (d, j) = nej >= 1e9 ? (1e9, "GB") : nej >= 1e6 ? (1e6, "MB") : (1e3, "kB")
+        return slozit({ cislo($0 / d, nej / d < 10) }, j)
+    }
+    private var zbyvaText: String? {
+        guard let z = zbyva, z.isFinite, z >= 0, z < 1e7 else { return nil }
+        let m = Int((z / 60).rounded())
+        if m < 1 { return "zbývá méně než minuta" }
+        if m < 10 { return "zbývá asi \(m) min" }
+        let k = m < 60 ? (m + 2) / 5 * 5 : (m + 5) / 10 * 10
+        return "zbývá asi " + (k < 60 ? "\(k) min" : "\(k / 60) h" + (k % 60 > 0 ? " \(k % 60) min" : ""))
+    }
 }
 
 struct Pokyn: Identifiable, Equatable {

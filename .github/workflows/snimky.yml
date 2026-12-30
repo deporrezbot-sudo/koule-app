@@ -49,8 +49,8 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka prehled >/dev/null; sleep 12; xcrun simctl terminate "$ZAR" $A || true
           xcrun simctl launch "$ZAR" $A -ukazka hlas >/dev/null; sleep 15; xcrun simctl terminate "$ZAR" $A || true
           for REZIM in light dark velke; do
-            VSE="prihlaseni prehled jede vypadek domena chat fronta oblasti oblast galerie neumi prace nastaveni kalendar email rutiny ucty hlas vypadekdata spi castecne zastaveno stop stara prace2 ukol agent vystup vystupdlouhy hotove zamceno schvaleni pokyny pokyn odlozene"
-            if [ "$REZIM" = velke ]; then xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="prehled jede chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol schvaleni pokyny pokyn odlozene"
+            VSE="prihlaseni prehled jede vypadek domena chat fronta oblasti oblast galerie neumi prace nastaveni kalendar email rutiny ucty hlas vypadekdata spi castecne zastaveno stop stara prace2 ukol agent vystup vystupdlouhy hotove zamceno schvaleni pokyny pokyn odlozene prubeh"
+            if [ "$REZIM" = velke ]; then xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="prehled jede chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol schvaleni pokyny pokyn odlozene prubeh"
             else xcrun simctl ui "$ZAR" appearance "$REZIM"; fi
             for co in $VSE; do
               xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null; sleep 5
