@@ -7,6 +7,7 @@ struct ChatView: View {
     @ObservedObject var chat: Chat
     let nazev: String
     var vlozeny = false
+    var hlavni = false
     @State private var text = ""
     @State private var vyber: String?
     @StateObject private var diktat = Diktat()
@@ -72,21 +73,21 @@ struct ChatView: View {
         }
     }
     private func cil(_ p: ScrollViewProxy) {
-        guard case .zprava(let id)? = v.cil, chat.kontext == "jarvis" else { return }
+        guard case .zprava(let id)? = v.cil, hlavni else { return }
         v.cil = nil
-        skoc(p) { chat.zpravy.first { $0.id == id || $0.zpravaId == id }?.id }
+        skoc(p) { _ in chat.zpravy.first { $0.id == id || $0.zpravaId == id }?.id }
     }
     private func skokNaPokyn(_ p: ScrollViewProxy) {
         guard let c = skok else { return }
         skok = nil
-        skoc(p) { Pokyn.najdi(c, v: chat.zpravy) }
+        skoc(p) { Pokyn.najdi(c, v: chat.zpravy, presne: $0) }
     }
-    private func skoc(_ p: ScrollViewProxy, _ radek: @escaping () -> String?) {
+    private func skoc(_ p: ScrollViewProxy, _ radek: @escaping (_ presne: Bool) -> String?) {
         drziDo = Date().addingTimeInterval(20)
         Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
-            for _ in 0..<6 where radek() == nil && chat.starsi && v.spojeno { await chat.nactiStarsi() }
-            guard let r = radek() else {
+            for _ in 0..<6 where radek(true) == nil && chat.starsi && v.spojeno { await chat.nactiStarsi() }
+            guard let r = radek(false) else {
                 drziDo = .distantPast
                 v.hlaska = !chat.starsi ? "Tahle zpráva v rozhovoru není." : v.spojeno ? "Zpráva je starší. Dej nahoře Načíst starší." : "Bez spojení ji nejde dohledat."
                 return
@@ -302,7 +303,7 @@ struct ChatZalozka: View {
     @State private var stop = false
     var body: some View {
         NavigationStack {
-            ChatView(chat: v.jarvis, nazev: "Jarvis")
+            ChatView(chat: v.jarvis, nazev: "Jarvis", hlavni: true)
                 .navigationTitle("Jarvis").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {

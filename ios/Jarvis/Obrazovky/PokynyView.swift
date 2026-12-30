@@ -40,8 +40,9 @@ struct PokynyList: View {
             ScrollView {
                 VStack(spacing: 12) {
                     if !v.pokynyZive, let k = v.prehledKdy { StaraData(kdy: k, pcSpi: v.spojeno && v.pcSpi) }
-                    if let p = v.pokyny, !p.isEmpty { ForEach(p) { karta($0) } }
-                    else { Prazdno(znak: "checkmark.circle", text: "Všechno vyřízené") }
+                    if let p = v.pokyny {
+                        if p.isEmpty { Prazdno(znak: "checkmark.circle", text: "Všechno vyřízené") } else { ForEach(p) { karta($0) } }
+                    } else { Prazdno(znak: "hourglass", text: "Seznam teď není k dispozici") }
                     Poznamka("Vyřízené pokyny samy zmizí po 10 minutách.")
                 }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
@@ -99,7 +100,7 @@ struct PokynyList: View {
             }
         }
         Moznosti {
-            if let z = p.zpravy.last { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)) }
+            if let z = p.zpravy.last(where: { !$0.text.isEmpty || $0.id != nil }) { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)) }
             Button(p.vyrizeny ? "Vrátit Jarvisovi" : "Odškrtnout") { zmen(p) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)).disabled(nejde(p))
         }
     }

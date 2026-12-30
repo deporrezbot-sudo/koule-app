@@ -511,7 +511,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     func otevri(_ u: URL) {

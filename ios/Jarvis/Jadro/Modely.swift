@@ -138,14 +138,14 @@ struct Pokyn: Identifiable, Equatable {
     }
     var bezOdpovedi: Bool { ["ceka", "vzato"].contains(stav) }
     var vyrizeny: Bool { ["odpovezeno", "hotovo"].contains(stav) }
-    static func najdi(_ c: Cast, v zpravy: [Zprava]) -> String? {
-        func cisty(_ t: String) -> String { String(t.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)) }
-        let t = cisty(c.text), moje = zpravy.filter(\.moje)
-        if t.isEmpty { return moje.first { z in c.id != nil && (z.id == c.id || z.zpravaId == c.id) && z.text.isEmpty }?.id }
-        let stejne = moje.filter { cisty($0.text) == t }
-        if let z = stejne.first(where: { c.id != nil && ($0.id == c.id || $0.zpravaId == c.id) }) { return z.id }
-        guard let cas = c.cas else { return stejne.last?.id }
-        return stejne.min { abs(($0.cas ?? .distantPast).timeIntervalSince(cas)) < abs(($1.cas ?? .distantPast).timeIntervalSince(cas)) }?.id
+    static func najdi(_ c: Cast, v zpravy: [Zprava], presne: Bool = false) -> String? {
+        func cisty(_ t: String) -> String { String(t.replacingOccurrences(of: #"^\s*(\[[^\]]*\]\s*)+"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)) }
+        func cislo(_ z: Zprava) -> Bool { c.id != nil && (z.id == c.id || z.zpravaId == c.id) }
+        func rozdil(_ z: Zprava) -> Double { z.cas.flatMap { a in c.cas.map { abs(a.timeIntervalSince($0)) } } ?? .infinity }
+        let t = cisty(c.text), stejne = zpravy.filter { $0.moje && cisty($0.text) == t }
+        if let z = stejne.first(where: cislo) { return z.id }
+        guard !t.isEmpty, let z = stejne.min(by: { rozdil($0) < rozdil($1) }), !presne || rozdil(z) < 180 else { return nil }
+        return z.id
     }
     func dlouho(_ ted: Date) -> Bool { bezOdpovedi && (po || cekaOd.map { ted.timeIntervalSince($0) > 900 } ?? false) }
     func popis(_ ted: Date) -> String {
