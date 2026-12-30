@@ -6,6 +6,8 @@ struct PraceView: View {
     @State private var uprava: Ukol?
     @State private var agent: Agent?
     @State private var hotove = false
+    @State private var odlozene = false
+    @State private var pousti: Set<Int> = []
     @State private var vystup: Vystup?
 
     var body: some View {
@@ -46,7 +48,7 @@ struct PraceView: View {
     private func cil(_ p: ScrollViewProxy) {
         let kam: String
         switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), true { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
-        case .ukol(let i)?: kam = "u\(i)"; hotove = true; if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
+        case .ukol(let i)?: kam = "u\(i)"; hotove = true; if v.odlozene?.contains(where: { $0.id == i }) == true { odlozene = true } else if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
         default: return }
         v.cil = nil; agent = nil; uprava = nil; vystup = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
@@ -55,8 +57,21 @@ struct PraceView: View {
     @ViewBuilder private var ukoly: some View {
         let bezi = v.ukoly.filter { !$0.hotovy }, hot = v.ukoly.filter(\.hotovy)
         Nadpis("Úkoly")
-        if bezi.isEmpty { Karta { Text("Žádný rozdělaný úkol").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+        if bezi.isEmpty { Karta { Text(v.odlozene?.isEmpty == false ? "Teď se na žádném úkolu nepracuje" : "Žádný rozdělaný úkol").font(.subheadline).foregroundStyle(Barva.slabsi) } }
         else { seznam(bezi) }
+        if let o = v.odlozene, !o.isEmpty {
+            Button { withAnimation { odlozene.toggle() } } label: {
+                HStack(spacing: 6) { Text("Odložené \(o.count)"); Image(systemName: "chevron.down").font(.caption.weight(.semibold)).rotationEffect(.degrees(odlozene ? 180 : 0)).accessibilityHidden(true) }
+            }.buttonStyle(Textove()).font(.footnote).accessibilityHint(odlozene ? "Skrýt" : "Ukázat").id("odlozene")
+            if odlozene { Karta { VStack(spacing: 12) { ForEach(o) { u in
+                HStack(alignment: .center, spacing: 12) {
+                    radek(u)
+                    Button("Pustit") { pousti.insert(u.id); Task { await v.pustUkol(u); pousti.remove(u.id) } }
+                        .buttonStyle(Tlacitko(vyska: 44)).fixedSize().disabled(pousti.contains(u.id) || !v.spojeno).accessibilityLabel("Pustit úkol č. \(u.id)")
+                }.id("u\(u.id)")
+                if u.id != o.last?.id { Divider() }
+            } } } }
+        }
         if !hot.isEmpty {
             Button(hotove ? "Skrýt hotové" : "Ukázat hotové (\(hot.count))") { withAnimation { hotove.toggle() } }.buttonStyle(Textove()).font(.footnote)
             if hotove { seznam(hot) }

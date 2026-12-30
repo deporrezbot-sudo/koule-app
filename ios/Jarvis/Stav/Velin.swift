@@ -33,6 +33,10 @@ final class Velin: ObservableObject {
     @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
     @Published var ukoly: [Ukol] = []
+    @Published var odlozene: [Ukol]? {
+        didSet { if let s = oldValue, let n = odlozene, !s.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) { odlozenePosun = Date() } }
+    }
+    private var odlozenePosun = Date.distantPast
     @Published var pokyny: [Pokyn]? {
         didSet {
             guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map({ "\($0.id)\($0.vyrizeny)" }) != n.map({ "\($0.id)\($0.vyrizeny)" }) else { return }
@@ -172,6 +176,8 @@ final class Velin: ObservableObject {
         agenti = j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
         psatelni = Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") })
         ukoly = j.pole("ukoly").compactMap(Ukol.init)
+        let o = j.ma("odlozene") ? j.pole("odlozene").compactMap(Ukol.init) : nil
+        if o != odlozene { odlozene = o }
         prevezmiPokyny(j)
         umi = Set(j.texty("umi"))
         jarvisStav = j.o("jarvis").s("stav") ?? ""
@@ -458,6 +464,17 @@ final class Velin: ObservableObject {
         if ok { await obnovPrehled() }
         return ok
     }
+    func pustUkol(_ u: Ukol) async {
+        guard Date().timeIntervalSince(odlozenePosun) > 1.2 else { return }
+        do {
+            let j = try await posli("PATCH", "api/ukoly/\(u.id)", ["pustit": true])
+            hlaska = j.s("zprava") ?? (j.b("agent_stoji") == true ? "Úkol č. \(u.id) počká, agent teď stojí." : "Puštěno: \(u.text.count > 60 ? u.text.prefix(60) + "…" : u.text)")
+        }
+        catch is CancellationError { return }
+        catch Chyba.sit { hlaska = "Nevím, jestli to došlo. Klidně to zkus znovu." }
+        catch { hlaska = error.localizedDescription }
+        await obnovPrehled()
+    }
     func ulozPush(_ n: NastaveniPush) async {
         let drive = push.data
         push.data = n
@@ -514,7 +531,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
