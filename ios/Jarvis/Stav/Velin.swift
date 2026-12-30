@@ -497,8 +497,14 @@ final class Velin: ObservableObject {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
-        vycisti(); prihlasit = true
+        vycisti(); ukazPrihlaseni(po: 0.7)
         if !volat { fronta = f }
+    }
+    func ukazPrihlaseni(po: Double = 0) {
+        let cekej = prihlasit ? max(po, 0.3) : po, g = generace
+        guard cekej > 0 else { prihlasit = true; return }
+        prihlasit = false
+        Task { try? await Task.sleep(nanoseconds: UInt64(cekej * 1e9)); if g == generace { prihlasit = true } }
     }
     private func frontaBezJistoty() -> [KOdeslani] {
         fronta.map { var z = $0; if z.klic == posilaSe, !umi.contains("klic") { z.stav = .nejiste }; return z }

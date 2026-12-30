@@ -87,7 +87,7 @@ struct ChatView: View {
         Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
             for _ in 0..<6 where radek(true) == nil && chat.starsi && v.spojeno { await chat.nactiStarsi() }
-            guard let r = radek(false) else {
+            guard let r = radek(chat.starsi) else {
                 drziDo = .distantPast
                 v.hlaska = !chat.starsi ? "Tahle zpráva v rozhovoru není." : v.spojeno ? "Zpráva je starší. Dej nahoře Načíst starší." : "Bez spojení ji nejde dohledat."
                 return

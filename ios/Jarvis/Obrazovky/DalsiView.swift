@@ -108,7 +108,7 @@ struct NastaveniView: View {
                     LabeledContent("Kredity z telefonu") { hl(v.faceIdZmena ? "přes Face ID, možná nepůjde" : v.smiKredity ? "přes Face ID" : "jen na PC") }
                     if v.faceIdZmena { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.slabsi) }
                     if !v.smiKredity, !KlicSchvaleni.duvod.isEmpty { Text(KlicSchvaleni.duvod).font(.footnote).foregroundStyle(Barva.slabsi) }
-                    Button("Přihlásit znovu") { v.prihlasit = true }
+                    Button("Přihlásit znovu") { v.ukazPrihlaseni() }
                     Button("Odhlásit telefon", role: .destructive) { odhlasit = true }
                 } header: { hl("Připojení") }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
