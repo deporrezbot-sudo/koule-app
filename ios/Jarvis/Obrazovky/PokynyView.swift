@@ -2,11 +2,11 @@ import SwiftUI
 
 struct PruhPokynu: View {
     let pokyny: [Pokyn]
+    let otevri: () -> Void
     @EnvironmentObject var v: Velin
-    @State private var otevreno = false
     var body: some View {
         let s = Pokyn.souhrn(pokyny, v.pokynyTed)
-        Button { otevreno = true } label: {
+        Button(action: otevri) {
             HStack(spacing: 10) {
                 Image(systemName: s.stav == .nevim ? "clock.fill" : s.stav.znak).foregroundStyle(barva(s.stav)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
@@ -14,15 +14,13 @@ struct PruhPokynu: View {
                     Text(v.pokynyZive ? s.text : s.text + v.pokynyStari).font(.footnote).foregroundStyle(barva(s.stav))
                 }.multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                Text("\(pokyny.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
+                Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
                 Sipka()
             }
             .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 44)
             .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 4)
-        .sheet(isPresented: $otevreno) { PokynyList().zakryt(list: true) }
-        .onChange(of: v.zavriListy) { otevreno = false }
     }
     private func barva(_ s: StavKarty) -> Color { v.pokynyZive ? Barva.stavu(s) : Barva.slabsi }
 }
@@ -32,6 +30,7 @@ extension Velin {
 }
 
 struct PokynyList: View {
+    let ukaz: (Pokyn.Cast) -> Void
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
     @State private var rozbaleny: Int?
@@ -100,7 +99,7 @@ struct PokynyList: View {
             }
         }
         Moznosti {
-            if let z = p.zpravy.last { Button("Ukázat v rozhovoru") { zavri(); v.cil = .zprava(z.id) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)) }
+            if let z = p.zpravy.last { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)) }
             Button(p.vyrizeny ? "Vrátit Jarvisovi" : "Odškrtnout") { zmen(p) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)).disabled(nejde(p))
         }
     }

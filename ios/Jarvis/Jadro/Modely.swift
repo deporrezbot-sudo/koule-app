@@ -123,7 +123,7 @@ struct Ukol: Identifiable, Equatable {
 }
 
 struct Pokyn: Identifiable, Equatable {
-    struct Cast: Equatable { var id: String, text: String, cas: Date?, prilohy: Bool }
+    struct Cast: Equatable { let id: String?; let text: String; let cas: Date?; let prilohy: Bool }
     struct Prace: Equatable { var text: String, pro: String, procent: Int?, proc: String?, hotovy: Bool }
     var id: Int, nazev: String, cas: Date?, stav: String, cekaOd: Date?, kdy: Date?, pripomenuto: Int, cekaNa: String?, kdo: [String], procent: Int?
     var zpravy: [Cast], odpoved: String?, odpovedCas: Date?, ukoly: [Prace]
@@ -132,12 +132,21 @@ struct Pokyn: Identifiable, Equatable {
         guard let i = j.i("id") else { return nil }
         id = i; cas = j.cas("cas"); stav = j.s("stav") ?? ""; cekaOd = j.cas("ceka_od"); kdy = j.cas("kdy"); pripomenuto = j.i("pripomenuto") ?? 0
         cekaNa = j.s("ceka_na"); kdo = j.texty("kdo"); procent = j.i("procent"); odpoved = j.s("odpoved"); odpovedCas = j.cas("odpoved_cas"); po = j.b("po") ?? false
-        zpravy = j.pole("zpravy").compactMap { z in z.s("id").map { Cast(id: $0, text: z.s("text") ?? "", cas: z.cas("cas"), prilohy: z.b("prilohy") ?? false) } }
+        zpravy = j.pole("zpravy").map { Cast(id: $0.s("id"), text: $0.s("text") ?? "", cas: $0.cas("cas"), prilohy: $0.b("prilohy") ?? false) }
         ukoly = j.pole("ukoly").map { Prace(text: $0.s("text") ?? "", pro: $0.s("pro") ?? "", procent: $0.i("procent"), proc: $0.s("proc"), hotovy: $0.s("ted") == "hotovo") }
         nazev = j.s("nazev") ?? zpravy.first { !$0.text.isEmpty }?.text ?? "Pokyn č. \(i)"
     }
     var bezOdpovedi: Bool { ["ceka", "vzato"].contains(stav) }
     var vyrizeny: Bool { ["odpovezeno", "hotovo"].contains(stav) }
+    static func najdi(_ c: Cast, v zpravy: [Zprava]) -> String? {
+        func cisty(_ t: String) -> String { String(t.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)) }
+        let t = cisty(c.text), moje = zpravy.filter(\.moje)
+        if t.isEmpty { return moje.first { z in c.id != nil && (z.id == c.id || z.zpravaId == c.id) && z.text.isEmpty }?.id }
+        let stejne = moje.filter { cisty($0.text) == t }
+        if let z = stejne.first(where: { c.id != nil && ($0.id == c.id || $0.zpravaId == c.id) }) { return z.id }
+        guard let cas = c.cas else { return stejne.last?.id }
+        return stejne.min { abs(($0.cas ?? .distantPast).timeIntervalSince(cas)) < abs(($1.cas ?? .distantPast).timeIntervalSince(cas)) }?.id
+    }
     func dlouho(_ ted: Date) -> Bool { bezOdpovedi && (po || cekaOd.map { ted.timeIntervalSince($0) > 900 } ?? false) }
     func popis(_ ted: Date) -> String {
         func kdyz(_ t: String, _ d: Date?) -> String { t + (d.map { " \(Cas.stari($0, ted))" } ?? "") }

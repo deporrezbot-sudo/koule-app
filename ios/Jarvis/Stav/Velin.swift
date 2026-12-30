@@ -35,7 +35,7 @@ final class Velin: ObservableObject {
     @Published var ukoly: [Ukol] = []
     @Published var pokyny: [Pokyn]? {
         didSet {
-            guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map(\.id) != n.map(\.id) else { return }
+            guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map({ "\($0.id)\($0.vyrizeny)" }) != n.map({ "\($0.id)\($0.vyrizeny)" }) else { return }
             pokynySePosunuly = true; uklidPokynu?.cancel()
             uklidPokynu = Task { [weak self] in
                 do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }

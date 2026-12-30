@@ -17,12 +17,14 @@ struct ChatView: View {
     @State private var prilohy: [Priloha] = []
     @State private var nahrava = false
     @State private var drziDo = Date.distantPast
+    @State private var pokynyOtevrene = false
+    @State private var skok: Pokyn.Cast?
 
     struct Priloha: Identifiable, Equatable { let id: String, nazev: String }
 
     var body: some View {
         VStack(spacing: 0) {
-            if chat.kontext == "jarvis", let p = v.pokyny, !p.isEmpty { PruhPokynu(pokyny: p) }
+            if chat.kontext == "jarvis", let p = v.pokyny, !p.isEmpty { PruhPokynu(pokyny: p) { pokynyOtevrene = true } }
             seznam
             if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor).padding(.horizontal, 16).padding(.vertical, 6) }
             vstup
@@ -38,6 +40,8 @@ struct ChatView: View {
         .onChange(of: foto) { _, f in if let f { foto = nil; Task { await nahrajFotku(f) } } }
         .fileImporter(isPresented: $soubory, allowedContentTypes: [.item]) { r in if case .success(let u) = r { Task { await nahrajSoubor(u) } } }
         .onDisappear { diktat.konec() }
+        .sheet(isPresented: $pokynyOtevrene) { PokynyList { skok = $0 }.zakryt(list: true) }
+        .onChange(of: v.zavriListy) { pokynyOtevrene = false }
     }
 
     private var seznam: some View {
@@ -63,18 +67,30 @@ struct ChatView: View {
             .onChange(of: chat.fronta.count) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
             .onChange(of: chat.rozepsane) { if drziDo < Date() { p.scrollTo("konec", anchor: .bottom) } }
             .onAppear { cil(p) }
+            .onChange(of: skok) { skokNaPokyn(p) }
             .onChange(of: v.cil) { cil(p) }
         }
     }
     private func cil(_ p: ScrollViewProxy) {
         guard case .zprava(let id)? = v.cil, chat.kontext == "jarvis" else { return }
         v.cil = nil
-        drziDo = Date().addingTimeInterval(60)
+        skoc(p) { chat.zpravy.first { $0.id == id || $0.zpravaId == id }?.id }
+    }
+    private func skokNaPokyn(_ p: ScrollViewProxy) {
+        guard let c = skok else { return }
+        skok = nil
+        skoc(p) { Pokyn.najdi(c, v: chat.zpravy) }
+    }
+    private func skoc(_ p: ScrollViewProxy, _ radek: @escaping () -> String?) {
+        drziDo = Date().addingTimeInterval(20)
         Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
-            func radek() -> String? { chat.zpravy.first { $0.id == id || $0.zpravaId == id }?.id }
-            for _ in 0..<6 where radek() == nil && chat.starsi { await chat.nactiStarsi() }
-            guard let r = radek() else { drziDo = .distantPast; v.hlaska = "Tahle zpráva v rozhovoru není."; return }
+            for _ in 0..<6 where radek() == nil && chat.starsi && v.spojeno { await chat.nactiStarsi() }
+            guard let r = radek() else {
+                drziDo = .distantPast
+                v.hlaska = !chat.starsi ? "Tahle zpráva v rozhovoru není." : v.spojeno ? "Zpráva je starší. Dej nahoře Načíst starší." : "Bez spojení ji nejde dohledat."
+                return
+            }
             try? await Task.sleep(nanoseconds: 100_000_000)
             withAnimation { p.scrollTo(r, anchor: .center) }
         }
