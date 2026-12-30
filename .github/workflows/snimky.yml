@@ -23,7 +23,7 @@ jobs:
         run: |
           [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
-          printf '%s' "$SNIMKY_TGZ" | base64 --decode | tar -xz -C ios/Jarvis
+          printf '%s' "$SNIMKY_TGZ" | base64 --decode | tar -x -f - -C ios/Jarvis
       - run: brew install xcodegen >/dev/null
       - name: Build pro simulátor
         working-directory: ios
