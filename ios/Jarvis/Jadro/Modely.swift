@@ -143,7 +143,7 @@ struct Prubeh: Identifiable, Equatable {
         }
     }
     func udaje(_ ted: Date) -> [String] {
-        func doba(_ a: Date?, _ b: Date?, _ pred: String) -> String? { a.map { let s = (b ?? ted).timeIntervalSince($0); return pred + (s < 60 ? " méně než minutu" : " " + Cas.trvani($0, b ?? ted)) } }
+        func doba(_ a: Date?, _ b: Date?, _ pred: String) -> String? { a.map { pred + " " + Self.hodinyMinuty((b ?? ted).timeIntervalSince($0)) } }
         switch stav {
         case "bezi": return [druh, kolik, zbyvaText, doba(od, nil, "běží")].compactMap { $0 }
         case "stoji": return [kolik, doba(stojiOd, nil, "nic se neděje"), doba(od, nil, "běží")].compactMap { $0 }
@@ -160,8 +160,19 @@ struct Prubeh: Identifiable, Equatable {
         func cislo(_ x: Double, _ desetin: Bool) -> String { desetin && x != x.rounded() ? String(format: "%.1f", x).replacingOccurrences(of: ".", with: ",").replacingOccurrences(of: ",0", with: "") : "\(Int(x.rounded(.down)))" }
         if jednotka == "s" { return slozit({ "\(Int($0) / 60):" + String(format: "%02d", Int($0) % 60) }, "") }
         guard jednotka == "B" else { return slozit({ cislo($0, true) }, jednotka) }
-        let nej = c ?? h, (d, j) = nej >= 1e9 ? (1e9, "GB") : nej >= 1e6 ? (1e6, "MB") : (1e3, "kB")
-        return slozit({ cislo($0 / d, nej / d < 10) }, j)
+        func bajty(_ x: Double) -> (String, String) {
+            let (d, j) = x >= 1e9 ? (1e9, "GB") : x >= 1e6 ? (1e6, "MB") : (1e3, "kB")
+            return (cislo(x / d, (c ?? x) / d < 10), j)
+        }
+        let ma = bajty(h)
+        guard let c else { return ma.0 + " " + ma.1 }
+        let z = bajty(c)
+        return ma.0 + (ma.1 == z.1 ? "" : " " + ma.1) + " z " + z.0 + " " + z.1
+    }
+    static func hodinyMinuty(_ s: Double) -> String {
+        guard s >= 60, s < 1e8 else { return "méně než minutu" }
+        let m = Int(s / 60)
+        return [m >= 60 ? "\(m / 60) h" : nil, m % 60 > 0 ? "\(m % 60) min" : nil].compactMap { $0 }.joined(separator: " ")
     }
     private var zbyvaText: String? {
         guard let z = zbyva, z.isFinite, z >= 0, z < 1e7 else { return nil }

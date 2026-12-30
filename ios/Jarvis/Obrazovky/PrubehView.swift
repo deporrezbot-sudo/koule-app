@@ -23,7 +23,7 @@ struct PruhPrubehu: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(Cesky.nelamat(p.popis)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(1)
                 Spacer(minLength: 0)
-                Text(p.slovo).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(barva ?? Barva.text).fixedSize()
+                Text(p.slovo).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(barva ?? (p.bezi ? Barva.text : Barva.slabsi)).fixedSize()
             }
             if let h = p.pruh {
                 GeometryReader { g in

@@ -18,6 +18,7 @@ final class Velin: ObservableObject {
     @Published var zkuseno = false
     @Published var otazky: [Otazka] = [] {
         didSet {
+            if odlozene?.isEmpty == false, oldValue.map(\.id) != otazky.map(\.id) { zamkniOdlozene() }
             guard !oldValue.isEmpty, !otazky.isEmpty, !otazky.map(\.id).starts(with: oldValue.map(\.id)) else { return }
             otazkySePosunuly = true; uklidZamku?.cancel()
             uklidZamku = Task { [weak self] in
@@ -32,15 +33,19 @@ final class Velin: ObservableObject {
     var novyKoncept: (text: String, agent: String, klic: String)?
     @Published private(set) var zavriListy = 0
     @Published var agenti: [Agent] = []
-    @Published var ukoly: [Ukol] = []
+    @Published var ukoly: [Ukol] = [] {
+        didSet { if odlozene?.isEmpty == false, oldValue.map(\.id) != ukoly.map(\.id) { zamkniOdlozene() } }
+    }
     @Published var odlozene: [Ukol]? {
         didSet {
-            guard let s = oldValue, let n = odlozene, !s.isEmpty, !n.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) else { return }
-            odlozeneSePosunuly = true; uklidOdlozenych?.cancel()
-            uklidOdlozenych = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
-                self?.odlozeneSePosunuly = false
-            }
+            if let s = oldValue, let n = odlozene, !s.isEmpty, !n.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) { zamkniOdlozene() }
+        }
+    }
+    private func zamkniOdlozene() {
+        odlozeneSePosunuly = true; uklidOdlozenych?.cancel()
+        uklidOdlozenych = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
+            self?.odlozeneSePosunuly = false
         }
     }
     @Published private(set) var odlozeneSePosunuly = false
