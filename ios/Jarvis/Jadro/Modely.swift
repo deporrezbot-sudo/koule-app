@@ -24,6 +24,23 @@ struct J {
     }
 }
 
+struct Telefon: Identifiable, Equatable {
+    static let predpona = "jarvis-telefon-v1|"
+    var id: String, nazev: String, cas: Date?, schvaluje: Bool, ceka: Bool, kPodpisu: String?
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; nazev = j.s("nazev") ?? "Telefon"; cas = j.cas("cas"); schvaluje = j.b("schvaluje_kredity") ?? false; ceka = j.b("ceka_na_potvrzeni") ?? false
+        kPodpisu = j.s("k_podpisu").flatMap { Self.jeVeta($0) ? $0 : nil }
+    }
+    static func jeVeta(_ t: String) -> Bool {
+        guard t.hasPrefix(predpona) else { return false }
+        let h = t.dropFirst(predpona.count).utf8
+        return h.count == 64 && h.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+    static func kod(_ veta: String) -> String { let h = veta.dropFirst(predpona.count).prefix(6).uppercased(); return h.prefix(3) + " " + h.dropFirst(3) }
+    var kod: String? { kPodpisu.map(Self.kod) }
+}
+
 enum StavKarty: String, Codable {
     case ok, pozor, chyba, nevim
     init(_ t: String?) { self = StavKarty(rawValue: (t ?? "").lowercased()) ?? .nevim }

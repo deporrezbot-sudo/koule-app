@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -55,6 +56,8 @@ enum KlicSchvaleni {
         if let stary, stary != id { zahod(stary) }
         if id == nil { UserDefaults.standard.removeObject(forKey: "klic_tvar") } else { zapisTvar() }
     }
+    static var je: Bool { Klicenka.nacti(nazev) != nil }
+    static func veta(_ verejny: String) -> String { Telefon.predpona + SHA256.hash(data: Data(verejny.utf8)).map { String(format: "%02x", $0) }.joined() }
     static func zahod(_ id: String) {
         SecItemDelete([kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: znacka(id)] as CFDictionary)
     }

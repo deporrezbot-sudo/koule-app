@@ -95,12 +95,12 @@ final class ServerSpojeni: Spojeni {
         }
     }
 
-    static func prihlas(adresa: URL, kod: String, nazev: String, klicSchvalovani: String?) async throws -> String {
+    static func prihlas(adresa: URL, kod: String, nazev: String, klicSchvalovani: String?, podpis: String? = nil) async throws -> String {
         var r = URLRequest(url: URL(string: "api/prihlaseni", relativeTo: adresa)!)
         r.httpMethod = "POST"
         r.httpShouldHandleCookies = false
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONSerialization.data(withJSONObject: ["kod": kod, "nazev": nazev].merging(klicSchvalovani.map { ["klic_schvalovani": $0] } ?? [:]) { a, _ in a })
+        r.httpBody = try JSONSerialization.data(withJSONObject: ["kod": kod, "nazev": nazev].merging(klicSchvalovani.map { ["klic_schvalovani": $0].merging(podpis.map { ["podpis_stavajici": $0] } ?? [:]) { a, _ in a } } ?? [:]) { a, _ in a })
         let s = URLSession(configuration: nastaveni(), delegate: BezPresmerovani(), delegateQueue: nil)
         defer { s.finishTasksAndInvalidate() }
         guard let t = J(data: try await proved(s, r)).s("token") else { throw Chyba.text("Server nevrátil přístup.") }

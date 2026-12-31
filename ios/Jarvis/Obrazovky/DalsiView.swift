@@ -77,6 +77,26 @@ struct UctyView: View {
     }
 }
 
+struct KartaTelefonu: View {
+    @EnvironmentObject var v: Velin
+    let t: Telefon
+    @State private var bezi = false
+    static var vetaCekam: String { "Tenhle telefon musí nejdřív potvrdit tvůj stávající." + (UserDefaults.standard.string(forKey: "klic_kod").map { " Kontrolní kód: \($0)." } ?? "") }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Nový telefon chce schvalovat kredity", systemImage: "iphone.gen3.badge.exclamationmark").font(.headline).foregroundStyle(Barva.pozor)
+            Text(t.nazev + (t.cas.map { ", přihlášený \(Cas.stari($0, v.ted()))" } ?? "")).font(.subheadline)
+            if let k = t.kod { Text("Na něm musí být stejný kontrolní kód: ").font(.footnote).foregroundColor(Barva.slabsi) + Text(k).font(.footnote.monospaced().weight(.bold)) }
+            Text("Když jsi ho nepřihlašoval ty, odmítni ho.").font(.footnote).foregroundStyle(Barva.slabsi)
+            HStack(spacing: 10) {
+                Button("Odmítnout") { spust { await v.odmitni(t) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                Button("Potvrdit") { spust { await v.potvrd(t) } }.buttonStyle(Tlacitko(siroke: true))
+            }.disabled(bezi || !v.spojeno)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+    }
+    private func spust(_ p: @escaping () async -> Void) { bezi = true; Task { await p(); bezi = false } }
+}
+
 struct NastaveniView: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
@@ -101,19 +121,21 @@ struct NastaveniView: View {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }
                     LabeledContent("Obnova appky") { hl("sama, když jsi na domácí Wi-Fi a běží PC") }
                     LabeledContent("Verze", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    LabeledContent("Kredity z telefonu") { hl(v.faceIdZmena ? "přes Face ID, možná nepůjde" : v.smiKredity ? "přes Face ID" : "jen na PC") }
+                    LabeledContent("Kredity z telefonu") { hl(v.cekamNaPotvrzeni ? "čeká na potvrzení" : v.faceIdZmena ? "přes Face ID, možná nepůjde" : v.smiKredity ? "přes Face ID" : "jen na PC") }
                     if v.faceIdZmena { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.slabsi) }
-                    if !v.smiKredity, !KlicSchvaleni.duvod.isEmpty { Text(KlicSchvaleni.duvod).font(.footnote).foregroundStyle(Barva.slabsi) }
+                    if v.cekamNaPotvrzeni { Text(KartaTelefonu.vetaCekam).font(.footnote).foregroundStyle(Barva.pozor) }
+                    else if !v.smiKredity, !KlicSchvaleni.duvod.isEmpty { Text(KlicSchvaleni.duvod).font(.footnote).foregroundStyle(Barva.slabsi) }
                     Button("Přihlásit znovu") { v.ukazPrihlaseni() }
                     Button("Odhlásit telefon", role: .destructive) { odhlasit = true }
                 } header: { hl("Připojení") }
+                if !v.cekajiciTelefony.isEmpty { Section { ForEach(v.cekajiciTelefony) { KartaTelefonu(t: $0) } } header: { hl("Čeká na potvrzení") } }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
             }
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
         }
         .task { await v.obnovPush() }
-        .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy.") }
+        .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy." + (v.smiKredity && v.telefony.filter(\.schvaluje).count <= 1 ? " Je to tvůj jediný telefon, který schvaluje kredity. Po odhlášení ho nebude čím potvrdit. Když chceš jen nový kód, použij Přihlásit znovu." : "")) }
     }
     private func hl(_ t: String) -> Text { Text(t).foregroundStyle(Barva.slabsi) }
     private func zmen(_ z: (inout NastaveniPush) -> Void) { guard var n = v.push.data else { return }; z(&n); Task { await v.ulozPush(n) } }

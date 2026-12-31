@@ -185,7 +185,7 @@ struct KartaOtazky: View {
         if let p = o.platiDo { Text(prosla ? "Žádost vypršela, agent se musí zeptat znovu." : "Platí \(Cas.platnost(p, v.ted())).").font(.caption).foregroundStyle(Barva.slabsi) }
         if !prosla, o.kPodpisu == nil || !v.smiKredity { Label("Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
         if o.kPodpisu != nil {
-            if !v.smiKredity, !prosla { Text(KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.caption).foregroundStyle(Barva.slabsi) }
+            if !v.smiKredity, !prosla { Text(v.cekamNaPotvrzeni ? KartaTelefonu.vetaCekam : KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.caption).foregroundStyle(Barva.slabsi) }
             if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.caption).foregroundStyle(Barva.pozor) }
             VStack(spacing: 4) {
                 Moznosti {

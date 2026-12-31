@@ -42,9 +42,17 @@ struct PrihlaseniView: View {
         var ujato = false
         defer { if !ujato, let novy { KlicSchvaleni.zahod(novy.id) } }
         do {
+            var podpis: String?
+            if let n = novy, KlicSchvaleni.je, v.spojeni != nil, Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u {
+                switch await KlicSchvaleni.podepis(KlicSchvaleni.veta(n.verejny), "Přenést schvalování kreditů na nové přihlášení") {
+                case .podpis(let p): podpis = p
+                case .zruseno: chyba = "Bez Face ID by telefon přestal schvalovat kredity. Zkus to znovu."; return
+                case .chyba: break
+                }
+            }
             let cisty = kod.trimmingCharacters(in: .whitespaces), nazev = "Jarvis, \(UIDevice.current.name)"
             let t: String
-            do { t = try await ServerSpojeni.prihlas(adresa: u, kod: cisty, nazev: nazev, klicSchvalovani: novy?.verejny) }
+            do { t = try await ServerSpojeni.prihlas(adresa: u, kod: cisty, nazev: nazev, klicSchvalovani: novy?.verejny, podpis: podpis) }
             catch Chyba.klic {
                 if let n = novy { KlicSchvaleni.zahod(n.id) }
                 novy = nil; proc = "Server klíč pro schvalování nepřijal."
@@ -52,7 +60,7 @@ struct PrihlaseniView: View {
             }
             let stejny = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u
             guard Klicenka.uloz(u.absoluteString, "adresa"), Klicenka.uloz(t, "token") else { chyba = "Přístup se nepodařilo uložit do iPhonu, zkus to znovu."; return }
-            ujato = true; KlicSchvaleni.pouzij(novy?.id); KlicSchvaleni.duvod = proc
+            ujato = true; KlicSchvaleni.pouzij(novy?.id); KlicSchvaleni.duvod = proc; UserDefaults.standard.set(novy.map { Telefon.kod(KlicSchvaleni.veta($0.verejny)) }, forKey: "klic_kod")
             v.pripoj(ServerSpojeni(adresa: u, token: t), stejny: stejny)
         } catch Chyba.odhlaseno { chyba = "Kód neplatí. Nech si ukázat nový." }
         catch { chyba = error.localizedDescription }
