@@ -184,9 +184,9 @@ private struct KartaSeznamu: View {
         }
     }
     private static func cas(_ t: String) -> (String, String)? {
-        guard let m = t.range(of: #"^\**\d{1,2}:\d{2}\**\s*[-–:,]?\s+"#, options: .regularExpression) else { return nil }
-        let c = t[m].filter { $0.isNumber || $0 == ":" }, z = String(t[m.upperBound...])
-        return z.isEmpty ? nil : (c.hasSuffix(":") ? String(c.dropLast()) : String(c), z)
+        guard let m = t.range(of: #"^(\*\*\d{1,2}:\d{2}\*\*|\d{1,2}:\d{2})\s*[-–:,]?\s+(?!\d{1,2}:\d{2})(?![-–])"#, options: .regularExpression) else { return nil }
+        let c = String(t[m].filter { $0.isNumber || $0 == ":" }), z = String(t[m.upperBound...])
+        return z.isEmpty ? nil : (c.hasSuffix(":") ? String(c.dropLast()) : c, z)
     }
 }
 

@@ -12,7 +12,8 @@ struct PruhPokynu: View {
             HStack(spacing: 8) {
                 if hori(s.stav) { Image(systemName: StavKarty.chyba.znak).foregroundStyle(Barva.chyba).accessibilityHidden(true) }
                 Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
-                if hori(s.stav), !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.chyba).lineLimit(1) }
+                if hori(s.stav), !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.chyba).lineLimit(1).minimumScaleFactor(0.75) }
+                else if v.pokynyZive, s.stav == .pozor, !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.75) }
                 else if !v.pokynyZive { Text(v.spojeno ? "PC spí" : "bez spojení").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 Spacer(minLength: 8)
                 Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)

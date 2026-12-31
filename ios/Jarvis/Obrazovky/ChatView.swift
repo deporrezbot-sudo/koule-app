@@ -275,9 +275,10 @@ private struct KartaVystupu: View {
     @State private var x: Vystup?
     @State private var obraz: UIImage?
     private static var nactene: [String: (Vystup, UIImage?)] = [:]
+    private static var neni: Set<String> = []
     static func cisla(_ t: String) -> [String] {
         var r: [String] = [], kde = t.startIndex..<t.endIndex
-        while r.count < 2, let m = t.range(of: #"(?i)výstup\p{L}*\s+(č\.\s*)?\d+"#, options: .regularExpression, range: kde) { let c = String(t[m].split(whereSeparator: { !$0.isNumber }).last ?? ""); if !r.contains(c) { r.append(c) }; kde = m.upperBound..<t.endIndex }
+        while r.count < 2, let m = t.range(of: #"(?i)(?<!\p{L})výstup(u|em)?\s+(č\.\s*)?\d+(?!\d)(?!\s*(hod|minut|min\b|dn[íyů]|sek|kr\b|%))"#, options: .regularExpression, range: kde) { let c = String(t[m].split(whereSeparator: { !$0.isNumber }).last ?? ""); if !r.contains(c) { r.append(c) }; kde = m.upperBound..<t.endIndex }
         return r
     }
     var body: some View {
@@ -298,9 +299,10 @@ private struct KartaVystupu: View {
             }
         }.frame(maxWidth: .infinity)
         .task(id: v.spojeno) {
-            if let n = Self.nactene[id] { x = n.0; obraz = n.1; return }
-            guard x == nil, let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false), let n = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }) else { return }
-            if let u = n.nahled, let d = try? await v.spojeni?.volej("GET", u, nil), let i = UIImage(data: d) { obraz = await i.byPreparingThumbnail(ofSize: CGSize(width: 246 * i.size.width / max(i.size.height, 1) + 60, height: 246 + 60 * i.size.height / max(i.size.width, 1))) }
+            if let n = Self.nactene[id] { x = n.0; obraz = n.1 }
+            guard !Self.neni.contains(id), let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false) else { return }
+            guard let n = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }) else { Self.neni.insert(id); return }
+            if obraz == nil, let u = n.nahled, let d = try? await v.spojeni?.volej("GET", u, nil), let i = UIImage(data: d) { obraz = await i.byPreparingThumbnail(ofSize: CGSize(width: 246 * i.size.width / max(i.size.height, 1) + 60, height: 246 + 60 * i.size.height / max(i.size.width, 1))) }
             Self.nactene[id] = (n, obraz)
             withAnimation(.easeOut(duration: 0.2)) { x = n }
         }
@@ -351,7 +353,7 @@ struct ChatZalozka: View {
         .alert("Zastavit všechno?", isPresented: $stop) {
             Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
             Button("Zpět", role: .cancel) {}
-        } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") }
+        } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud je zase nespustíš. Samostatné automaty mimo Kancelář poběží dál.") }
     }
     private var hlavicka: some View {
         HStack(spacing: 10) {

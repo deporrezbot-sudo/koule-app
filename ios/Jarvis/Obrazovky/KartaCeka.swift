@@ -3,6 +3,7 @@ import SwiftUI
 struct KartaCeka: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
+    @Environment(\.podrzeno) private var podrzeno
     @State private var nacteno: Nacteno?
     struct Nacteno { let id: String; var obraz: UIImage?, popis: String }
     private static var minule: Nacteno?
@@ -21,7 +22,11 @@ struct KartaCeka: View {
         .animation(.snappy, value: veci.map(\.id))
         .task(id: "\(veci.first?.vystupId ?? "")\(v.spojeno)") { await nacti(veci.first?.vystupId) }
     }
-    private func jdi(_ o: Otazka?) { if let o { v.cil = .otazka(o.id) }; v.zalozka = .schvalit }
+    private func jdi(_ o: Otazka?) {
+        if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return }
+        if let o { v.cil = .otazka(o.id) }
+        v.zalozka = .schvalit
+    }
 
     private var obraz: Nacteno? { [nacteno, Self.minule].compactMap { $0 }.first { $0.id == veci.first?.vystupId } }
     private func velka(_ o: Otazka) -> some View {
@@ -32,12 +37,12 @@ struct KartaCeka: View {
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Čeká na tebe").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
-                    Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize || !o.oVideu ? 3 : 2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize ? 5 : o.oVideu ? 2 : 3).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 50, height: 50).background(.white, in: Circle())
             }.padding(18)
-        }.frame(height: pismo.isAccessibilitySize ? 300 : 238).frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.frame(height: pismo.isAccessibilitySize ? 400 : 238).frame(maxWidth: .infinity).contentShape(Rectangle())
     }
     private func slovem(_ o: Otazka) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -58,7 +63,7 @@ struct KartaCeka: View {
                 LogoVeci(vec: o.oKreditech ? Vec(znak: "creditcard") : .agent(o.agent))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(nazev(o)).font(.body.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(1)
-                    Text(o.oKreditech ? "Žádost o kredity" : o.oVideu ? "Video, \(Cesky.jmeno(o.agent))" : Cesky.jmeno(o.agent)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1)
+                    Text(o.oKreditech ? "Žádost o kredity" + (o.castka.map { ", nejvýš \($0)" } ?? "") : o.oVideu ? "Video, \(Cesky.jmeno(o.agent))" : Cesky.jmeno(o.agent)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1)
                 }
                 Spacer(minLength: 0); Sipka()
             }.padding(.horizontal, 18).padding(.vertical, 12).contentShape(Rectangle())

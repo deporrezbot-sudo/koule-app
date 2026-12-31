@@ -31,7 +31,7 @@ struct KalendarView: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
-        .background(Pozadi())
+        .mekkyDole().background(Pozadi())
         .navigationTitle("Kalendář").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -260,7 +260,7 @@ private struct DetailUdalosti: View {
                             } message: { Text("Vrátit ji jde 30 dní v nabídce Smazané události.") }
                     }
                 }
-                .foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                .foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(20).sklo().padding(.horizontal, 16).padding(.bottom, 24)
             }
             .background(Pozadi()).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Hotovo") { zavri() } } }
         }.presentationDetents([.medium, .large])

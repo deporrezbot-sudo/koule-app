@@ -66,11 +66,12 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
           case "$DIL" in   # tři díly běží najednou
-            oprava) VSE="prehled dnesvlastni dnesuprava jede domena chat schvalit upravavidea vic oblasti pokyny ukol vystup widget";;   # jen to, co se měnilo
+            oprava) VSE="prehled jede chat fronta schvalit videovratit kaldetail kalendar stara stop prace2 pokyny dnesuprava";;   # jen to, co se měnilo
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
-            velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
-              VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+            velke|obri) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
+              VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2"
+              if [ "$DIL" = obri ]; then VSE="ukol schvalit fronta potvrzeni prehled prace2"; fi;;   # jen to, co se měnilo
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null

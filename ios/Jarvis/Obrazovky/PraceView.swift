@@ -73,7 +73,7 @@ struct PraceView: View {
                     Text(Cesky.nelamat(u.text)).font(.body.weight(.medium)).multilineTextAlignment(.leading)
                     Text(["č. \(u.id)", u.agent.isEmpty ? nil : Cesky.jmeno(u.agent), u.hotovy ? nil : u.odhad.map { "hotovo asi \(Cas.stejnyDen($0, v.ted()) ? "" : Cas.den($0, v.ted()).lowercased() + " ")\(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
                     if u.hotovy { Label(u.zruseny ? "zrušeno" : "hotovo", systemImage: u.zruseny ? "xmark" : "checkmark").font(.footnote).foregroundStyle(u.zruseny ? Barva.slabsi : Barva.ok) }
-                    else if u.stav == "stoji" { Label("stojí" + (u.cekaNa.map { ": " + Cesky.nelamat($0) } ?? ""), systemImage: "pause.circle.fill").font(.footnote).foregroundStyle(odlozeny ? Barva.slabsi : Barva.chyba).multilineTextAlignment(.leading) }
+                    else if u.stav == "stoji" { Label("stojí" + (u.cekaNa.flatMap { $0 == "agent stojí" ? nil : ": " + Cesky.nelamat($0) } ?? ""), systemImage: "pause.circle.fill").font(.footnote).foregroundStyle(odlozeny ? Barva.slabsi : Barva.chyba).multilineTextAlignment(.leading) }
                     else if u.stav == "ceka" { Label(Cesky.nelamat(u.proc ?? "čeká"), systemImage: "hourglass").font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 0)
@@ -94,8 +94,8 @@ struct PraceView: View {
                             LogoVeci(vec: .agent(a.jmeno)).rozvin("agent:" + a.jmeno, 12)
                                 .overlay(alignment: .bottomTrailing) { Circle().fill(Barva.agenta(a.stav)).frame(width: 11, height: 11).overlay(Circle().strokeBorder(Barva.plocha, lineWidth: 2)) }.accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                HStack { Text(Cesky.jmeno(a.jmeno)).font(.body.weight(.medium)); Text(a.slovo).font(.footnote).foregroundStyle(Barva.slabsi) }
-                                if !a.dela.isEmpty { Text(Cesky.nelamat(a.dela)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
+                                (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())) { Text(Cesky.jmeno(a.jmeno)).font(.body.weight(.medium)).minimumScaleFactor(0.6); Text(a.slovo).font(.footnote).foregroundStyle(Barva.slabsi) }
+                                if !a.dela.isEmpty { Text(Cesky.nelamat(a.dela)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(pismo.isAccessibilitySize ? 5 : 2).multilineTextAlignment(.leading) }
                             }
                             Spacer(minLength: 0)
                             if psat { Image(systemName: "bubble.left").foregroundStyle(Barva.slabsi) }
@@ -236,7 +236,7 @@ struct PotvrzeniUtraty: View {
                 Button { posila = true; Task { await v.schval(o); posila = false; if !zOkna { zavri() } } } label: { Label("Schválit \(o.castka ?? "")", systemImage: "faceid").frame(maxWidth: .infinity) }
                     .buttonStyle(Tlacitko(hlavni: true, vyska: 52)).disabled(posila || (zOkna && !jde) || !v.spojeno || o.vyprsela(v.ted()))
                 if zOkna { Button("Zamítnout") { posila = true; Task { await v.zamitni(o, ""); posila = false } }.buttonStyle(Tlacitko(siroke: true)).disabled(posila || !jde || !v.spojeno) }
-                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.background(.white.opacity(0.7))
+                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.background(Barva.pozadi)
             }
             .background(Pozadi()).navigationTitle("Schválit útratu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(zOkna ? "Později" : "Zpět") { if zOkna { v.odlozenaPotvrzeni[o.id] = o.cekaNaTelefon } else { zavri() } }.disabled(posila) } }
@@ -264,6 +264,7 @@ struct UpravaUkolu: View {
     @State private var zrusit = false
     @State private var hotovo = false
     @State private var konec = false
+    @Environment(\.dynamicTypeSize) private var pismo
     @State private var klic = UUID().uuidString.lowercased()
     var body: some View {
         NavigationStack {
@@ -276,19 +277,18 @@ struct UpravaUkolu: View {
                                 ProgressView(value: Double(min(100, max(0, p))), total: 100).tint(Barva.akcent).accessibilityHidden(true)
                                 Text(["\(p) %", ukol.odhad.map { "hotovo asi \(Cas.kdy($0, v.ted()))" }].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
                             }
-                            if let ukol, let c = ukol.cekaNa ?? ukol.proc, !ukol.hotovy { Text((ukol.stav == "stoji" ? "Stojí: " : "Čeká: ") + Cesky.nelamat(c)).font(.subheadline).foregroundStyle(ukol.stav == "stoji" ? Barva.chyba : Barva.slabsi) }
+                            if let ukol, let c = ukol.cekaNa ?? ukol.proc, !ukol.hotovy { Text((ukol.stav == "stoji" ? "Stojí: " : ukol.stav == "ceka" ? "Čeká: " : "") + Cesky.nelamat(c)).font(.subheadline).foregroundStyle(ukol.stav == "stoji" ? Barva.chyba : Barva.slabsi) }
                         }
                     }
                     Karta {
-                        HStack(spacing: 12) {
-                            LogoVeci(vec: .agent(agent.isEmpty ? "jarvis" : agent), strana: 40)
-                            Text("Kdo").font(.body.weight(.semibold)).foregroundStyle(Barva.text)
-                            Spacer(minLength: 0)
+                        (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+                            HStack(spacing: 12) { LogoVeci(vec: .agent(agent.isEmpty ? "jarvis" : agent), strana: 40); Text("Kdo").font(.body.weight(.semibold)).foregroundStyle(Barva.text) }
+                            if !pismo.isAccessibilitySize { Spacer(minLength: 0) }
                             Picker("Kdo", selection: $agent) {
                                 Text("Rozhodne Jarvis").tag("")
                                 ForEach(v.agenti) { Text(Cesky.jmeno($0.jmeno)).tag($0.jmeno) }
                                 if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(agent).tag(agent) }
-                            }.labelsHidden().tint(Barva.akcent).disabled(ukol?.hotovy ?? false)
+                            }.labelsHidden().tint(Barva.akcent).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.accessibility2).disabled(ukol?.hotovy ?? false)
                         }
                     }
                     if let ukol, !ukol.hotovy {

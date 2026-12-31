@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import CryptoKit
+import CoreImage
 
 struct SchvalitView: View {
     @EnvironmentObject var v: Velin
@@ -211,7 +212,9 @@ final class Kino: ObservableObject {
     }
     nonisolated static func okoli(_ u: URL) async -> UIImage? {
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u)); g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 48, height: 86)
-        return (try? await g.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image).map { UIImage(cgImage: $0) }
+        guard let o = try? await g.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image else { return nil }
+        let i = CIImage(cgImage: o), r = i.clampedToExtent().applyingGaussianBlur(sigma: 3.5).cropped(to: i.extent)
+        return CIContext().createCGImage(r, from: i.extent).map { UIImage(cgImage: $0) }
     }
     nonisolated static func snimek(_ u: URL, _ cas: Double, do cil: URL) async -> Bool {
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u)); g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 1080, height: 1920)
@@ -227,7 +230,7 @@ struct OkoloVidea: View {
     var body: some View {
         let o = UIScreen.main.bounds
         Color(red: 0.09, green: 0.08, blue: 0.12).overlay(alignment: .top) {
-            if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).blur(radius: 26, opaque: true).overlay(.black.opacity(0.14)).transition(.opacity) }
+            if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).clipped().overlay(.black.opacity(0.14)).transition(.opacity) }
         }.clipped().ignoresSafeArea().accessibilityHidden(true)
     }
 }
@@ -300,7 +303,7 @@ private struct StrankaVidea: View {
                     Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
                 }
             }
-            if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 2) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
+            if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 3) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange) }
             if x?.nahrazuje != nil, minule == nil, film != nil { Button { Task { await porovnej() } } label: { Label(nacitaMinule ? "Načítám…" : "Před a po", systemImage: "square.split.2x1").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36).background(.white.opacity(0.18), in: Capsule()) }.disabled(nacitaMinule) }
         }
@@ -417,7 +420,7 @@ struct UpravaVidea: View {
             Button("Odeslat úpravy" + (hotove.count > 1 ? " (\(hotove.count))" : "")) { odesli() }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 52)).disabled(hotove.isEmpty || h.nahrava || prepisujeSe || chybiText)
             if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.caption).foregroundStyle(Barva.pozor) }
             if !v.umiSchvalovani, poznamky.contains(where: \.hlasovka) { Text("Agent dostane přepis a čas. Hlasovku a snímek server zatím nebere.").font(.caption).foregroundStyle(Barva.slabsi) }
-        }.padding(16).background(.white.opacity(0.7))
+        }.padding(16).background(Barva.pozadi)
     }
     private func zmen(_ id: String, _ z: (inout PoznamkaVidea) -> Void) { guard let i = v.poznamky[x.id]?.firstIndex(where: { $0.id == id }) else { return }; z(&v.poznamky[x.id]![i]) }
     @discardableResult private func pridej(_ z: (inout PoznamkaVidea) -> Void) -> String {

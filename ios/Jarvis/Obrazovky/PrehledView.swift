@@ -40,7 +40,7 @@ struct PrehledView: View {
             .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
             .cile()
         }
-        .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
+        .environment(\.prostor, prostor).environment(\.podrzeno, $podrzel).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
         .task { await v.obnovUcty(); let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
@@ -100,7 +100,7 @@ struct PrehledView: View {
         var c: [String] = []
         if !v.spojeno { c.append("Je zapnutý Tailscale?"); if let k = v.zdravi.kdy ?? v.prehledKdy { c.append("Poslední stav \(Cas.stari(k, v.ted())).") } }
         if let r = v.cekajiRozhodnuti { c.append(r) }
-        if v.zastaveno { c.append("Agenti Kanceláře stojí\(v.zastavenoOd.map { " (zastaveno \(Cas.stari($0, v.ted())))" } ?? ""), dokud nedáš START v Chatu.") }
+        if v.zastaveno { c.append("Agenti Kanceláře stojí\(v.zastavenoOd.map { " (zastaveno \(Cas.stari($0, v.ted())))" } ?? ""), dokud je v chatu nespustíš.") }
         if let n = v.zdravi.data?.nehlidane, !n.isEmpty { c.append("Zatím se nehlídá: \(n.joined(separator: ", ")).") }
         else if v.spojeno, v.zdravi.data != nil, v.zdravi.data?.nehlidane == nil { c.append("Server zatím nehlídá všechno.") }
         if v.zdravi.data?.pcSpi == true { c.append("PC spí" + (v.zdravi.data?.dataZ.map { ", poslední data z něj: \(Cas.stari($0, v.ted()))." } ?? ".")) }

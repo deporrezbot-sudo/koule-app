@@ -44,6 +44,7 @@ extension EnvironmentValues {
     @Entry var vec: Vec? = nil
     @Entry var bezPozadi = false
     @Entry var prostor: Namespace.ID? = nil
+    @Entry var podrzeno: Binding<Bool>? = nil
 }
 
 struct LogoVeci: View {

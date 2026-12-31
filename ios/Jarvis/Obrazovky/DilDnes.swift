@@ -69,6 +69,7 @@ struct DilDnes: View {
         .overlay(alignment: .topTrailing) {
             if t { znacka("bell.slash.fill", Barva.slabsi, .white) }
             else if v.spojeno, s == .chyba { znacka("exclamationmark", .white, Barva.chyba) }
+            else if v.spojeno, s == .pozor { znacka("exclamationmark", Barva.text, .white) }
             else if v.spojeno, s == .nevim { znacka("questionmark", Barva.slabsi, .white) }
         }
     }
