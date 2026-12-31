@@ -16,9 +16,10 @@ targets:
     platform: iOS
     sources:
       - path: Jarvis
-        excludes: ["Widget/**"]
+        excludes: ["Widget/**", "Sdileni/**"]
     dependencies:
       - target: JarvisWidget
+      - target: JarvisSdileni
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.example.jarvis
@@ -69,3 +70,37 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  JarvisSdileni:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Jarvis/Sdileni
+      - path: Jarvis/Jadro
+      - path: Jarvis/Soukrome.swift
+      - path: Jarvis/Sit/Spojeni.swift
+      - path: Jarvis/Stav/Klicenka.swift
+      - path: Jarvis/Stav/SdileniModel.swift
+      - path: Jarvis/Vzhled/Barva.swift
+      - path: Jarvis/Vzhled/SdileniVzhled.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.example.jarvis.sdileni
+        PRODUCT_NAME: JarvisSdileni
+    info:
+      path: Jarvis/Sdileni/Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        CFBundleDevelopmentRegion: cs
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: SdileniController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationDictionaryVersion: 2
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsMovieWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+              NSExtensionActivationSupportsWebURLWithMaxCount: 10
+              NSExtensionActivationSupportsText: true

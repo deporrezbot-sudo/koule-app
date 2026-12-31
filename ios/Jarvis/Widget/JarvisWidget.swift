@@ -28,6 +28,7 @@ struct Poskytovatel: TimelineProvider {
 
     @MainActor private static func nacti() async -> Zaznam {
         let odhlasen = Zaznam(date: Date(), prihlasen: false)
+        if Klicenka.nejdeCist { return Zaznam(date: Date()) }
         guard let a = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu), let token = Klicenka.nacti("token") else { return odhlasen }
         let stary = Klicenka.stavWidgetu()
         if let stary, stary.cerstvy(Date()) { return Zaznam(date: Date(), stav: stary) }

@@ -1,0 +1,83 @@
+import SwiftUI
+import UIKit
+
+@MainActor
+final class SdileniModel: ObservableObject {
+    struct Priloha: Identifiable {
+        let id = UUID()
+        var nazev: String, znak = "doc.fill", mime = "application/octet-stream"
+        var soubor: URL?, nahled: UIImage?, chyba: String?, idServeru: String?
+    }
+    @Published var prilohy: [Priloha] = []
+    @Published var odkazy: [String] = []
+    @Published var texty: [String] = []
+    @Published var poznamka = ""
+    @Published var nacita = true
+    @Published var prihlasen = true
+    @Published var posila = false
+    @Published var poslano = false
+    @Published var nejiste = false
+    @Published var hlaska: String?
+    @Published var krok = ""
+    var zavri: (_ poslano: Bool) -> Void = { _ in }
+
+    private let klic = UUID().uuidString.lowercased()
+    private var token: String?
+    private var umi: Set<String>?
+    var znaKlic: Bool { umi?.contains("klic") ?? true }
+
+    var text: String { Sdileni.text(poznamka, odkazy: odkazy, texty: texty) }
+    var zamceno: Bool { posila || nejiste || poslano }
+    var prazdne: Bool { prilohy.isEmpty && text.isEmpty }
+    var prekazka: String? { Sdileni.prekazka(text: text, priloh: prilohy.count, vadnych: prilohy.filter { $0.chyba != nil }.count) }
+    var jdePoslat: Bool { !nacita && !posila && !poslano && !prazdne && prekazka == nil && (!nejiste || znaKlic) }
+
+    func overPrihlaseni() { prihlasen = Klicenka.nacti("token") != nil && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) != nil }
+    func odeber(_ p: Priloha) { guard !zamceno else { return }; if let u = p.soubor { try? FileManager.default.removeItem(at: u) }; prilohy.removeAll { $0.id == p.id } }
+
+    func posli() async {
+        guard jdePoslat else { return }
+        overPrihlaseni()
+        guard prihlasen, let t = Klicenka.nacti("token"), let a = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) else { hlaska = "Neodesláno. Otevři Jarvise, přihlas se a pak tu klepni na Poslat."; return }
+        if let token, token != t {
+            guard !nejiste else { hlaska = "Mezitím ses přihlásil znovu. Jestli zpráva došla, uvidíš v chatu v Jarvisovi."; return }
+            for i in prilohy.indices { prilohy[i].idServeru = nil }
+            umi = nil
+        }
+        token = t; posila = true; hlaska = nil
+        defer { posila = false; krok = "" }
+        let s = ServerSpojeni(adresa: a, token: t)
+        do {
+            if umi == nil { krok = "Připojuji se"; umi = Set(J(data: try await s.volej("GET", "api/prehled", nil)).texty("umi")) }
+            if !prilohy.isEmpty, umi?.contains("prilohy") != true { umi = nil; throw Chyba.text("Přílohy teď server nebere. Zkus to za chvíli.") }
+            for i in prilohy.indices where prilohy[i].idServeru == nil {
+                guard let u = prilohy[i].soubor else { throw Chyba.text("Příloha se nenačetla.") }
+                krok = prilohy.count == 1 ? "Nahrávám přílohu" : "Nahrávám \(i + 1). z \(prilohy.count)"
+                let n = prilohy[i].nazev.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? "soubor"
+                guard let id = J(data: try await s.nahrajSoubor("api/prilohy?nazev=" + n, u, mime: prilohy[i].mime)).s("id") else { throw Chyba.text("Server přílohu nepřijal.") }
+                prilohy[i].idServeru = id
+            }
+        } catch {
+            hlaska = Sdileni.hlaska(.neodeslo, nejiste: nejiste, znaKlic: znaKlic, chyba: (error as? Chyba ?? .sit).localizedDescription)
+            return
+        }
+        krok = "Posílám"
+        var telo: [String: Any] = ["text": text, "klic": klic]
+        if !prilohy.isEmpty { telo["prilohy"] = prilohy.compactMap(\.idServeru) }
+        var pokus = 0
+        while true {
+            pokus += 1
+            var e: Chyba?
+            do { if J(data: try await s.volej("POST", "api/jarvis/zprava", telo)).s("id") == nil { e = .sit } } catch { e = error as? Chyba ?? .sit }
+            let k = Sdileni.krok(e, pokus: pokus, znaKlic: znaKlic)
+            nejiste = Sdileni.nejiste(nejiste, po: k)
+            if k == .znovu { try? await Task.sleep(nanoseconds: 2_000_000_000); continue }
+            if k == .odmitnuto { for i in prilohy.indices { prilohy[i].idServeru = nil } }
+            hlaska = Sdileni.hlaska(k, nejiste: nejiste, znaKlic: znaKlic, chyba: e?.localizedDescription ?? "")
+            guard k == .poslano else { return }
+            poslano = true
+            Task { try? await Task.sleep(nanoseconds: 900_000_000); zavri(true) }
+            return
+        }
+    }
+}

@@ -12,6 +12,7 @@ final class HlasovyRezim: ObservableObject {
     let sila = Sila()
     let hlas = Hlas()
     private var cekani: Task<Void, Never>?
+    private var beh = 0
     private weak var velin: Velin?
 
     init(_ velin: Velin) {
@@ -31,13 +32,18 @@ final class HlasovyRezim: ObservableObject {
         }
     }
     func hned() {
-        guard faze != .posloucha else { return }
+        if faze == .posloucha {
+            if !hlas.posloucha { let b = beh; Task { try? await Task.sleep(for: .milliseconds(900)); if b == beh { hned() } } }
+            return
+        }
         cekani?.cancel(); hlas.zastavMluveni(); faze = .klid
         Task { await poslouchej() }
     }
     private func poslouchej() async {
         chyba = ""; odpoved = ""; prepis = ""
-        guard await Hlas.povoleni() else { selhalo("Povol mikrofon a rozpoznávání řeči v Nastavení iPhonu."); return }
+        let b = beh, smi = await Hlas.povoleni()
+        guard b == beh, velin?.kPotvrzeni == nil else { return }
+        guard smi else { selhalo("Povol mikrofon a rozpoznávání řeči v Nastavení iPhonu."); return }
         do { try hlas.poslouchej(); faze = .posloucha } catch { selhalo(error.localizedDescription) }
     }
     private func selhalo(_ t: String) { chyba = t; faze = .chyba }
@@ -70,5 +76,9 @@ final class HlasovyRezim: ObservableObject {
             self?.selhalo("Jarvis na tom ještě pracuje. Odpověď najdeš v chatu.")
         }
     }
-    func zavri() { cekani?.cancel(); hlas.zastavMluveni(); if faze == .posloucha { faze = .klid; hlas.skonci() }; faze = .klid }
+    func prerus() {
+        guard faze == .posloucha else { beh += 1; return }
+        zavri(); chyba = "Poslech přerušila žádost o kredity. Řekni to znovu."; faze = .chyba
+    }
+    func zavri() { beh += 1; cekani?.cancel(); hlas.zastavMluveni(); if faze == .posloucha { faze = .klid; hlas.skonci() }; faze = .klid }
 }

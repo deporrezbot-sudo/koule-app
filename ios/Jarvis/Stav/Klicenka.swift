@@ -21,6 +21,12 @@ enum Klicenka {
         guard SecItemCopyMatching(q as CFDictionary, &v) == errSecSuccess, let d = v as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
+    static var nejdeCist: Bool {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: sluzba, kSecAttrAccount as String: "token", kSecReturnData as String: true]
+        var v: AnyObject?
+        let e = SecItemCopyMatching(q as CFDictionary, &v)
+        return e != errSecSuccess && e != errSecItemNotFound
+    }
     static func smaz(_ klic: String) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: sluzba, kSecAttrAccount as String: klic]
         SecItemDelete(q as CFDictionary)

@@ -74,7 +74,7 @@ struct DilDnes: View {
         case "domena": return domena.map { duvod($0, v.stav($0), v.ted()) }
         case "vic": return Vic(rawValue: k)?.hodnota(v)
         case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? "\($0.neprectene) nové" : "nic nového" }
-        case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in p.dnes.map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? p.veta ?? "bez čísel" }
+        case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in v.dnes(p).map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? "dnešek nevím" }
         case "stranka": return kalendar(k).first.map { "další " + cas($0) } ?? "dnes ani zítra nic"
         default:
             switch k { case "kalendar": return kalendar(nil).first.map { cas($0) + " " + $0.titulek } ?? "dnes ani zítra nic"
@@ -90,8 +90,8 @@ struct DilDnes: View {
             let u = v.ukoly.filter { !$0.hotovy }.prefix(3)
             karta { ForEach(Array(u)) { x in HStack { Text(Cesky.nelamat(x.text)).lineLimit(1); Spacer(minLength: 8); if let p = x.procent { Text("\(p) %").monospacedDigit().foregroundStyle(Barva.slabsi) } } } ; if u.isEmpty { Text("Žádný rozdělaný úkol").foregroundStyle(Barva.slabsi) } }
         case "vec:vyuziti": VyuzitiUctu().allowsHitTesting(false)
-        case "domena:lide" where v.pracovnici.data?.isEmpty == false && !v.pracovnici.pcSpi:
-            karta { ForEach(v.pracovnici.data ?? []) { p in HStack { Text(p.jmeno); Spacer(minLength: 8); Text(p.dnes.map { "dnes \($0)" } ?? "nevím").monospacedDigit().foregroundStyle(Barva.slabsi) } } }.overlay { stav }
+        case "domena:lide" where v.pracovnici.data?.isEmpty == false:
+            karta { ForEach(v.pracovnici.data ?? []) { p in HStack { Text(p.jmeno); Spacer(minLength: 8); Text(v.dnes(p).map { "dnes \($0)" } ?? "nevím").monospacedDigit().foregroundStyle(Barva.slabsi) } } }.overlay { stav }
         case _ where d.druh == "stranka": seznam(kalendar(d.klic), prazdne: "Dnes ani zítra nic")
         default: karta { if let h = hodnota { Text(h).foregroundStyle(domena.map { v.stav($0) == .ok } ?? true ? Barva.slabsi : Barva.text).lineLimit(4).multilineTextAlignment(.leading) } }.overlay { stav.opacity(domena == nil ? 0 : 1) }
         }

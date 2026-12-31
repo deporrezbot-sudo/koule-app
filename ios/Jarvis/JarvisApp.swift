@@ -100,9 +100,9 @@ struct Lista: View {
             .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-3) } }
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
-            .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.hlasHned = true; v.hlasOtevren = true }
+            .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }
             .accessibilityElement().accessibilityLabel("Jarvis").accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { v.zalozka = .jarvis }.accessibilityAction(named: "Mluvit") { v.hlasHned = true; v.hlasOtevren = true }
+            .accessibilityAction { v.zalozka = .jarvis }.accessibilityAction(named: "Mluvit") { v.mluv() }
     }
 }
 

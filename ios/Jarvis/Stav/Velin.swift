@@ -102,6 +102,10 @@ final class Velin: ObservableObject {
     @Published private var kalendare: [String: Zdroj<ObsahKalendare>] = [:]
     subscript(kalendar m: String) -> Zdroj<ObsahKalendare> { get { kalendare[m] ?? Zdroj() } set { kalendare[m] = newValue } }
     @Published var emaily = Zdroj<[CekajiciEmail]>()
+    @Published var souhrny: [String: Zdroj<SouhrnDne>] = [:]
+    @Published var souhrnKdy: String?
+    @Published var vysledky = Zdroj<VysledkyVidei>()
+    subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
     @Published var push = Zdroj<NastaveniPush>()
@@ -201,8 +205,11 @@ final class Velin: ObservableObject {
         }
         await napln(\.zdravi, "api/velin/zdravi", Zdravi.init)
         if oblastiKdy.map({ ted().timeIntervalSince($0) > 60 }) ?? true { oblastiKdy = ted(); await obnovOblasti() }
+        if dilyDnes.contains(where: { $0.id == "domena:lide" || $0.druh == "clovek" }), pracovniciZkus.map({ ted().timeIntervalSince($0) > 300 }) ?? true { pracovniciZkus = ted(); await obnovPracovniky() }
         Widgety.obnov(self)
     }
+    private var pracovniciZkus: Date?
+    func dnes(_ p: Pracovnik) -> Int? { Pracovnik.platiDnes(pracovnici.kdy, chyba: pracovnici.chyba != nil || pracovnici.pcSpi, ted: ted()) ? p.dnes : nil }
     private var oblastiKdy: Date?
     private func prevezmi(_ j: J) {
         pcSpi = j.b("pc_spi") ?? false
@@ -448,6 +455,8 @@ final class Velin: ObservableObject {
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
     func obnovUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
+    func obnovSouhrn(_ k: String) async { await napln(\.[souhrn: k], "api/velin/souhrn?kdy=\(k)", klic: "souhrn-\(k)", SouhrnDne.init) }
+    func obnovVysledky() async { await napln(\.vysledky, "api/velin/vysledky?dni=7", klic: "vysledky", VysledkyVidei.init) }
     func obnovPush() async { await napln(\.push, "api/push/nastaveni", NastaveniPush.init) }
 
     private func zUloziste() {
@@ -465,6 +474,8 @@ final class Velin: ObservableObject {
         z(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) }
         z(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) }
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
+        for k in ["rano", "vecer"] { z(\.[souhrn: k], "souhrn-\(k)", SouhrnDne.init) }
+        z(\.vysledky, "vysledky", VysledkyVidei.init)
     }
     private func nactiFrontu() {
         zapisy = Self.ctiZapisy()
@@ -833,25 +844,31 @@ final class Velin: ObservableObject {
     }
     private var idPoznamek: Set<String> { Set((rozhodnuti.flatMap(\.poznamky) + poznamky.values.flatMap { $0 }).map(\.id)) }
     private func vycisti(nechat: Set<String> = []) {
-        generace += 1; spojeno = false
+        generace += 1; spojeno = false; pracovniciZkus = nil
         zastavBeh(); Widgety.zapomen(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
-        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
+        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
+    private var mluvitOd = Date.distantPast
+    var smiPoslouchatHned: Bool { hlasHned && Date().timeIntervalSince(mluvitOd) < 30 }
     func mluv() {
         guard spojeni != nil else { hlaska = "Nejdřív se přihlas."; return }
         guard kPotvrzeni == nil else { hlaska = "Nejdřív vyřiď žádost o kredity."; return }
-        hlasHned = true
+        hlasHned = true; mluvitOd = Date()
         guard !hlasOtevren else { return }
         zavriListy += 1; prihlasit = false
-        let list = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil
+        func list() -> UIViewController? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first { $0.presentedViewController != nil } }
         let g = generace
-        Task { if list { try? await Task.sleep(for: .milliseconds(650)) }; if g == generace, hlasHned { hlasOtevren = true } }
+        Task {
+            if list() != nil { try? await Task.sleep(for: .milliseconds(650)) }
+            if let l = list() { l.dismiss(animated: false); try? await Task.sleep(for: .milliseconds(150)) }
+            if g == generace, smiPoslouchatHned, kPotvrzeni == nil { hlasOtevren = true } else { hlasHned = false }
+        }
     }
 
     func otevri(_ u: URL) {
@@ -863,7 +880,8 @@ final class Velin: ObservableObject {
         switch o {
         case .otazka, .video, .schvalit: zalozka = .schvalit
         case .zprava: zalozka = .jarvis
-        case .vystup, .ukol: zalozka = .vic
+        case .vystup, .ukol, .souhrn: zalozka = .vic
+        case .kalendar: zalozka = .kalendar
         default: zalozka = .dnes
         }
         let g = generace, zacatek = Date()
@@ -872,7 +890,7 @@ final class Velin: ObservableObject {
             await obnovPrehled()
             let zbyva = 0.6 - Date().timeIntervalSince(zacatek)
             if zbyva > 0 { try? await Task.sleep(nanoseconds: UInt64(zbyva * 1_000_000_000)) }
-            if g == generace, o != .schvalit { cil = o }
+            if g == generace, o != .schvalit, o != .kalendar { cil = o }
         }
     }
 }

@@ -22,9 +22,10 @@ struct HlasView: View {
         .foregroundStyle(.white).background(Color(red: 5/255, green: 8/255, blue: 12/255).ignoresSafeArea())
         .environment(\.colorScheme, .dark).preferredColorScheme(.dark)
         .onAppear(perform: zacni).onChange(of: v.hlasHned) { zacni() }.onChange(of: popredi.aktivni) { zacni() }
+        .onChange(of: v.kPotvrzeni != nil) { _, je in if je { v.hlasHned = false; h.prerus() } }
         .onDisappear { h.zavri() }
     }
-    private func zacni() { guard v.hlasHned, popredi.aktivni else { return }; v.hlasHned = false; h.hned() }
+    private func zacni() { guard v.hlasHned, popredi.aktivni else { return }; let smi = v.smiPoslouchatHned && v.kPotvrzeni == nil; v.hlasHned = false; if smi { h.hned() } }
     private var pohyb: Emko.Pohyb { switch h.faze { case .posloucha, .mluvi: return .vlni; case .premysli: return .dycha; default: return .klid } }
     private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return h.bezSpojeni ? "Čekám na spojení…" : "Jarvis pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
 }

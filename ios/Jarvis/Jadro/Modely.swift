@@ -316,6 +316,7 @@ struct Vystup: Identifiable, Equatable {
 struct Pracovnik: Identifiable, Equatable {
     var jmeno: String, dnes: Int?, tyden: Int?, splneno: Int?, celkem: Int?, veta: String?
     var id: String { jmeno }
+    static func platiDnes(_ kdy: Date?, chyba: Bool, ted: Date) -> Bool { kdy.map { !chyba && Cas.kalendar.isDate($0, inSameDayAs: ted) && ted.timeIntervalSince($0) <= 1800 } ?? false }
     var radky: [String] { (veta ?? "").components(separatedBy: "; ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .;")) }.filter { !$0.isEmpty }.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
     init?(_ j: J) {
         guard let n = j.s("jmeno") else { return nil }
@@ -371,12 +372,15 @@ struct Vyuziti: Identifiable, Equatable {
 
 struct NastaveniPush: Equatable {
     var tichoOd = "22:00", tichoDo = "08:00", horiVNoci = false, vypnutoDo: Date?
+    var souhrnRano: String?, souhrnVecer: String?, umiSouhrn = false
     init() {}
     init(_ j: J) {
         tichoOd = j.s("ticho_od") ?? tichoOd; tichoDo = j.s("ticho_do") ?? tichoDo
+        umiSouhrn = j.d["souhrn_rano"] != nil || j.d["souhrn_vecer"] != nil; souhrnRano = j.s("souhrn_rano"); souhrnVecer = j.s("souhrn_vecer")
         horiVNoci = j.b("hori_v_noci") ?? false; vypnutoDo = j.cas("vypnuto_do")
     }
     var telo: [String: Any] {
-        ["ticho_od": tichoOd, "ticho_do": tichoDo, "hori_v_noci": horiVNoci, "vypnuto_do": vypnutoDo.map { Cas.iso($0) as Any } ?? NSNull()]
+        let s: [String: Any] = umiSouhrn ? ["souhrn_rano": souhrnRano ?? NSNull(), "souhrn_vecer": souhrnVecer ?? NSNull()] : [:]
+        return s.merging(["ticho_od": tichoOd, "ticho_do": tichoDo, "hori_v_noci": horiVNoci, "vypnuto_do": vypnutoDo.map { Cas.iso($0) as Any } ?? NSNull()]) { $1 }
     }
 }

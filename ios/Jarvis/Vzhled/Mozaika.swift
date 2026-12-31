@@ -65,7 +65,7 @@ extension Barva {
     private static func b(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     static let modra = b(0x2f6bff), zelena = b(0x1b8a4c), oranzova = b(0xc96a00), fialova = b(0x7a45e6), tyrkys = b(0x0b7f92), ruzova = b(0xcf2f77), seda = b(0x5b6478)
     static func veci(_ id: String) -> Color {
-        jmenem(Soukrome.barvy[id] ?? ["prace": "fialova", "oblasti": "ruzova", "rutiny": "zelena", "ucty": "zelena", "email": "oranzova", "kredity": "oranzova", "kalendar": "tyrkys", "nastaveni": "seda", "vyuziti": "seda"][id] ?? "modra")
+        jmenem(Soukrome.barvy[id] ?? ["prace": "fialova", "oblasti": "ruzova", "souhrn": "oranzova", "vysledky": "modra", "rutiny": "zelena", "ucty": "zelena", "email": "oranzova", "kredity": "oranzova", "kalendar": "tyrkys", "nastaveni": "seda", "vyuziti": "seda"][id] ?? "modra")
     }
     static func jmenem(_ b: String) -> Color {
         ["fialova": fialova, "ruzova": ruzova, "zelena": zelena, "oranzova": oranzova, "tyrkys": tyrkys, "seda": seda][b] ?? modra

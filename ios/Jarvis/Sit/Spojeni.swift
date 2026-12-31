@@ -52,6 +52,12 @@ final class ServerSpojeni: Spojeni {
         r.httpBody = data
         return try await Self.proved(sezeni, r)
     }
+    func nahrajSoubor(_ cesta: String, _ soubor: URL, mime: String) async throws -> Data {
+        var r = try pozadavek(cesta, "POST")
+        r.timeoutInterval = 300
+        r.setValue(mime, forHTTPHeaderField: "Content-Type")
+        return try await Self.proved(sezeni, r, soubor)
+    }
     func stahni(_ cesta: String, do cil: URL) async throws {
         var r = try pozadavek(cesta)
         r.timeoutInterval = 300
@@ -107,9 +113,9 @@ final class ServerSpojeni: Spojeni {
         return t
     }
 
-    private static func proved(_ s: URLSession, _ r: URLRequest) async throws -> Data {
+    private static func proved(_ s: URLSession, _ r: URLRequest, _ soubor: URL? = nil) async throws -> Data {
         let d: Data, o: URLResponse
-        do { (d, o) = try await s.data(for: r) } catch { throw preloz(error) }
+        do { if let soubor { (d, o) = try await s.upload(for: r, fromFile: soubor) } else { (d, o) = try await s.data(for: r) } } catch { throw preloz(error) }
         try zkontroluj(o, d, r.httpMethod ?? "GET")
         return d
     }

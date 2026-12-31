@@ -225,7 +225,7 @@ struct UpravaDnes: View {
     }
     private var nabidka: [String] {
         let ma = Set(dily.map(\.id)), stranky = Set(DilDnes.udalosti(v).compactMap(\.stranka)).sorted()
-        var vse: [String] = Vic.vse.map { "vic:" + $0.rawValue }
+        var vse: [String] = Vic.vse(v).map { "vic:" + $0.rawValue }
         vse += ["vec:ceka", "vec:kalendar", "vec:platby", "vec:vyuziti"]
         vse += v.domeny.map { "domena:" + $0 }
         vse += (v.pracovnici.data ?? []).map { "clovek:" + $0.jmeno }

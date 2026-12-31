@@ -137,6 +137,9 @@ struct NastaveniView: View {
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
                 } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy, když na tebe něco čeká nebo něco přestane běžet. V době ticha počkají na ráno, výpadky jen když je nechceš hlásit i v noci. Dokud jsou vypnutá, nepřijde nic, ani výpadek.") }
+                if let p = v.push.data, p.umiSouhrn {
+                    Section { souhrn("Ranní souhrn", \.souhrnRano, "08:00"); souhrn("Večerní souhrn", \.souhrnVecer, "21:00") } header: { hl("Souhrn") } footer: { hl("Ráno, co tě dnes čeká, večer, jak to dopadlo. Přijde přes ntfy, i když je ticho.") }
+                }
                 Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber Jarvis, Mluvit. V appce stačí podržet M uprostřed dole.") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {
@@ -162,6 +165,14 @@ struct NastaveniView: View {
     }
     private func hl(_ t: String) -> Text { Text(t).foregroundStyle(Barva.slabsi) }
     private func zmen(_ z: (inout NastaveniPush) -> Void) { guard var n = v.push.data else { return }; z(&n); Task { await v.ulozPush(n) } }
+    @ViewBuilder private func souhrn(_ n: String, _ k: WritableKeyPath<NastaveniPush, String?>, _ vychozi: String) -> some View {
+        Toggle(n, isOn: Binding(get: { v.push.data?[keyPath: k] != nil }, set: { z in zmen { $0[keyPath: k] = z ? vychozi : nil } }))
+        if v.push.data?[keyPath: k] != nil {
+            DatePicker("Čas", selection: Binding(get: { Self.hodina(v.push.data?[keyPath: k] ?? vychozi) }, set: { d in zmen { $0[keyPath: k] = Self.text(d) } }), displayedComponents: .hourAndMinute).accessibilityLabel(n + ", čas")
+        }
+    }
+    private static func hodina(_ t: String) -> Date { let c = t.split(separator: ":").compactMap { Int($0) }; return Calendar.current.date(bySettingHour: c.first ?? 8, minute: c.count > 1 ? c[1] : 0, second: 0, of: Date()) ?? Date() }
+    private static func text(_ d: Date) -> String { let c = Calendar.current.dateComponents([.hour, .minute], from: d); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
     private func cas(_ k: WritableKeyPath<NastaveniPush, String>) -> Binding<Date> {
         Binding(get: { let c = (v.push.data?[keyPath: k] ?? "22:00").split(separator: ":").compactMap { Int($0) }; return Calendar.current.date(bySettingHour: c.first ?? 22, minute: c.count > 1 ? c[1] : 0, second: 0, of: Date()) ?? Date() },
                 set: { d in let c = Calendar.current.dateComponents([.hour, .minute], from: d); zmen { $0[keyPath: k] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) } })
