@@ -49,8 +49,11 @@ struct DilDnes: View {
                 VStack(spacing: 5) { ObrazDilu(id: d.id); Text(Self.nazev(d.id, v)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72) }.padding(.horizontal, 3)
             }
         }
-        .foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19).overlay { stav }
+        .foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19, nadech: nadech).overlay { stav }
         .contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(Self.nazev(d.id, v)).accessibilityValue(popis)
+    }
+    private var nadech: Color {
+        switch d.druh { case "domena": return Vec.domena(d.klic).barva; case "oblast": return Vec.oblast(d.klic, Self.nazev(d.id, v), nil).barva; case "stranka": return Vec.stranka(d.klic).barva; case "clovek": return Barva.fialova; default: return Barva.veci(d.klic) }
     }
     private var popis: String {
         guard let x = domena else { return hodnota ?? "" }
@@ -103,7 +106,7 @@ struct DilDnes: View {
             if u.isEmpty { Text(prazdne).foregroundStyle(Barva.slabsi) }
             ForEach(u.prefix(3)) { x in
                 HStack(spacing: 10) {
-                    Capsule().fill(Barva.kalendare(x.druh)).frame(width: 4)
+                    logo(x)
                     Text(cas(x)).monospacedDigit().fontWeight(.semibold)
                     Text(Cesky.nelamat(x.titulek)).lineLimit(1)
                     Spacer(minLength: 0)
@@ -112,6 +115,10 @@ struct DilDnes: View {
                 }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             }
         }.font(.subheadline).foregroundStyle(Barva.text).padding(15).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle())
+    }
+    @ViewBuilder private func logo(_ x: Udalost) -> some View {
+        let z = x.stranka.map(Vec.stranka) ?? (x.druh == .hokej ? Vec.domena("treninky") : nil)
+        if let z, z.logo != nil { LogoVeci(vec: z, strana: 26) } else { Capsule().fill(Barva.kalendare(x.druh)).frame(width: 4, height: 20).frame(width: 26) }
     }
     private func zaKolik(_ x: Udalost) -> String? {
         let s = x.od.timeIntervalSince(v.ted())
@@ -135,8 +142,8 @@ struct DilDnes: View {
         return Group {
             if d.velikost == .velka {
                 (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 13)) : AnyLayout(HStackLayout(spacing: 13))) {
-                    Text("\(n)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 48, minHeight: 48).background(LinearGradient(colors: [Color(red: 0.96, green: 0.6, blue: 0.15), Barva.pozorPlna], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) { Text((2...4).contains(n) ? "Čekají na tebe" : "Čeká na tebe").font(.body.weight(.semibold)); Text(co).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
+                    NahledFronty(n: n, video: o.first { $0.oVideu }?.vystupId)
+                    VStack(alignment: .leading, spacing: 2) { Text(co).font(.body.weight(.semibold)).multilineTextAlignment(.leading); Text((2...4).contains(n) ? "čekají na tebe" : "čeká na tebe").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if !pismo.isAccessibilitySize { Spacer(minLength: 4) }
                     Text("Vyřídit").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
                 }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Barva.text).padding(13).sklo(26).contentShape(Rectangle())
@@ -144,6 +151,25 @@ struct DilDnes: View {
                 VStack(spacing: 5) { Text("\(n)").font(.title2.weight(.bold)).foregroundStyle(Barva.pozorPlna).frame(height: 40); Text("Čeká").font(.caption2.weight(.semibold)) }.foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19)
             }
         }.accessibilityElement(children: .ignore).accessibilityLabel("Čeká na tebe \(n)").accessibilityValue(co)
+    }
+}
+private struct NahledFronty: View {
+    let n: Int, video: String?
+    @EnvironmentObject var v: Velin
+    @State private var obraz: UIImage?
+    var body: some View {
+        Group {
+            if let obraz {
+                Image(uiImage: obraz).resizable().scaledToFill().frame(width: 48, height: 60).clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) { Text("\(n)").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).frame(minWidth: 24, minHeight: 24).background(Barva.pozorPlna, in: Capsule()).overlay { Capsule().strokeBorder(.white, lineWidth: 2) }.offset(x: 8, y: 6) }.padding(.trailing, 6)
+            } else { Text("\(n)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 48, minHeight: 48).background(LinearGradient(colors: [Color(red: 0.96, green: 0.6, blue: 0.15), Barva.pozorPlna], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous)) }
+        }
+        .task(id: video) {
+            guard let video else { obraz = nil; return }
+            guard let j = try? await v.nacti("api/vystupy?id=\(v.cast(video))", uloz: false), let u = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == video })?.nahled,
+                  let d = try? await v.spojeni?.volej("GET", u, nil), let i = UIImage(data: d) else { obraz = nil; return }
+            obraz = await i.byPreparingThumbnail(ofSize: CGSize(width: 180, height: 180 * i.size.height / max(i.size.width, 1)))
+        }
     }
 }
 private struct Radek: View {
@@ -164,7 +190,9 @@ struct ObrazDilu: View {
         switch d.druh {
         case "domena": LogoDomeny(id: k, znak: Soukrome.znaky[k] ?? "square.grid.2x2.fill")
         case "vic": Ikona(znak: Vic(rawValue: k)?.znak ?? "questionmark", barva: Barva.veci(k), strana: 40)
+        case "oblast" where Vec.oblast(k, DilDnes.nazev(id, v), nil).logo != nil: LogoVeci(vec: .oblast(k, DilDnes.nazev(id, v), nil), strana: 40)
         case "oblast": Ikona(znak: "photo.on.rectangle.angled", barva: Barva.veci("oblasti"), strana: 40)
+        case "stranka" where Vec.stranka(k).logo != nil: LogoVeci(vec: .stranka(k), strana: 40)
         case "clovek", "stranka": Text(k.prefix(1).uppercased()).font(.system(size: 18, weight: .bold)).foregroundStyle(d.druh == "clovek" ? Barva.fialova : Barva.ruzova).frame(width: 40, height: 40).background((d.druh == "clovek" ? Barva.fialova : Barva.ruzova).opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityHidden(true)
         default: Ikona(znak: ["ceka": "hand.raised.fill", "kalendar": "calendar", "platby": "creditcard.fill", "vyuziti": "gauge.with.needle"][k] ?? "square", barva: Barva.veci(k), strana: 40)
         }

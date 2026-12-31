@@ -2,7 +2,8 @@ import SwiftUI
 
 struct PrehledView: View {
     @EnvironmentObject var v: Velin
-    @State private var cesta = NavigationPath()
+    @EnvironmentObject var cesty: Cesty
+    @Namespace private var prostor
     @Environment(\.dynamicTypeSize) private var pismo
 
     @State private var uprava: [Dil]?
@@ -20,14 +21,11 @@ struct PrehledView: View {
         } else { obrazovka.transition(.opacity) }
     }
     private var obrazovka: some View {
-        NavigationStack(path: $cesta) {
+        NavigationStack(path: $cesty.dnes) {
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     VStack(spacing: 14) {
                         hlavicka
-                        if let d = PlatnostPodpisu.zbyva(v.ted()), d <= 2 {
-                            Karta { Label(d < 0 ? "Podpis appky vypršel" : d == 0 ? "Appka dnes přestane jít otevřít. Je potřeba ji obnovit." : "Appku je potřeba obnovit do \(Cesky.pocet(d, "dne", "dnů", "dnů")).", systemImage: "calendar.badge.exclamationmark").font(.subheadline).foregroundStyle(Barva.pozor) }
-                        }
                         mozaika
                         Button { zacniUpravu(nil) } label: { Label("Upravit", systemImage: "square.grid.2x2") }.buttonStyle(Textove()).font(.footnote).foregroundStyle(Barva.slabsi)
                     }
@@ -37,9 +35,10 @@ struct PrehledView: View {
             .background(Pozadi())
             .navigationTitle("Dnes").toolbar(.hidden, for: .navigationBar)
             .refreshable { await v.obnovPrehled() }
-            .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0) }
+            .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
             .cile()
         }
+        .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
         .task { await v.obnovUcty(); let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") }) { await v.obnovPracovniky() } }
@@ -47,8 +46,8 @@ struct PrehledView: View {
     }
     private func cil() {
         switch v.cil {
-        case .domena(let id)?: cesta = NavigationPath([id]); v.cil = nil
-        case .prehled?: cesta = NavigationPath(); v.cil = nil
+        case .domena(let id)?: cesty.dnes = NavigationPath([id]); v.cil = nil
+        case .prehled?: cesty.dnes = NavigationPath(); v.cil = nil
         default: break
         }
     }
@@ -58,13 +57,21 @@ struct PrehledView: View {
         if !v.zkuseno && !v.spojeno { return "Připojuji se…" }
         if v.chybaServeru != nil { return "Server hlásí chybu" }
         if !v.spojeno { return "Server se neozývá" }
-        switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: return "Dobré ráno"; case 9..<18: return "Dobrý den"; default: return "Dobrý večer" }
+        let p: String
+        switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: p = "Dobré ráno"; case 9..<11: p = "Dobré dopoledne"; case 11..<13: p = "Dobré poledne"; case 13..<18: p = "Dobré odpoledne"; default: p = "Dobrý večer" }
+        return Soukrome.osloveni.isEmpty ? p : p + ",\n" + Soukrome.osloveni
+    }
+    private func ceka(_ s: Souhrn) -> Text {
+        let n = v.cekaNaTebe, jede = s.celkem == .ok
+        guard n > 0 else { return Text(!v.vOkneZname ? "Tady na tebe nic nečeká." : jede ? "Nic na tebe nečeká, všechno jede." : "Nic na tebe nečeká.") }
+        let cim = v.keSchvaleni.first.map { $0.oVideu ? ", začni videem" : $0.oKreditech ? ", začni kredity" : ", začni otázkou" } ?? ", jen v okně na PC"
+        return Text("\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe ") + Text(Cesky.pocet(n, "věc", "věci", "věcí")).fontWeight(.bold).foregroundColor(Barva.text) + Text(cim + "." + (jede ? " Všechno ostatní jede." : ""))
     }
     private var hlavicka: some View {
         let s = v.souhrn
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 1) { Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi); Text(nadpis).font(.largeTitle.weight(.bold)).foregroundStyle(Barva.text).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
+                VStack(alignment: .leading, spacing: 1) { Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi); Text(nadpis).font(.largeTitle.weight(.bold)).foregroundStyle(Barva.text).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
                 Spacer(minLength: 8)
                 if let d = videaDnes { Kolecko(hotovo: d.0, celkem: d.1) }
             }
@@ -73,7 +80,10 @@ struct PrehledView: View {
                 HStack(spacing: 10) { ProgressView(); if let k = v.zdravi.kdy ?? v.prehledKdy { drobne("Zatím vidíš stav \(Cas.stari(k, v.ted())).") } }
             } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
             else {
-                if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem), s.celkem == .ok ? Barva.stavu(.ok) : Barva.text) }
+                if v.spojeno {
+                    if s.celkem != .ok { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
+                    ceka(s).font(.body).foregroundStyle(Barva.slabsi).lineSpacing(2)
+                }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
                     NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
@@ -104,7 +114,7 @@ struct PrehledView: View {
     private var mozaika: some View {
         Mozaika(sloupcu: sloupcu) {
             ForEach(v.dilyDnes.filter { DilDnes.jeCo($0, v) }) { d in
-                Button { otevri(d) } label: { DilDnes(d: d) }.buttonStyle(Stisk()).layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
+                Button { otevri(d) } label: { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 24 : 19) }.buttonStyle(Stisk()).layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
                     .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
             }
@@ -113,12 +123,12 @@ struct PrehledView: View {
     private func otevri(_ d: Dil) {
         if podrzel { podrzel = false; return }
         switch d.druh {
-        case "domena": cesta.append(d.klic)
-        case "vic": if let x = Vic(rawValue: d.klic) { cesta.append(x) }
-        case "clovek": cesta.append(Vic.prace)
-        case "oblast": cesta.append(Slozka(id: d.klic))
+        case "domena": cesty.dnes.append(d.klic)
+        case "vic": if let x = Vic(rawValue: d.klic) { cesty.dnes.append(x) }
+        case "clovek": cesty.dnes.append(Vic.prace)
+        case "oblast": cesty.dnes.append(Slozka(id: d.klic))
         case "stranka": v.zalozka = .kalendar
-        default: switch d.klic { case "ceka": v.zalozka = .schvalit; case "kalendar": v.zalozka = .kalendar; default: cesta.append(Vic.ucty) }
+        default: switch d.klic { case "ceka": v.zalozka = .schvalit; case "kalendar": v.zalozka = .kalendar; default: cesty.dnes.append(Vic.ucty) }
         }
     }
     private func zacniUpravu(_ id: String?) {
@@ -256,15 +266,8 @@ private struct Kolecko: View {
 }
 struct LogoDomeny: View {
     let id: String, znak: String
-    private static var nactene: [String: UIImage] = [:]
-    private static func obrazek(_ n: String) -> UIImage? {
-        if let o = nactene[n] { return o }
-        let o = ["webp", "png"].lazy.compactMap { Bundle.main.path(forResource: n, ofType: $0) }.first.flatMap(UIImage.init(contentsOfFile:))
-        nactene[n] = o
-        return o
-    }
     var body: some View {
-        let jmena = Soukrome.loga[id] ?? [], loga = jmena.compactMap(Self.obrazek)
+        let jmena = Soukrome.loga[id] ?? [], loga = jmena.compactMap(Loga.obrazek)
         ZStack {
             if jmena == ["jarvis"] { Znacka(velikost: 40) }
             else if loga.count == 2 {
@@ -293,9 +296,10 @@ func duvod(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String {
 struct DomenaView: View {
     let id: String
     @EnvironmentObject var v: Velin
+    private var dm: Domena? { v.zdravi.data?.domeny.first { $0.id == id } }
     var body: some View {
         ScrollView {
-            if let d = v.zdravi.data?.domeny.first(where: { $0.id == id }) {
+            if let d = dm {
                 let ted = v.ted(), s = v.stav(d)
                 Karta { VStack(alignment: .leading, spacing: 14) {
                     Label(s.slovo, systemImage: s.znak).font(.title2.weight(.bold)).foregroundStyle(Barva.stavu(s))
@@ -318,17 +322,7 @@ struct DomenaView: View {
                 } }.padding(16)
             } else { Prazdno(znak: "questionmark.circle", text: "Tahle oblast už v přehledu není") }
         }
-        .background(Pozadi()).navigationTitle(v.zdravi.data?.domeny.first { $0.id == id }?.nazev ?? "").navigationBarTitleDisplayMode(.inline)
+        .background(Pozadi()).hlavicka(.domena(id), dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.map { Barva.stavu(v.stav($0)) })
     }
 }
 func rano(_ ted: Date) -> Date { Cas.kalendar.nextDate(after: ted, matching: DateComponents(hour: 8, minute: 0), matchingPolicy: .nextTime) ?? ted.addingTimeInterval(8 * 3600) }
-
-enum PlatnostPodpisu {
-    static let datum: Date? = {
-        guard let u = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let d = try? Data(contentsOf: u),
-              let a = d.range(of: Data("<?xml".utf8)), let b = d.range(of: Data("</plist>".utf8)), a.lowerBound < b.upperBound,
-              let p = try? PropertyListSerialization.propertyList(from: d[a.lowerBound..<b.upperBound], format: nil) as? [String: Any] else { return nil }
-        return p["ExpirationDate"] as? Date
-    }()
-    static func zbyva(_ ted: Date) -> Int? { datum.map { $0 < ted ? -1 : Cas.dnu(od: ted, do: $0) } }
-}

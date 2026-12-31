@@ -20,6 +20,7 @@ jobs:
         env:
           SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
           LOGA_TXZ: ${{ secrets.LOGA_TXZ }}
+          LOGA_TXZ2: ${{ secrets.LOGA_TXZ2 }}
           IKONA_PNG: ${{ secrets.IKONA_PNG }}
           BUNDLE_ID: ${{ secrets.BUNDLE_ID }}
           IPA_KLIC: ${{ secrets.IPA_KLIC }}
@@ -27,7 +28,7 @@ jobs:
           [ -n "$SOUKROME_SWIFT" ] && [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí secrety"; exit 1; }
           [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "špatné BUNDLE_ID"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
-          [ -z "$LOGA_TXZ" ] || printf '%s' "$LOGA_TXZ" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
+          [ -z "$LOGA_TXZ" ] || printf '%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           sed -i '' "s/cz\.example\.jarvis/$BUNDLE_ID/; s/bundleIdPrefix: cz\.example/bundleIdPrefix: ${BUNDLE_ID%.*}/" ios/project.yml 2>/dev/null || { echo "sed selhal"; exit 1; }
       - run: brew install xcodegen >/dev/null

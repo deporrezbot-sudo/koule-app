@@ -4,7 +4,7 @@ struct PraceView: View {
     @EnvironmentObject var v: Velin
     @State private var novy = false
     @State private var uprava: Ukol?
-    @State private var agent: Agent?
+    @EnvironmentObject var cesty: Cesty
     @State private var hotove = false
     @State private var odlozene = false
     @State private var pousti: Set<Int> = []
@@ -27,10 +27,6 @@ struct PraceView: View {
             .background(Pozadi()).navigationTitle("Práce agentů").navigationBarTitleDisplayMode(.inline)
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
-            .navigationDestination(item: $agent) { a in
-                ChatView(chat: a.jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
-                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).padding(.horizontal, 14).padding(.vertical, 7).background(.ultraThinMaterial, in: Capsule()).frame(maxWidth: .infinity).padding(.vertical, 4) }
-            }
         }
         .task { await v.obnovPracovniky() }
         .onChange(of: v.zavriListy) { uprava = nil; novy = false }
@@ -41,7 +37,7 @@ struct PraceView: View {
         guard case .ukol(let i)? = v.cil else { return }
         let kam = "u\(i)"; hotove = true
         if v.odlozene?.contains(where: { $0.id == i }) == true { odlozene = true } else if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
-        v.cil = nil; agent = nil; uprava = nil; novy = false
+        v.cil = nil; uprava = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
     }
 
@@ -115,10 +111,10 @@ struct PraceView: View {
             Karta { VStack(spacing: 10) {
                 ForEach(v.agenti) { a in
                     let psat = v.psatelni.contains(a.jmeno) && v.umi.contains("agent")
-                    Button { if psat { agent = a } } label: {
+                    Button { if psat { cesty.pridej(Mistnost(jmeno: a.jmeno), v.zalozka) } } label: {
                         HStack(alignment: .top, spacing: 12) {
-                            Text(Cesky.jmeno(a.jmeno).prefix(1).uppercased()).font(.system(size: 16, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 36, height: 36).background(Barva.plocha2, in: Circle())
-                                .overlay(alignment: .bottomTrailing) { Circle().fill(barva(a.stav)).frame(width: 11, height: 11).overlay(Circle().strokeBorder(Barva.plocha, lineWidth: 2)) }.accessibilityHidden(true)
+                            LogoVeci(vec: .agent(a.jmeno)).rozvin("agent:" + a.jmeno, 12)
+                                .overlay(alignment: .bottomTrailing) { Circle().fill(Barva.agenta(a.stav)).frame(width: 11, height: 11).overlay(Circle().strokeBorder(Barva.plocha, lineWidth: 2)) }.accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack { Text(Cesky.jmeno(a.jmeno)).font(.body.weight(.medium)); Text(a.slovo).font(.footnote).foregroundStyle(Barva.slabsi) }
                                 if !a.dela.isEmpty { Text(Cesky.nelamat(a.dela)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
@@ -132,7 +128,7 @@ struct PraceView: View {
             } }
         }
     }
-    private func barva(_ s: String) -> Color { switch s { case "pracuje": return Barva.ok; case "potrebuje_te": return Barva.pozor; case "stoji": return Barva.chyba; default: return Barva.nevim } }
+    private func otevri(_ jmeno: String) { cesty.pridej(Mistnost(jmeno: jmeno), v.zalozka) }
 }
 extension Agent: Hashable { func hash(into h: inout Hasher) { h.combine(jmeno) } }
 extension Cas { static func stejnyDen(_ a: Date, _ b: Date) -> Bool { dnu(od: a, do: b) == 0 } }

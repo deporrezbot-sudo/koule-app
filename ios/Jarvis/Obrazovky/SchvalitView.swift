@@ -159,17 +159,18 @@ final class Kino: ObservableObject {
     func zapni() { zapnuto = true; hraje = true; pust() }
     func vypni() {
         zapnuto = false; filmy.values.forEach { $0.hrac.pause() }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.ticho()
     }
+    static func ticho() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     func hraj(_ ano: Bool) { hraje = ano; pust() }
     private func naZacatek(_ id: String?) { if let id { filmy[id]?.hrac.seek(to: .zero) } }
     func rychlost(_ r: Float) { if hraje, smi, let t = ted { filmy[t]?.hrac.rate = r } }
     private func pust() {
         for (id, f) in filmy {
-            if zapnuto, smi, hraje, id == ted { zvuk(); f.hrac.play() } else { f.hrac.pause() }
+            if zapnuto, smi, hraje, id == ted { Self.zvuk(); f.hrac.play() } else { f.hrac.pause() }
         }
     }
-    private func zvuk() { let s = AVAudioSession.sharedInstance(); if s.category != .playback { try? s.setCategory(.playback, mode: .moviePlayback) }; try? s.setActive(true) }
+    static func zvuk() { let s = AVAudioSession.sharedInstance(); if s.category != .playback { try? s.setCategory(.playback, mode: .moviePlayback) }; try? s.setActive(true) }
 
     func pripravit(_ veci: [Otazka], od: Int?, _ v: Velin) async {
         let i = veci.firstIndex { $0.id == od } ?? 0
@@ -273,8 +274,13 @@ private struct StrankaVidea: View {
 
     private var popis: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 2)
-            Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
+            HStack(spacing: 10) {
+                if let x, Vec.vystup(x).logo != nil { LogoVeci(vec: .vystup(x), strana: 38) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 2)
+                    Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
+                }
+            }
             if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 2) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange) }
             if x?.nahrazuje != nil, minule == nil, film != nil { Button { Task { await porovnej() } } label: { Label(nacitaMinule ? "Načítám…" : "Před a po", systemImage: "square.split.2x1").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36).background(.white.opacity(0.18), in: Capsule()) }.disabled(nacitaMinule) }

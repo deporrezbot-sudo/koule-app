@@ -4,6 +4,7 @@ import SwiftUI
 struct JarvisApp: App {
     @StateObject private var velin: Velin
     @StateObject private var zamek: Zamek
+    @StateObject private var cesty = Cesty()
     @Environment(\.scenePhase) private var faze
 
     init() {
@@ -17,7 +18,7 @@ struct JarvisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Koren().environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek)
+            Koren().environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek).environmentObject(cesty)
                 .onOpenURL { velin.otevri($0) }
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {

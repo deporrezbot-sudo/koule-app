@@ -21,14 +21,15 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
 
 struct VicView: View {
     @EnvironmentObject var v: Velin
-    @State private var cesta = NavigationPath()
+    @EnvironmentObject var cesty: Cesty
+    @Namespace private var prostor
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
-        NavigationStack(path: $cesta) {
+        NavigationStack(path: $cesty.vic) {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 11) {
                     ForEach(Vic.allCases) { x in
-                        NavigationLink(value: x) { dlazdice(x) }.buttonStyle(Stisk())
+                        NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
                             .contextMenu {
                                 if naDnes(x) { Label("Už je na Dnes", systemImage: "checkmark") }
                                 else { Button { v.pridejNaDnes("vic:" + x.rawValue); v.hlaska = "\(x.kratce) je na Dnes." } label: { Label("Přidat na Dnes", systemImage: "plus.square.on.square") } }
@@ -40,18 +41,19 @@ struct VicView: View {
             .background(Pozadi()).navigationTitle("Víc").navigationBarTitleDisplayMode(.large)
             .cile()
         }
+        .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.vic.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .task { await v.obnovRutiny(); await v.obnovUcty(); await v.obnovEmaily() }
-        .onChange(of: v.vicNahoru) { cesta = NavigationPath() }
+        .onChange(of: v.vicNahoru) { cesty.vic = NavigationPath() }
     }
     private func cil() {
-        switch v.cil { case .ukol?: cesta = NavigationPath([Vic.prace]); case .vystup?: cesta = NavigationPath([Vic.oblasti]); default: break }
+        switch v.cil { case .ukol?: cesty.vic = NavigationPath([Vic.prace]); case .vystup?: cesty.vic = NavigationPath([Vic.oblasti]); default: break }
     }
     private func naDnes(_ x: Vic) -> Bool { v.dnes.rozlozeni?.dily.contains { $0.id == "vic:" + x.rawValue } ?? false }
     private func dlazdice(_ x: Vic) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Ikona(znak: x.znak, barva: Barva.veci(x.rawValue), strana: 46)
             VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).sklo(nadech: Barva.veci(x.rawValue)).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
     }
 }

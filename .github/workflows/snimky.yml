@@ -24,13 +24,14 @@ jobs:
         env:
           SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
           LOGA_TXZ: ${{ secrets.LOGA_TXZ }}
+          LOGA_TXZ2: ${{ secrets.LOGA_TXZ2 }}
           IKONA_PNG: ${{ secrets.IKONA_PNG }}
           SNIMKY_TGZ: ${{ secrets.SNIMKY_TGZ }}
           SNIMKY_TGZ2: ${{ secrets.SNIMKY_TGZ2 }}
         run: |
           [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
-          [ -z "$LOGA_TXZ" ] || printf '%s' "$LOGA_TXZ" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
+          [ -z "$LOGA_TXZ" ] || printf '%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           printf '%s%s' "$SNIMKY_TGZ" "$SNIMKY_TGZ2" | base64 --decode | tar -x -f - -C ios/Jarvis
       - run: brew install xcodegen >/dev/null
@@ -61,18 +62,22 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
           case "$DIL" in   # tři díly běží najednou
-            svetle1) VSE="prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
-            svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty vypadekdata spi castecne zastaveno stop stara ukol agent vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+            svetle1) VSE="prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
+            svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty vypadekdata spi castecne zastaveno stop stara ukol agent mistnost videogalerie vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
-              VSE="prehled dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+              VSE="prehled mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null
-            case "$co" in schvalit|upravavidea|videovratit|stop|zastaveno) sleep 11;; *) sleep 5;; esac   # video a ustálení
+            case "$co" in schvalit|upravavidea|videovratit|videogalerie|stop|zastaveno) sleep 11;; *) sleep 5;; esac   # video a ustálení
             xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
             [ "$co" != zastaveno ] || for n in 2 3; do sleep 0.7; xcrun simctl io "$ZAR" screenshot "snimky/$co$n-$REZIM.png" >/dev/null 2>&1; done   # nic se nesmí hýbat
             xcrun simctl terminate "$ZAR" $A || echo "spadla: $co"
           done
+          if [ "$DIL" = svetle2 ]; then   # otevření a zavření dlaždice jako video
+            xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/rozvinuti.mp4 >/dev/null 2>&1 & N=$!
+            sleep 2; xcrun simctl launch "$ZAR" $A -ukazka rozvinuti >/dev/null; sleep 13; kill -INT $N; wait $N || true; xcrun simctl terminate "$ZAR" $A || true
+          fi
           tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
           rm -rf snimky build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
