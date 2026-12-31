@@ -172,7 +172,7 @@ struct RadekDomeny: View {
             Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.plna(s))
             VStack(alignment: .leading, spacing: 2) {
                 Text(d.nazev).font(.body.weight(.medium))
-                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
+                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading)
                 if let c = casKarty(d, s, ted) { Text(c).font(.caption).foregroundStyle(Barva.slabsi) }
             }
             Spacer(minLength: 0)

@@ -109,6 +109,7 @@ struct PraceView: View {
                         HStack { Text(p.jmeno).font(.headline); Spacer(); if let z = p.strojZije { Label(z ? "stroj běží" : "stroj vypnutý", systemImage: z ? "desktopcomputer" : "powersleep").font(.caption).foregroundStyle(z ? Barva.ok : Barva.slabsi) } }
                         let udaje: [(String, String)] = [("dnes", p.dnes), ("za týden", p.tyden), ("kreditů", p.kredity)].compactMap { n, h in h.map { (n, "\($0)") } }
                         if !udaje.isEmpty { HStack(spacing: 22) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading) { Text(u.1).font(.title3.weight(.semibold)).monospacedDigit(); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) } } } }
+                        if let t = p.veta { Text(Cesky.nelamat(t)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                         if let s = p.splneno, let c = p.celkem { Label("postup splněn \(s) z \(c)", systemImage: s == c ? "checkmark.circle" : "exclamationmark.triangle").font(.footnote).foregroundStyle(s == c ? Barva.ok : Barva.pozor) }
                         if let n = p.nabor { Text("Nábor: \(n)").font(.subheadline).foregroundStyle(Barva.slabsi) }
                     }
