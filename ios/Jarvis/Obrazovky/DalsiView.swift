@@ -1,27 +1,5 @@
 import SwiftUI
 
-struct KalendarView: View {
-    @EnvironmentObject var v: Velin
-    var body: some View {
-        Obrazovka(nazev: "Kalendář", zdroj: v.kalendar, prazdne: { $0.isEmpty }, znak: "calendar", nic: "Tento týden nic", obnov: { await v.obnovKalendar() }) { u in
-            let dny = u.map { Cas.kalendar.startOfDay(for: $0.od) }.reduce(into: [Date]()) { if !$0.contains($1) { $0.append($1) } }
-            ForEach(dny, id: \.self) { d in
-                Nadpis(Cas.den(d, v.ted()))
-                Karta {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(u.filter { Cas.kalendar.isDate($0.od, inSameDayAs: d) }) { x in
-                            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                                Text(x.celyDen ? "celý\u{a0}den" : Cas.hodiny(x.od)).monospacedDigit().foregroundStyle(Barva.slabsi).frame(minWidth: 46, alignment: .trailing)
-                                VStack(alignment: .leading, spacing: 1) { Text(Cesky.nelamat(x.nazev)); let kde = v.zdravi.data?.domeny.first { $0.id == x.domena }?.nazev
-                                    if x.konec != nil || kde != nil { Text([x.konec, kde].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi) } }
-                            }.font(.subheadline).opacity(x.probehla(v.ted()) ? 0.5 : 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 struct EmailView: View {
     @EnvironmentObject var v: Velin
     var body: some View {

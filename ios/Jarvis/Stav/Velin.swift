@@ -94,7 +94,8 @@ final class Velin: ObservableObject {
     @Published private(set) var posilaSe: String?
     @Published var oblasti = Zdroj<[Oblast]>()
     @Published var pracovnici = Zdroj<[Pracovnik]>()
-    @Published var kalendar = Zdroj<[Udalost]>()
+    @Published private var kalendare: [String: Zdroj<ObsahKalendare>] = [:]
+    subscript(kalendar m: String) -> Zdroj<ObsahKalendare> { get { kalendare[m] ?? Zdroj() } set { kalendare[m] = newValue } }
     @Published var emaily = Zdroj<[CekajiciEmail]>()
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
@@ -224,10 +225,14 @@ final class Velin: ObservableObject {
     var pokynyTed: Date { pokynyZive ? ted() : prehledKdy ?? ted() }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
     func obnovPracovniky() async { await napln(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) } }
-    func obnovKalendar() async {
-        let od = Cas.kalendar.startOfDay(for: ted()), d = od.addingTimeInterval(8 * 86400)
-        func den(_ x: Date) -> String { String(Cas.iso(x).prefix(10)) }
-        await napln(\.kalendar, "api/velin/kalendar?od=\(den(od))&do=\(den(d))", klic: "kalendar") { $0.pole("udalosti").compactMap(Udalost.init).sorted { $0.od < $1.od } }
+    func obnovKalendar(_ den: Date) async {
+        let m = Mrizka.klic(den), dny = Mrizka.dny(den), klic = "kalendar-" + m
+        if self[kalendar: m].data == nil, let u = Uloziste.nacti(klic) {
+            let j = J(data: u.data)
+            self[kalendar: m] = Zdroj(data: ObsahKalendare(j), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false)
+        }
+        func t(_ x: Date) -> String { String(Cas.iso(x).prefix(10)) }
+        await napln(\.[kalendar: m], "api/velin/kalendar?od=\(t(dny[0]))&do=\(t(dny[dny.count - 1]))", klic: klic, ObsahKalendare.init)
     }
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
@@ -245,7 +250,6 @@ final class Velin: ObservableObject {
         z(\.zdravi, "api/velin/zdravi", Zdravi.init)
         z(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } }
         z(\.pracovnici, "api/velin/pracovnici") { $0.pole("pracovnici").compactMap(Pracovnik.init) }
-        z(\.kalendar, "kalendar") { $0.pole("udalosti").compactMap(Udalost.init).sorted { $0.od < $1.od } }
         z(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init) }
         z(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) }
         z(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) }
@@ -572,7 +576,7 @@ final class Velin: ObservableObject {
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
-        zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
+        zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }

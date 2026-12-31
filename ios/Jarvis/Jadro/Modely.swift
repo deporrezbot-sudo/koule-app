@@ -287,16 +287,6 @@ struct Pracovnik: Identifiable, Equatable {
     }
 }
 
-struct Udalost: Identifiable, Equatable {
-    var id: String, nazev: String, od: Date, `do`: Date?, domena: String?, celyDen: Bool
-    init?(_ j: J) {
-        guard let n = j.s("nazev"), let o = j.cas("od") else { return nil }
-        nazev = n; od = o; `do` = j.cas("do"); domena = j.s("domena"); celyDen = j.b("cely_den") ?? false; id = j.s("id") ?? "\(n)-\(o.timeIntervalSince1970)"
-    }
-    var konec: String? { `do`.flatMap { d in celyDen ? (Cas.dnu(od: od, do: d) > 0 ? "do \(Cas.datum(d))" : nil) : "do \(Cas.hodiny(d))" } }
-    func probehla(_ ted: Date) -> Bool { celyDen ? max(od, `do` ?? od) < Cas.kalendar.startOfDay(for: ted) : (`do` ?? od) < ted }
-}
-
 struct CekajiciEmail: Identifiable, Equatable {
     var id: String, odesilatel: String, predmet: String, cekaOd: Date?
     init?(_ j: J) {
