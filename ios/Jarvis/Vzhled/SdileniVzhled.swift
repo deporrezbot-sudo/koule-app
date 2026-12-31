@@ -7,7 +7,7 @@ struct SdileniVzhled: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("Zrušit") { if m.poslano { m.konec(true) } else if m.nejiste || !m.poznamka.isEmpty { zahodit = true } else { m.konec(false) } }.disabled(!m.jdeZrusit).frame(minHeight: 44)
+                Button("Zrušit") { m.zastav(); if m.poslano { m.konec(true) } else if m.nejiste || !m.poznamka.isEmpty { zahodit = true } else { m.konec(false) } }.disabled(!m.jdeZrusit).frame(minHeight: 44)
                 Spacer()
             }.overlay { Text("Poslat Jarvisovi").font(.headline).foregroundStyle(Barva.text) }.padding(.horizontal, 16).padding(.top, 8)
             ScrollView {

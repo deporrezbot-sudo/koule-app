@@ -39,6 +39,7 @@ final class SdileniModel: ObservableObject {
     var jdeZrusit: Bool { !posila || krok != Self.posilam }
     private static let posilam = "Posílám"
     func spust() { prace = Task { await posli() } }
+    func zastav() { if posila, jdeZrusit { prace?.cancel() } }
     func konec(_ p: Bool) { zavreno = true; prace?.cancel(); zavri(p) }
 
     func overPrihlaseni() { prihlasen = Klicenka.nacti("token") != nil && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) != nil }
@@ -67,6 +68,7 @@ final class SdileniModel: ObservableObject {
                 prilohy[i].idServeru = id
             }
         } catch {
+            guard !Task.isCancelled else { return }
             hlaska = Sdileni.hlaska(.neodeslo, nejiste: nejiste, znaKlic: znaKlic, chyba: (error as? Chyba ?? .sit).localizedDescription)
             return
         }
