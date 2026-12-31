@@ -142,6 +142,11 @@ final class Velin: ObservableObject {
     }
     var souhrn: Souhrn { .spocitej(zdravi.data ?? Zdravi(), spojeno: spojeno, zastaveno: zastaveno, ted: ted()) }
     var cekaNaTebe: Int { otazky.count + vOkne }
+    var kPotvrzeni: Otazka? {
+        guard smiKredity else { return nil }
+        return otazky.first { o in o.cekaNaTelefon != nil && o.jdeVyridit(ted()) && odlozenaPotvrzeni[o.id] != o.cekaNaTelefon }
+    }
+    @Published var odlozenaPotvrzeni: [Int: Date] = [:]
     func stav(_ d: Domena) -> StavKarty { let s = d.skutecny(ted()); return !spojeno && s == .ok ? .nevim : s }
     var ulozeno: Bool { !spojeno && nacteno }
 
@@ -231,9 +236,53 @@ final class Velin: ObservableObject {
             let j = J(data: u.data)
             self[kalendar: m] = Zdroj(data: ObsahKalendare(j), kdy: j.cas("data_z") ?? u.kdy, pcSpi: j.b("pc_spi") ?? false)
         }
+        let hotove = Set(zapisy.filter { $0.stav == .odeslano }.map(\.klic))
         func t(_ x: Date) -> String { String(Cas.iso(x).prefix(10)) }
         await napln(\.[kalendar: m], "api/velin/kalendar?od=\(t(dny[0]))&do=\(t(dny[dny.count - 1]))", klic: klic, ObsahKalendare.init)
+        if self[kalendar: m].chyba == nil { zapisy.removeAll { hotove.contains($0.klic) } }
     }
+    @Published var zapisy: [ZapisKalendare] = [] { didSet { if zapisy != oldValue, let d = try? JSONEncoder().encode(zapisy) { Uloziste.uloz("kalendar-zapisy", d) } } }
+    var jdeZapsatKalendar: Bool { umi.contains("kalendar_zapis") }
+    private var zapisuje = false
+    func zapis(_ z: ZapisKalendare, misto stary: String? = nil) {
+        if let s = stary { guard zapisy.first(where: { $0.klic == s })?.jdePrepsat == true else { hlaska = "Mezitím odešlo. Podívej se na událost znovu."; return }; zapisy.removeAll { $0.klic == s } }
+        zapisy.append(z)
+        Task { await odesliKalendar() }
+    }
+    func zahodZapis(_ z: ZapisKalendare) {
+        guard zapisy.first(where: { $0.klic == z.klic })?.jdePrepsat == true else { hlaska = "Už odchází, zahodit nejde."; return }
+        zapisy.removeAll { $0.klic == z.klic }
+    }
+    func odesliKalendar() async {
+        guard !zapisuje, spojeni != nil, jdeZapsatKalendar else { return }
+        zapisuje = true; defer { zapisuje = false }
+        let g = generace
+        var pozadi = UIBackgroundTaskIdentifier.invalid
+        pozadi = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(pozadi); pozadi = .invalid }
+        defer { if pozadi != .invalid { UIApplication.shared.endBackgroundTask(pozadi) } }
+        var odeslo = false
+        while let z = zapisy.first(where: { $0.stav == .ceka }) {
+            func nastav(_ s: ZapisKalendare.Stav) { if let i = zapisy.firstIndex(where: { $0.klic == z.klic }) { zapisy[i].stav = s } }
+            if let i = zapisy.firstIndex(where: { $0.klic == z.klic }) { zapisy[i].pokusu += 1 }
+            do { try await posli(z.metoda, z.cesta, z.telo); nastav(.odeslano); odeslo = true }
+            catch Chyba.neodeslo { if g == generace, let i = zapisy.firstIndex(where: { $0.klic == z.klic }) { zapisy[i].pokusu -= 1 }; break }
+            catch Chyba.sit, Chyba.klid, Chyba.pcSpi, Chyba.odhlaseno { break }
+            catch is CancellationError { break }
+            catch Chyba.konflikt(let t) { nastav(.odmitnuto(t ?? "Událost se mezitím změnila jinde.")) }
+            catch { nastav(.odmitnuto(error.localizedDescription)) }
+        }
+        guard odeslo, g == generace else { return }
+        for m in kalendare.keys { if let d = Cas.cti(m + "-01") { await obnovKalendar(d) } }
+    }
+    func platna(_ z: ZapisKalendare) -> Udalost? { kalendare.values.lazy.compactMap { $0.data?.udalosti.first(where: z.tyka) }.first }
+    func smazaneUdalosti() async throws -> [Udalost] { try await nacti("api/velin/kalendar/smazane", uloz: false).pole("udalosti").compactMap(Udalost.init) }
+    func vratUdalost(_ id: String, klic: String) async -> Bool {
+        guard await akce({ try await posli("POST", "api/velin/kalendar/\(id)/obnovit", ["klic": klic]) }) else { return false }
+        for m in kalendare.keys { if let d = Cas.cti(m + "-01") { await obnovKalendar(d) } }
+        return true
+    }
+    private static func ctiZapisy() -> [ZapisKalendare] { Uloziste.nacti("kalendar-zapisy").flatMap { try? JSONDecoder().decode([ZapisKalendare].self, from: $0.data) } ?? [] }
+
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
     func obnovUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
@@ -256,6 +305,7 @@ final class Velin: ObservableObject {
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
     }
     private func nactiFrontu() {
+        zapisy = Self.ctiZapisy()
         guard let u = Uloziste.nacti("fronta"), var f = try? JSONDecoder().decode([KOdeslani].self, from: u.data) else { return }
         let znaKlic = Uloziste.nacti("api/prehled").map { J(data: $0.data).texty("umi").contains("klic") } ?? false
         if !znaKlic { for i in f.indices where f[i].stav == .ceka && f[i].pokusu > 0 { f[i].stav = .nejiste } }
@@ -272,6 +322,7 @@ final class Velin: ObservableObject {
                     while !Task.isCancelled {
                         await self?.obnovPrehled()
                         await self?.odesli()
+                        await self?.odesliKalendar()
                         try? await Task.sleep(nanoseconds: 15_000_000_000)
                     }
                 }
@@ -549,17 +600,19 @@ final class Velin: ObservableObject {
         if let stare = spojeni { Task { _ = try? await stare.volej("POST", "api/odhlaseni", [:]) } }
         var f = frontaBezJistoty()
         if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo } }
-        vycisti(); fronta = f; spojeni = s; prihlasit = false; predvyplneno = nil
+        var k = zapisy
+        if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
+        vycisti(); fronta = f; zapisy = k; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
-        let s = spojeni, f = frontaBezJistoty()
+        let s = spojeni, f = frontaBezJistoty(), k = zapisy
         if volat, let s {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
         vycisti(); ukazPrihlaseni(po: 0.7)
-        if !volat { fronta = f }
+        if !volat { fronta = f; zapisy = k }
     }
     func ukazPrihlaseni(po: Double = 0) {
         let cekej = prihlasit ? max(po, 0.3) : po, g = generace
@@ -573,10 +626,10 @@ final class Velin: ObservableObject {
     private func vycisti() {
         generace += 1
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
-        spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
+        spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse()
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
-        zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
+        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }

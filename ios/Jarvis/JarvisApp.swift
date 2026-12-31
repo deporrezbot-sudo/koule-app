@@ -37,6 +37,7 @@ struct Koren: View {
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
             .tint(Barva.akcent).preferredColorScheme(vzhled.schema)
+            .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v, vzhled) }
     }
     private var zalozky: some View {
         TabView(selection: $v.zalozka) {
@@ -51,6 +52,22 @@ struct Koren: View {
     }
     @ViewBuilder private var hlas: some View {
         HlasView(v).environmentObject(v)
+    }
+}
+
+@MainActor
+enum OknoPotvrzeni {
+    private static var okno: UIWindow?
+    private static weak var predtim: UIWindow?
+    static func ukaz(_ o: Otazka?, _ v: Velin, _ vzhled: Vzhled) {
+        guard let o else { okno?.isHidden = true; okno = nil; predtim?.makeKey(); return }
+        guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        if okno == nil { predtim = s.keyWindow; predtim?.endEditing(true) }
+        let w = okno ?? UIWindow(windowScene: s)
+        w.windowLevel = .alert
+        w.overrideUserInterfaceStyle = vzhled == .svetly ? .light : vzhled == .tmavy ? .dark : .unspecified
+        w.rootViewController = UIHostingController(rootView: PotvrzeniUtraty(o: o, zOkna: true).zakryt(list: true).environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent))
+        okno = w; w.makeKeyAndVisible()
     }
 }
 

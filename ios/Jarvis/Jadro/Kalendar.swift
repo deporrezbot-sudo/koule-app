@@ -17,6 +17,8 @@ enum StavVydani: String {
 struct Udalost: Identifiable, Equatable {
     var id: String, nazev: String, od: Date, `do`: Date?, domena: String?, celyDen: Bool
     var druh: DruhKalendare, stranka: String?, video: String?, vydani: StavVydani?, trenink: String?, misto: String?, poznamka: String?, neovereno: Bool
+    var upravit: Bool, serie: String?, verze: String?, vyskyt: String?, opakovani: Opakovani?, pripomenuti: Int?
+    var zapis: String?
     init?(_ j: J) {
         guard let n = j.s("nazev"), let o = j.cas("od") else { return nil }
         od = o; `do` = j.cas("do"); domena = j.s("domena"); celyDen = j.b("cely_den") ?? false; id = j.s("id") ?? "\(n)-\(o.timeIntervalSince1970)"
@@ -27,6 +29,9 @@ struct Udalost: Identifiable, Equatable {
         let zavorka = " (podle opakování, neověřeno)"
         neovereno = j.b("neovereno") ?? n.hasSuffix(zavorka)
         nazev = n.hasSuffix(zavorka) ? String(n.dropLast(zavorka.count)) : n
+        serie = j.s("serie"); verze = j.s("verze"); vyskyt = j.s("vyskyt"); pripomenuti = j.i("pripomenuti")
+        opakovani = j.ma("opakovani") ? Opakovani(j.o("opakovani")) : nil
+        upravit = (j.b("upravit") ?? false) && serie != nil && verze != nil && druh != .ugc
     }
     var konec: String? { `do`.flatMap { d in celyDen ? (Cas.dnu(od: od, do: d) > 0 ? "do \(Cas.datum(d))" : nil) : "do \(Cas.hodiny(d))" } }
     func probehla(_ ted: Date) -> Bool { celyDen ? max(od, `do` ?? od) < Cas.kalendar.startOfDay(for: ted) : (`do` ?? od) < ted }
@@ -111,5 +116,97 @@ struct Osa: Equatable {
         prvni = bloky.map(\.od).min()! / 60; posledni = (bloky.map(\.do).max()! + 59) / 60
         if c.isDate(den, inSameDayAs: ted) { let h = min(ted) / 60; prvni = Swift.min(prvni, h); posledni = Swift.max(posledni, h + 1) }
         posledni = Swift.max(posledni, prvni + 2)
+    }
+}
+
+struct Opakovani: Equatable, Codable {
+    enum Kazdy: String, CaseIterable, Codable, Identifiable { case den, tyden, mesic, rok; var id: String { rawValue }
+        var nazev: String { switch self { case .den: return "Každý den"; case .tyden: return "Každý týden"; case .mesic: return "Každý měsíc"; case .rok: return "Každý rok" } } }
+    var kazdy: Kazdy, po = 1, konec: String?
+    init(_ k: Kazdy, konec: String? = nil) { kazdy = k; self.konec = konec }
+    init?(_ j: J) { guard let k = j.s("kazdy").flatMap(Kazdy.init) else { return nil }; kazdy = k; po = max(1, j.i("po") ?? 1); konec = j.s("konec") }
+    var telo: [String: Any] { ["kazdy": kazdy.rawValue, "po": po, "konec": konec ?? NSNull()] }
+    var popis: String {
+        let p = po == 1 ? kazdy.nazev : "Každé \(po) " + ["den": "dny", "tyden": "týdny", "mesic": "měsíce", "rok": "roky"][kazdy.rawValue]!
+        return p + (konec.flatMap(Cas.cti).map { " do \(Cas.datum($0))" } ?? "")
+    }
+}
+
+struct PoleUdalosti: Equatable, Codable {
+    var kalendar: String, nazev: String, od: Date, `do`: Date?, celyDen: Bool, misto = "", poznamka = "", opakovani: Opakovani?, pripomenuti: Int?
+    init(_ d: DruhKalendare, od: Date) { kalendar = d == .hokej ? "hokej" : "osobni"; nazev = ""; self.od = od; `do` = od.addingTimeInterval(3600); celyDen = false }
+    init(_ u: Udalost) { kalendar = u.druh.rawValue; nazev = u.nazev; od = u.od; `do` = u.do; celyDen = u.celyDen; misto = u.misto ?? ""; poznamka = u.poznamka ?? ""; opakovani = u.opakovani; pripomenuti = u.pripomenuti }
+    private static func bez(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var chyba: String? {
+        if Self.bez(nazev).isEmpty { return "Chybí název." }
+        if let d = `do`, celyDen ? Cas.dnu(od: od, do: d) < 0 : d < od { return "Konec je dřív než začátek." }
+        if let k = opakovani?.konec.flatMap(Cas.cti), Cas.dnu(od: od, do: k) < 0 { return "Opakování končí dřív, než událost začne." }
+        return nil
+    }
+    var telo: [String: Any] {
+        func c(_ d: Date) -> String { Cas.iso(celyDen ? Cas.kalendar.startOfDay(for: d) : d) }
+        func t(_ x: String) -> Any { let b = Self.bez(x); return b.isEmpty ? NSNull() : b }
+        return ["kalendar": kalendar, "nazev": Self.bez(nazev), "od": c(od), "do": `do`.map(c) ?? NSNull(), "cely_den": celyDen, "misto": t(misto), "poznamka": t(poznamka), "opakovani": opakovani?.telo ?? NSNull(), "pripomenuti": pripomenuti ?? NSNull()]
+    }
+}
+
+struct ZapisKalendare: Identifiable, Equatable, Codable {
+    enum Akce: String, Codable { case pridat, zmenit, smazat }
+    enum Stav: Equatable, Codable { case ceka, odeslano, odmitnuto(String) }
+    var klic = UUID().uuidString.lowercased()
+    var akce: Akce
+    var serie: String? = nil, verze: String? = nil, vyskyt: String? = nil
+    var vse = false
+    var pole: PoleUdalosti? = nil, puvodniOd: Date? = nil, stav = Stav.ceka, pokusu = 0
+    var id: String { klic }
+    var chyba: String? { if case .odmitnuto(let t) = stav { return t }; return nil }
+
+    static func pridat(_ p: PoleUdalosti) -> Self { Self(akce: .pridat, pole: p) }
+    static func zmenit(_ u: Udalost, _ p: PoleUdalosti, vse: Bool) -> Self { Self(akce: .zmenit, serie: u.serie, verze: u.verze, vyskyt: u.opakovani == nil ? nil : u.vyskyt, vse: vse, pole: p, puvodniOd: u.od) }
+    static func smazat(_ u: Udalost, vse: Bool) -> Self { Self(akce: .smazat, serie: u.serie, verze: u.verze, vyskyt: u.opakovani == nil ? nil : u.vyskyt, vse: vse, puvodniOd: u.od) }
+
+    var metoda: String { switch akce { case .pridat: return "POST"; case .zmenit: return "PUT"; case .smazat: return "DELETE" } }
+    var cesta: String { "api/velin/kalendar" + (serie.map { "/" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? $0) } ?? "") }
+    var telo: [String: Any] {
+        var t = pole?.telo ?? [:]
+        t["klic"] = klic
+        if let v = verze { t["verze"] = Int(v) ?? v }
+        if let v = vyskyt { t["vyskyt"] = v; t["rozsah"] = vse ? "vse" : "tato" }
+        return t
+    }
+    var jdePrepsat: Bool { chyba != nil || (stav == .ceka && pokusu == 0) }
+    func tyka(_ u: Udalost) -> Bool { serie != nil && u.serie == serie && (vyskyt == nil || vse || u.vyskyt == vyskyt) }
+}
+
+extension Udalost {
+    init(_ p: PoleUdalosti, zapis z: String) {
+        id = "zapis-" + z; nazev = ""; od = p.od; celyDen = false; druh = .osobni; neovereno = false; upravit = false; zapis = z
+        prepis(p, posun: nil)
+    }
+    mutating func prepis(_ p: PoleUdalosti, posun: TimeInterval?) {
+        nazev = p.nazev.trimmingCharacters(in: .whitespacesAndNewlines); celyDen = p.celyDen; misto = p.misto.isEmpty ? nil : p.misto; poznamka = p.poznamka.isEmpty ? nil : p.poznamka
+        od = posun.map { od.addingTimeInterval($0) } ?? p.od
+        `do` = p.do.map { od.addingTimeInterval($0.timeIntervalSince(p.od)) }
+        druh = DruhKalendare(rawValue: p.kalendar) ?? .osobni; opakovani = p.opakovani; pripomenuti = p.pripomenuti
+    }
+}
+
+extension ObsahKalendare {
+    func sFrontou(_ f: [ZapisKalendare]) -> ObsahKalendare {
+        var n = self
+        for z in f where z.chyba == nil {
+            switch z.akce {
+            case .pridat: if let p = z.pole { n.udalosti.append(Udalost(p, zapis: z.klic)) }
+            case .smazat: n.udalosti.removeAll(where: z.tyka)
+            case .zmenit:
+                guard let p = z.pole else { continue }
+                for i in n.udalosti.indices where z.tyka(n.udalosti[i]) {
+                    n.udalosti[i].prepis(p, posun: z.vse && z.vyskyt != nil ? p.od.timeIntervalSince(z.puvodniOd ?? p.od) : nil)
+                    n.udalosti[i].zapis = z.klic; n.udalosti[i].upravit = false
+                }
+            }
+        }
+        n.udalosti.sort { ($0.od, $0.id) < ($1.od, $1.id) }
+        return n
     }
 }

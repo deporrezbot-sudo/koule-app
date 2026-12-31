@@ -7,11 +7,13 @@ struct KalendarView: View {
     @Environment(\.dynamicTypeSize) private var pismo
     @State private var den = Date.distantPast
     @State private var otevrena: Udalost?
+    @State private var uprava: UpravaUdalosti.Co?
+    @State private var smazane = false
     static var otevri: String?
 
     private var vyber: DruhKalendare? { DruhKalendare(rawValue: vyberUlozeny) }
     private var dnes: Date { Cas.kalendar.startOfDay(for: v.ted()) }
-    private var zdroj: Zdroj<ObsahKalendare> { v[kalendar: Mrizka.klic(den)] }
+    private var zdroj: Zdroj<ObsahKalendare> { var z = v[kalendar: Mrizka.klic(den)]; z.data = z.data?.sFrontou(v.zapisy); return z }
 
     var body: some View {
         ScrollView {
@@ -31,7 +33,17 @@ struct KalendarView: View {
         }
         .background(Barva.pozadi)
         .navigationTitle("Kalendář").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { if den != dnes { Button("Dnes") { zmen(dnes) } } } }
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if den != dnes { Button("Dnes") { zmen(dnes) } }
+                if v.jdeZapsatKalendar {
+                    Menu { Button("Smazané události", systemImage: "trash") { smazane = true } } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Další")
+                    Button { uprava = .nova(vyber == .hokej ? .hokej : .osobni, novyCas) } label: { Image(systemName: "plus") }.accessibilityLabel("Přidat událost")
+                }
+            }
+        }
+        .sheet(item: $uprava) { UpravaUdalosti($0).zakryt(list: true) }
+        .sheet(isPresented: $smazane) { SmazaneUdalosti().zakryt(list: true) }
         .refreshable { await v.obnovKalendar(den) }
         .task(id: Mrizka.klic(den)) {
             guard den != .distantPast else { return }
@@ -39,9 +51,14 @@ struct KalendarView: View {
         }
         .onAppear { if den == .distantPast { den = dnes } }
         .sheet(item: $otevrena) { DetailUdalosti(u: $0).zakryt(list: true) }
-        .onChange(of: zdroj.kdy) { if let i = Self.otevri, let u = zdroj.data?.udalosti.first(where: { $0.id == i }) { Self.otevri = nil; otevrena = u } }
+        .onChange(of: zdroj.kdy) { if Self.otevri == "nova" { Self.otevri = nil; uprava = .nova(.osobni, novyCas) }
+            if let i = Self.otevri, let u = zdroj.data?.udalosti.first(where: { $0.id == i }) { Self.otevri = nil; otevrena = u } }
     }
 
+    private var novyCas: Date {
+        let h = den == dnes ? min(Cas.kalendar.component(.hour, from: v.ted()) + 1, 23) : 17
+        return Cas.kalendar.date(bySettingHour: h, minute: 0, second: 0, of: den) ?? den
+    }
     private func zmen(_ d: Date) { withAnimation(.easeInOut(duration: 0.2)) { den = d } }
     private func posun(_ n: Int) { zmen(Mrizka.posun(den, o: n, tyden: tyden, ted: v.ted())) }
 
@@ -105,6 +122,7 @@ struct KalendarView: View {
             if let k = zdroj.kdy {
                 if zdroj.pcSpi { StaraData(kdy: k, pcSpi: true) } else if zdroj.chyba != nil || (v.zkuseno && !v.spojeno) { StaraData(kdy: k) }
             }
+            OdmitnuteZapisy()
             let vyhrady = d.vyhrady(vyber)
             if tyden { ForEach(Mrizka.tyden(den), id: \.self) { x in nadpis(x); seznam(d.dne(x, vyber), x, vyhrady.isEmpty) } }
             else { nadpis(den); denni(d.dne(den, vyber), vyhrady.isEmpty) }
@@ -137,6 +155,7 @@ struct KalendarView: View {
                     let p = [x.konec, x.stranka, x.trenink, x.misto].compactMap { $0 }
                     if !p.isEmpty { Text(p.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
                     if x.neovereno { StitekNeovereno() }
+                    if x.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(Barva.pozor) }
                 }
             }
             Spacer(minLength: 4)
@@ -193,6 +212,7 @@ private struct OsaDne: View {
                     Text(([Cas.hodiny(u.od)] + [b.sloupcu < 3 ? u.stranka ?? u.trenink : nil, b.sloupcu < 2 ? u.misto : nil].compactMap { $0 }).joined(separator: " · ")).lineLimit(1)
                 }.font(.caption2).foregroundStyle(Barva.slabsi)
                 if u.neovereno, b.do - b.od >= 45 { StitekNeovereno() }
+                if u.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Barva.pozor).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }
@@ -206,6 +226,9 @@ private struct DetailUdalosti: View {
     let u: Udalost
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
+    @State private var uprava: UpravaUdalosti.Co?
+    @State private var smazat = false
+    private var zapis: ZapisKalendare? { u.zapis.flatMap { k in v.zapisy.first { $0.klic == k } } }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -218,13 +241,33 @@ private struct DetailUdalosti: View {
                     if let p = u.poznamka { Label(Cesky.nelamat(p), systemImage: "text.alignleft") }
                     if let s = u.vydani(v.ted()) { Label(s.slovo.prefix(1).uppercased() + s.slovo.dropFirst(), systemImage: s.znak).foregroundStyle(s.barva) }
                     if u.neovereno { Label("Neověřeno: termín je odhad podle opakování, nikdo ho nepotvrdil.", systemImage: "questionmark.circle").foregroundStyle(Barva.pozor) }
+                    if let o = u.opakovani { Label(o.popis, systemImage: "repeat") }
+                    if let m = u.pripomenuti { Label("Připomenout: " + UpravaUdalosti.predem(m).lowercased(), systemImage: "bell") }
                     Label(u.druh.nazev, systemImage: "circle.fill").foregroundStyle(Barva.kalendare(u.druh))
+                    if let z = zapis {
+                        Label("Čeká na odeslání, zatím je to jen v telefonu.", systemImage: "clock.arrow.circlepath").foregroundStyle(Barva.pozor)
+                        if z.jdePrepsat {
+                            Button("Upravit") { uprava = .zapis(z) }.buttonStyle(Tlacitko(siroke: true))
+                            Button("Zahodit změnu", role: .destructive) { v.zahodZapis(z); zavri() }.buttonStyle(Tlacitko(siroke: true))
+                        }
+                    } else if u.upravit, v.jdeZapsatKalendar {
+                        Button("Upravit") { uprava = .udalost(u) }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                        Button("Smazat", role: .destructive) { smazat = true }.buttonStyle(Tlacitko(siroke: true))
+                            .confirmationDialog("Smazat událost?", isPresented: $smazat, titleVisibility: .visible) {
+                                if u.opakovani != nil { Button("Smazat jen tuhle", role: .destructive) { smaz(false) }; Button("Smazat všechny", role: .destructive) { smaz(true) } }
+                                else { Button("Smazat", role: .destructive) { smaz(true) } }
+                                Button("Zpět", role: .cancel) {}
+                            } message: { Text("Vrátit ji jde 30 dní v nabídce Smazané události.") }
+                    }
                 }
                 .foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
             .background(Barva.list).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Hotovo") { zavri() } } }
         }.presentationDetents([.medium, .large])
+        .sheet(item: $uprava) { UpravaUdalosti($0, hotovo: { zavri() }).zakryt(list: true) }
+        .onChange(of: v.zavriListy) { zavri() }
     }
+    private func smaz(_ vse: Bool) { v.zapis(.smazat(u, vse: vse)); zavri() }
     private var kdy: String {
         let d = Cas.den(u.od, v.ted()), k = abs(Cas.dnu(od: v.ted(), do: u.od)) <= 1 ? "\(d) \(Cas.datum(u.od))" : d
         return ([k, u.celyDen ? "celý den" : Cas.hodiny(u.od)] + [u.konec].compactMap { $0 }).joined(separator: " · ")

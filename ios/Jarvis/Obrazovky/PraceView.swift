@@ -247,6 +247,7 @@ private struct NahledOtazky: View {
 
 struct PotvrzeniUtraty: View {
     let o: Otazka
+    var zOkna = false
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
     @State private var posila = false
@@ -254,7 +255,8 @@ struct PotvrzeniUtraty: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Nejvýš \(o.castka ?? "")").font(.largeTitle.weight(.bold))
+                    if zOkna { Text("V okně na PC někdo klikl na schválení. Platí až po tvém Face ID tady.").font(.subheadline).foregroundStyle(Barva.slabsi) }
+                    Text(o.zkouska ? "Zkouška, nic se neutratí" : "Nejvýš \(o.castka ?? "")").font(.largeTitle.weight(.bold))
                     Karta { VStack(alignment: .leading, spacing: 12) {
                         radek("Na co", o.ucel ?? "")
                         if let a = o.proAgenta { radek("Kdo utratí", Cesky.jmeno(a)) }
@@ -266,12 +268,13 @@ struct PotvrzeniUtraty: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                 if let p = proc { Text(p).font(.footnote).foregroundStyle(Barva.pozor).multilineTextAlignment(.center) }
-                Button { posila = true; Task { await v.schval(o); posila = false; zavri() } } label: { Label("Schválit \(o.castka ?? "")", systemImage: "faceid").frame(maxWidth: .infinity) }
+                Button { posila = true; Task { await v.schval(o); posila = false; if !zOkna { zavri() } } } label: { Label("Schválit \(o.castka ?? "")", systemImage: "faceid").frame(maxWidth: .infinity) }
                     .buttonStyle(Tlacitko(hlavni: true, vyska: 52)).disabled(posila || !v.spojeno || o.vyprsela(v.ted()))
+                if zOkna { Button("Zamítnout") { posila = true; Task { await v.zamitni(o, ""); posila = false } }.buttonStyle(Tlacitko(siroke: true)).disabled(posila || !v.spojeno) }
                 }.padding(20).background(Barva.list)
             }
             .background(Barva.list).navigationTitle("Schválit útratu").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zpět") { zavri() }.disabled(posila) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(zOkna ? "Později" : "Zpět") { if zOkna { v.odlozenaPotvrzeni[o.id] = o.cekaNaTelefon } else { zavri() } }.disabled(posila) } }
         }
         .onChange(of: v.zavriListy) { if !posila { zavri() } }
         .interactiveDismissDisabled(posila)

@@ -60,7 +60,7 @@ struct Zdravi {
 }
 
 struct Otazka: Identifiable, Equatable {
-    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?, vystupId: String?
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?, vystupId: String?, cekaNaTelefon: Date?, zkouska: Bool
     init?(_ j: J) {
         guard let i = j.i("id"), let t = j.s("text") else { return nil }
         id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = (j.d["kredity"] as? NSNumber)?.doubleValue ?? j.s("kredity").flatMap(Double.init); ucel = j.s("ucel")
@@ -68,9 +68,10 @@ struct Otazka: Identifiable, Equatable {
         proAgenta = j.s("pro_agenta").flatMap { $0.isEmpty ? nil : $0 }
         platiDo = j.cas("plati_do"); vystupId = j.s("vystup_id")
         oKreditech = j.ma("kredity")
+        cekaNaTelefon = j.cas("ceka_na_telefon"); zkouska = j.b("zkouska") ?? false
         vOkne = (j.b("jen_v_okne") ?? false) || oKreditech
         kPodpisu = nil
-        if let v = j.s("k_podpisu"), let k = kredity, k > 0, let u = ucel, !u.isEmpty, platiDo != nil {
+        if let v = j.s("k_podpisu"), let k = kredity, k > 0 || (k == 0 && zkouska), let u = ucel, !u.isEmpty, platiDo != nil {
             let c = v.components(separatedBy: "|")
             if c.count == 5, c[0] == "jarvis-kredity-v1", Int(c[1]) == i, Double(c[2]) == k, c[3] == j.s("plati_do"), !c[4].isEmpty { kPodpisu = v }
         }
