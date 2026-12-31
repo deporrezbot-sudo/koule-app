@@ -116,7 +116,7 @@ struct DilDnes: View {
     private func zaKolik(_ x: Udalost) -> String? {
         let s = x.od.timeIntervalSince(v.ted())
         guard !x.celyDen, s > 0, Cas.dnu(od: v.ted(), do: x.od) == 0 else { return nil }
-        return s < 7200 ? "za \(max(1, Int(s / 60))) min" : "za \(Int(s / 3600)) h"
+        return s < 7200 ? "za \(max(1, Int(s / 60))) min" : "za \(Int((s / 3600).rounded())) h"
     }
     private func cas(_ x: Udalost) -> String { (Cas.dnu(od: v.ted(), do: x.od) == 1 ? "zítra " : "") + (x.celyDen ? "celý den" : Cas.hodiny(x.od)) }
     static func udalosti(_ v: Velin) -> [Udalost] {

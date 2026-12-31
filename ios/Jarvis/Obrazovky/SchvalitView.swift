@@ -32,7 +32,7 @@ struct SchvalitView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if tmave { Color.black.ignoresSafeArea() } else { Pozadi() }
-            if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; zahlavi = max(zahlavi, $0) } }
+            if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
         .environment(\.colorScheme, tmave ? .dark : .light)
@@ -114,7 +114,7 @@ struct SchvalitView: View {
             Spacer()
             if !v.zkuseno && !v.spojeno { ProgressView() }
             else if !v.spojeno { Prazdno(znak: "wifi.slash", text: "Bez spojení nevím, jestli něco čeká") }
-            else if v.vOkne > 0 { Prazdno(znak: "desktopcomputer", text: "Tady máš hotovo", pod: "Jen v okně na PC \((2...4).contains(v.vOkne) ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "věc", "věci", "věcí")).") }
+            else if v.vOkne > 0 { Prazdno(znak: "desktopcomputer", text: v.rozhodnuti.isEmpty && v.zadosti.isEmpty ? "Tady máš hotovo" : "Nic dalšího tu nečeká", pod: "Jen v okně na PC \((2...4).contains(v.vOkne) ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "věc", "věci", "věcí")).") }
             else if !v.vOkneZname { Prazdno(znak: "checkmark.circle", text: "Tady nic nečeká", pod: "Kolik věcí čeká v okně na PC, teď nevím.") }
             else if !v.rozhodnuti.isEmpty || !v.zadosti.isEmpty { Prazdno(znak: "tray", text: "Nic dalšího nečeká") }
             else { Prazdno(znak: "checkmark.circle", text: "Máš hotovo") }

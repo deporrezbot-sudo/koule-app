@@ -14,7 +14,8 @@ struct PrehledView: View {
         if let u = uprava {
             UpravaDnes(dily: Binding(get: { uprava ?? u }, set: { uprava = $0 }), sloupcu: sloupcu,
                        hotovo: { let d = uprava ?? u; if d != zacatek { v.ulozDnes(Rozlozeni.kUlozeni(d, zacatek: zacatek, puvodni: v.dnes.rozlozeni, domeny: v.domeny)) }; withAnimation(.snappy) { uprava = nil } },
-                       vychozi: { v.ulozDnes(nil); withAnimation(.snappy) { uprava = nil } })
+                       vychozi: { v.ulozDnes(nil); withAnimation(.snappy) { uprava = nil } },
+                       zrus: { withAnimation(.snappy) { uprava = nil } })
                 .transition(.opacity).onChange(of: v.zavriListy) { uprava = nil }.task { await v.obnovPracovniky() }
         } else { obrazovka.transition(.opacity) }
     }
@@ -131,7 +132,7 @@ struct PrehledView: View {
 
 struct UpravaDnes: View {
     @Binding var dily: [Dil]
-    let sloupcu: Int, hotovo: () -> Void, vychozi: () -> Void
+    let sloupcu: Int, hotovo: () -> Void, vychozi: () -> Void, zrus: () -> Void
     @EnvironmentObject var v: Velin
     @State private var tazeny: String?
     @State private var vybrany: String?
@@ -141,6 +142,8 @@ struct UpravaDnes: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
+                Button("Zrušit", action: zrus).buttonStyle(Textove())
+                Spacer()
                 Button { ptaSe = true } label: { Label("Výchozí", systemImage: "arrow.uturn.backward") }.buttonStyle(Textove())
                 Spacer()
                 Button("Hotovo", action: hotovo).buttonStyle(Tlacitko(hlavni: true, vyska: 44))
