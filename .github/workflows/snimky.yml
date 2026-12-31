@@ -19,10 +19,12 @@ jobs:
       - name: Konfigurace
         env:
           SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
+          LOGA_TXZ: ${{ secrets.LOGA_TXZ }}
           SNIMKY_TGZ: ${{ secrets.SNIMKY_TGZ }}
         run: |
           [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
+          [ -z "$LOGA_TXZ" ] || printf '%s' "$LOGA_TXZ" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           printf '%s' "$SNIMKY_TGZ" | base64 --decode | tar -x -f - -C ios/Jarvis
       - run: brew install xcodegen >/dev/null
       - name: Build pro simulátor

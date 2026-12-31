@@ -8,4 +8,7 @@ enum Soukrome {
     static let klicPise = ""
     static let jmena: [String: String] = [:]
     static let znaky: [String: String] = [:]
+    static let kratce: [String: String] = [:]
+    static let loga: [String: [String]] = [:]
+    static let znacky: [String: String] = [:]
 }

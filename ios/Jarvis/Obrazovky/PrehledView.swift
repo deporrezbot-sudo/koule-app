@@ -4,6 +4,7 @@ struct PrehledView: View {
     @EnvironmentObject var v: Velin
     @State private var cesta = NavigationPath()
     @State private var vystup: Vystup?
+    @Environment(\.dynamicTypeSize) private var pismo
     @State private var odemcena: Int?
 
     var body: some View {
@@ -15,11 +16,11 @@ struct PrehledView: View {
                         if let d = PlatnostPodpisu.zbyva(v.ted()), d <= 2 {
                             Karta { Label(d < 0 ? "Podpis appky vypršel" : d == 0 ? "Appka dnes přestane jít otevřít. Je potřeba ji obnovit." : "Appku je potřeba obnovit do \(Cesky.pocet(d, "dne", "dnů", "dnů")).", systemImage: "calendar.badge.exclamationmark").font(.subheadline).foregroundStyle(Barva.pozor) }
                         }
+                        karty
                         cekaNaTebe
                         platby
-                        karty
-                        vyuziti
                         dalsi
+                        vyuziti
                     }
                     .padding(.horizontal, 16).padding(.bottom, 24)
                 }
@@ -117,15 +118,11 @@ struct PrehledView: View {
         let vse = v.zdravi.data?.domeny ?? []
         let serazene = s.problemy.compactMap { id in vse.first { $0.id == id } } + vse.filter { d in !s.problemy.contains(d.id) }
         if !serazene.isEmpty {
-            Karta {
-                VStack(spacing: 12) {
-                    ForEach(serazene) { d in
-                        NavigationLink(value: d.id) { RadekDomeny(d: d, s: v.stav(d), ted: ted) }.buttonStyle(.plain)
-                        if d.id != serazene.last?.id { Cara() }
-                    }
-                }
-            }
+            mrizka { ForEach(serazene) { d in NavigationLink(value: d.id) { DlazdiceDomeny(d: d, s: v.stav(d), ted: ted, ziva: v.spojeno) }.buttonStyle(.plain) } }
         }
+    }
+    private func mrizka<O: View>(@ViewBuilder _ o: () -> O) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: pismo.isAccessibilitySize ? 2 : pismo > .xLarge ? 4 : 5), spacing: 8, content: o)
     }
     @ViewBuilder private var vyuziti: some View {
         if !v.vyuziti.isEmpty {
@@ -145,14 +142,7 @@ struct PrehledView: View {
         }
     }
     private var dalsi: some View {
-        Karta {
-            VStack(spacing: 12) {
-                ForEach(Sekce.allCases) { s in
-                    NavigationLink(value: s) { radek(s.znak, Barva.akcent, s.nazev) }.buttonStyle(.plain)
-                    if s != Sekce.allCases.last { Cara() }
-                }
-            }
-        }
+        mrizka { ForEach(Sekce.allCases) { s in NavigationLink(value: s) { Dlazdice(nazev: s.kratce) { Ikona(znak: s.znak).scaleEffect(40 / 36) } }.buttonStyle(.plain).accessibilityLabel(s.nazev) } }
     }
 }
 
@@ -160,32 +150,72 @@ enum Sekce: String, CaseIterable, Identifiable, Hashable {
     case kalendar, email, rutiny, ucty
     var id: String { rawValue }
     var nazev: String { switch self { case .kalendar: return "Kalendář"; case .email: return "Emaily k odpovědi"; case .rutiny: return "Rutiny"; case .ucty: return "Účty" } }
+    var kratce: String { self == .email ? "Emaily" : nazev }
     var znak: String { switch self { case .kalendar: return "calendar"; case .email: return "envelope"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard" } }
     @MainActor @ViewBuilder var obrazovka: some View { switch self { case .kalendar: KalendarView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView() } }
 }
 
-struct RadekDomeny: View {
-    let d: Domena, s: StavKarty, ted: Date
-    @Environment(\.dynamicTypeSize) private var pismo
+struct Dlazdice<O: View>: View {
+    let nazev: String
+    @ViewBuilder var obraz: O
     var body: some View {
-        let t = d.ztisena(ted)
-        HStack(alignment: .center, spacing: 12) {
-            Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.plna(s))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(d.nazev).font(.body.weight(.medium))
-                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(pismo.isAccessibilitySize ? 5 : 3).multilineTextAlignment(.leading)
-                if let c = casKarty(d, s, ted) { Text(c).font(.caption).foregroundStyle(Barva.slabsi) }
+        VStack(spacing: 5) {
+            obraz.frame(width: 40, height: 40)
+            Text(nazev).font(.caption2.weight(.medium)).foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.vertical, 9).padding(.horizontal, 3).frame(maxWidth: .infinity)
+        .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
+    }
+}
+struct DlazdiceDomeny: View {
+    let d: Domena, s: StavKarty, ted: Date, ziva: Bool
+    var body: some View {
+        let t = d.ztisena(ted), zle = ziva && !t && s != .ok
+        Dlazdice(nazev: Soukrome.kratce[d.id] ?? d.nazev) { LogoDomeny(id: d.id, znak: d.znak) }
+            .overlay(alignment: .topTrailing) {
+                Group {
+                    if t { Image(systemName: "bell.slash.fill").foregroundStyle(Barva.nevim) }
+                    else if s == .ok { Circle().fill(Barva.ok).frame(width: 9, height: 9).padding(3) }
+                    else { Image(systemName: s.znak).foregroundStyle(Barva.stavu(s)) }
+                }.font(.system(size: 15, weight: .bold)).background(Barva.plocha, in: Circle()).padding(4)
             }
-            Spacer(minLength: 0)
-            Image(systemName: t ? "bell.slash.fill" : s.znak).font(.footnote).foregroundStyle(t ? Barva.nevim : Barva.stavu(s))
-            Sipka()
-        }.contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityValue(s.slovo)
+            .overlay { if zle { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Barva.plna(s), lineWidth: 2.5) } }
+            .accessibilityElement(children: .ignore).accessibilityLabel(d.nazev).accessibilityAddTraits(.isButton)
+            .accessibilityValue((t ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(d, s, ted)))
+    }
+}
+struct LogoDomeny: View {
+    let id: String, znak: String
+    private static var nactene: [String: UIImage] = [:]
+    private static func obrazek(_ n: String) -> UIImage? {
+        if let o = nactene[n] { return o }
+        let o = ["webp", "png"].lazy.compactMap { Bundle.main.path(forResource: n, ofType: $0) }.first.flatMap(UIImage.init(contentsOfFile:))
+        nactene[n] = o
+        return o
+    }
+    var body: some View {
+        let jmena = Soukrome.loga[id] ?? [], loga = jmena.compactMap(Self.obrazek)
+        ZStack {
+            if jmena == ["jarvis"] { Znacka().scaleEffect(1.5) }
+            else if loga.count == 2 {
+                ForEach(0..<2, id: \.self) { i in
+                    Image(uiImage: loga[i]).resizable().scaledToFill().frame(width: 27, height: 27).clipShape(Circle()).overlay { Circle().stroke(Barva.plocha, lineWidth: 1.5) }.offset(x: i == 0 ? -7 : 7, y: i == 0 ? -6 : 6)
+                }
+            }
+            else if let o = loga.first { Image(uiImage: o).resizable().scaledToFit() }
+            else { Ikona(znak: znak).scaleEffect(40 / 36) }
+        }
+        .frame(width: 40, height: 40)
+        .overlay(alignment: .bottomLeading) {
+            if !loga.isEmpty, let z = Soukrome.znacky[id] {
+                Image(systemName: z).font(.system(size: 9, weight: .bold)).foregroundStyle(Barva.naBarve).frame(width: 17, height: 17).background(Barva.akcent, in: Circle()).overlay { Circle().stroke(Barva.plocha, lineWidth: 1.5) }.offset(x: -4, y: 3)
+            }
+        }.accessibilityHidden(true)
     }
 }
 extension Domena {
     var znak: String { Soukrome.znaky[id] ?? "square.grid.2x2.fill" }
 }
-func casKarty(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String? { s == .nevim && d.stav != .nevim ? nil : d.dataZ.map { "stav \(Cas.stari($0, ted))" } }
 func duvod(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String {
     if s == .nevim, d.stav != .nevim { return "Nevím, naposledy " + (d.dataZ.map { Cas.stari($0, ted) } ?? "neznámo kdy") }
     return Cesky.nelamat(d.duvod.isEmpty ? s.slovo : d.duvod)
