@@ -89,12 +89,32 @@ struct KartaTelefonu: View {
             if let k = t.kod { Text("Na něm musí být stejný kontrolní kód: ").font(.footnote).foregroundColor(Barva.slabsi) + Text(k).font(.footnote.monospaced().weight(.bold)) }
             Text("Když jsi ho nepřihlašoval ty, odmítni ho.").font(.footnote).foregroundStyle(Barva.slabsi)
             HStack(spacing: 10) {
-                Button("Odmítnout") { spust { await v.odmitni(t) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                Button("Odmítnout") { spust { await v.odmitni(t) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(v.obnova != nil)
                 Button("Potvrdit") { spust { await v.potvrd(t) } }.buttonStyle(Tlacitko(siroke: true))
             }.disabled(bezi || !v.spojeno)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }
     private func spust(_ p: @escaping () async -> Void) { bezi = true; Task { await p(); bezi = false } }
+}
+
+struct KartaObnovy: View {
+    @EnvironmentObject var v: Velin
+    let x: Obnova
+    @State private var bezi = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if v.smiKredity {
+                Label("Telefon \(x.nazev) má převzít schvalování kreditů", systemImage: "exclamationmark.shield.fill").font(.headline).foregroundStyle(Barva.chyba)
+                Text((kdy.map { "Stane se to \($0)." } ?? "Lhůta 24 hodin ještě nezačala.") + " Nejsi to ty? Zruš to.").font(.subheadline)
+                if x.kPodpisu != nil { Button("Zrušit předání") { bezi = true; Task { await v.zrusObnovu(x); bezi = false } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(bezi || !v.spojeno) }
+                else { Text("Zrušit to jde v okně na PC.").font(.footnote).foregroundStyle(Barva.slabsi) }
+            } else {
+                Label("Schvalování kreditů se předává", systemImage: "hourglass").font(.headline)
+                Text("Telefon \(x.nazev) ho dostane \(kdy ?? "24 hodin po prvním upozornění").").font(.subheadline)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
+    }
+    private var kdy: String? { x.konec.map { Cas.kdy($0, v.ted()) } }
 }
 
 struct NastaveniView: View {
@@ -128,6 +148,7 @@ struct NastaveniView: View {
                     Button("Přihlásit znovu") { v.ukazPrihlaseni() }
                     Button("Odhlásit telefon", role: .destructive) { odhlasit = true }
                 } header: { hl("Připojení") }
+                if let x = v.obnova { Section { KartaObnovy(x: x) } }
                 if !v.cekajiciTelefony.isEmpty { Section { ForEach(v.cekajiciTelefony) { KartaTelefonu(t: $0) } } header: { hl("Čeká na potvrzení") } }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
             }

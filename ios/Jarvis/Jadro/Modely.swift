@@ -41,6 +41,16 @@ struct Telefon: Identifiable, Equatable {
     var kod: String? { kPodpisu.map(Self.kod) }
 }
 
+struct Obnova: Equatable {
+    var id: String, zarizeni: String?, nazev: String, konec: Date?, kPodpisu: String?
+    init?(_ j: J) {
+        guard let i = j.s("id") else { return nil }
+        id = i; zarizeni = j.s("zarizeni"); nazev = j.s("nazev") ?? "jiný telefon"; konec = j.cas("konec")
+        let v = "jarvis-obnova-zrusit-v1|\(i)|\(j.s("spusteno") ?? "")"
+        kPodpisu = Int(i) != nil && j.cas("spusteno") != nil && j.s("k_podpisu") == v ? v : nil
+    }
+}
+
 enum StavKarty: String, Codable {
     case ok, pozor, chyba, nevim
     init(_ t: String?) { self = StavKarty(rawValue: (t ?? "").lowercased()) ?? .nevim }

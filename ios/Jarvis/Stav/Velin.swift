@@ -88,6 +88,7 @@ final class Velin: ObservableObject {
     @Published var smiKredity = false
     @Published var cekamNaPotvrzeni = false
     @Published var telefony: [Telefon] = []
+    @Published var obnova: Obnova?
     var cekajiciTelefony: [Telefon] { smiKredity ? telefony.filter { $0.ceka && $0.kPodpisu != nil } : [] }
     @Published var duvodOdhlaseni: String?
     @Published var prehledKdy: Date?
@@ -226,6 +227,7 @@ final class Velin: ObservableObject {
         smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false; faceIdZmena = smiKredity && KlicSchvaleni.zmeneno
         cekamNaPotvrzeni = !smiKredity && (j.o("zarizeni").b("ceka_na_potvrzeni") ?? false)
         let tel = j.pole("telefony").compactMap(Telefon.init); if tel != telefony { telefony = tel }
+        let ob = j.ma("obnova") ? Obnova(j.o("obnova")) : nil; if ob != obnova { obnova = ob }
     }
     private func prevezmiPokyny(_ j: J) {
         let n = j.ma("pokyny") ? j.pole("pokyny").compactMap(Pokyn.init) : nil
@@ -532,7 +534,7 @@ final class Velin: ObservableObject {
         case "agent" where !j.o("agent").d.isEmpty: zmenaAgenta(j.o("agent"))
         case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
         case "prubehy": if let a = j.s("agent")?.lowercased() { prubehyVse[a] = j.pole("prubehy").compactMap(Prubeh.init) }
-        case "telefony": brzy("prehled") { [weak self] in await self?.obnovPrehled() }
+        case "telefony", "obnova": brzy("prehled") { [weak self] in await self?.obnovPrehled() }
         case "pokyny" where j.ma("pokyny"): prevezmiPokyny(j)
         case "ucty" where j.ma("ucty"): vyuziti = j.pole("ucty").compactMap(Vyuziti.init)
         case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
@@ -660,6 +662,18 @@ final class Velin: ObservableObject {
             if await akce({ try await posli("POST", "api/telefony/\(cast(t.id))/potvrdit", ["podpis": p]) }) { hlaska = "\(t.nazev) teď smí schvalovat kredity." }
             await obnovPrehled()
         case .zruseno: hlaska = "Nepotvrzeno."
+        case .chyba(let e): hlaska = e
+        }
+    }
+    func zrusObnovu(_ x: Obnova) async {
+        guard smiKredity, let veta = x.kPodpisu else { return }
+        let g = generace
+        switch await KlicSchvaleni.podepis(veta, "Zrušit předání schvalování kreditů") {
+        case .podpis(let p):
+            guard g == generace, obnova?.id == x.id else { hlaska = "Předání se mezitím změnilo. Podívej se na něj znovu."; return }
+            if await akce({ try await posli("POST", "api/obnova/zrusit", ["podpis": p]) }) { hlaska = "Zrušeno, kredity schvaluje dál tenhle telefon." }
+            await obnovPrehled()
+        case .zruseno: hlaska = "Předání pořád běží, nezrušil jsi ho."
         case .chyba(let e): hlaska = e
         }
     }
@@ -820,7 +834,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse(nechat: nechat)
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil

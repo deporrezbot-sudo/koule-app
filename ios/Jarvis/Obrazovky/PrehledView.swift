@@ -26,6 +26,7 @@ struct PrehledView: View {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     VStack(spacing: 14) {
                         hlavicka
+                        if let x = v.obnova { Karta { KartaObnovy(x: x) } }
                         ForEach(v.cekajiciTelefony) { t in Karta { KartaTelefonu(t: t) } }
                         mozaika
                         Button { zacniUpravu(nil) } label: { Label("Upravit", systemImage: "square.grid.2x2") }.buttonStyle(Textove()).font(.footnote).foregroundStyle(Barva.slabsi)
