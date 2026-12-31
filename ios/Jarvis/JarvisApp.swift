@@ -19,7 +19,7 @@ struct JarvisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Koren().environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek).environmentObject(cesty)
+            koren.environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek).environmentObject(cesty)
                 .onOpenURL { velin.otevri($0) }
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {
@@ -30,6 +30,12 @@ struct JarvisApp: App {
                     }
                 }
         }
+    }
+}
+
+extension JarvisApp {
+    @ViewBuilder private var koren: some View {
+        Koren()
     }
 }
 

@@ -26,3 +26,9 @@ enum Klicenka {
         SecItemDelete(q as CFDictionary)
     }
 }
+
+extension Klicenka {
+    static func ulozWidget(_ s: StavWidgetu) { if let d = try? JSONEncoder().encode(s) { uloz(String(decoding: d, as: UTF8.self), "widget") } }
+    static func stavWidgetu() -> StavWidgetu? { nacti("widget").flatMap { try? JSONDecoder().decode(StavWidgetu.self, from: Data($0.utf8)) } }
+    static func smazWidget() { smaz("widget") }
+}

@@ -201,6 +201,7 @@ final class Velin: ObservableObject {
         }
         await napln(\.zdravi, "api/velin/zdravi", Zdravi.init)
         if oblastiKdy.map({ ted().timeIntervalSince($0) > 60 }) ?? true { oblastiKdy = ted(); await obnovOblasti() }
+        Widgety.obnov(self)
     }
     private var oblastiKdy: Date?
     private func prevezmi(_ j: J) {
@@ -497,7 +498,7 @@ final class Velin: ObservableObject {
             }
         }
     }
-    func zastavBeh() { odesliRozhodnutiHned(); beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
+    func zastavBeh() { if spojeno { Widgety.obnov(self) }; odesliRozhodnutiHned(); beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
 
     private func poslouchejZive() async {
         var pauza: UInt64 = 1
@@ -832,8 +833,8 @@ final class Velin: ObservableObject {
     }
     private var idPoznamek: Set<String> { Set((rozhodnuti.flatMap(\.poznamky) + poznamky.values.flatMap { $0 }).map(\.id)) }
     private func vycisti(nechat: Set<String> = []) {
-        generace += 1
-        zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
+        generace += 1; spojeno = false
+        zastavBeh(); Widgety.zapomen(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
@@ -860,7 +861,7 @@ final class Velin: ObservableObject {
         guard spojeni != nil else { return }
         hlasOtevren = false; zavriListy += 1
         switch o {
-        case .otazka, .video: zalozka = .schvalit
+        case .otazka, .video, .schvalit: zalozka = .schvalit
         case .zprava: zalozka = .jarvis
         case .vystup, .ukol: zalozka = .vic
         default: zalozka = .dnes
@@ -871,7 +872,7 @@ final class Velin: ObservableObject {
             await obnovPrehled()
             let zbyva = 0.6 - Date().timeIntervalSince(zacatek)
             if zbyva > 0 { try? await Task.sleep(nanoseconds: UInt64(zbyva * 1_000_000_000)) }
-            if g == generace { cil = o }
+            if g == generace, o != .schvalit { cil = o }
         }
     }
 }

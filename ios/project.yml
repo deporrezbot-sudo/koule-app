@@ -16,6 +16,9 @@ targets:
     platform: iOS
     sources:
       - path: Jarvis
+        excludes: ["Widget/**"]
+    dependencies:
+      - target: JarvisWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.example.jarvis
@@ -39,3 +42,30 @@ targets:
         UIRequiresFullScreen: true
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
+  JarvisWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Jarvis/Widget
+      - path: Jarvis/Jadro
+      - path: Jarvis/Soukrome.swift
+      - path: Jarvis/Sit/Spojeni.swift
+      - path: Jarvis/Stav/Klicenka.swift
+      - path: Jarvis/Vzhled/Barva.swift
+      - path: Jarvis/Vzhled/WidgetVzhled.swift
+      - path: Jarvis/Resources/loga/m.webp
+        optional: true
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.example.jarvis.widget
+        PRODUCT_NAME: JarvisWidget
+    info:
+      path: Jarvis/Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Jarvis
+        CFBundleDevelopmentRegion: cs
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

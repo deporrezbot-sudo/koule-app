@@ -96,7 +96,7 @@ struct Souhrn: Equatable {
 }
 
 enum Odkaz: Equatable {
-    case prehled, mluvit, otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), video(String), prihlas(adresa: String, kod: String)
+    case prehled, mluvit, schvalit, otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), video(String), prihlas(adresa: String, kod: String)
 
     static func cti(_ u: URL) -> Odkaz? {
         guard u.scheme?.lowercased() == "jarvis" else { return nil }
@@ -107,6 +107,7 @@ enum Odkaz: Equatable {
             return .prihlas(adresa: a, kod: k)
         }
         if u.host == "hlas" { return .mluvit }
+        if u.host == "schvalit" { return .schvalit }
         guard u.host == "vec" else { return nil }
         let c = u.pathComponents.filter { $0 != "/" }
         guard c.count == 2 else { return .prehled }
