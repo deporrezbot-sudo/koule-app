@@ -31,7 +31,7 @@ struct PrihlaseniView: View {
         .alert("Telefon by přestal schvalovat kredity", isPresented: Binding(get: { ztrata != nil }, set: { if !$0 { ztrata = nil } })) {
             Button("Nepřihlašovat", role: .cancel) {}
             Button("Přihlásit bez schvalování", role: .destructive) { Task { await prihlas(presto: true) } }
-        } message: { Text((ztrata ?? "") + "\n\nKdyž budeš pokračovat, musí ho potvrdit jiný tvůj telefon, který kredity schvaluje, nebo obnova v okně na PC. Ta trvá 24 hodin.") }
+        } message: { Text((ztrata ?? "") + "\n\n" + (!v.umiTelefony ? "Když budeš pokračovat, kredity možná půjde schválit až po dalším přihlášení." : "Když budeš pokračovat, musí ho potvrdit jiný tvůj telefon, který kredity schvaluje, nebo obnova v okně na PC. Ta trvá 24 hodin.")) }
         .onAppear { adresa = Klicenka.nacti("adresa") ?? Soukrome.adresa; predvypln() }
         .onChange(of: v.predvyplneno?.kod) { predvypln() }
         .sheet(isPresented: $qr) { CteckaQR { t in guard let u = URL(string: t), case .prihlas(let a, let k)? = Odkaz.cti(u) else { return false }; adresa = a; kod = k; qr = false; return true }.ignoresSafeArea() }
@@ -51,7 +51,8 @@ struct PrihlaseniView: View {
             let ma = !presto && KlicSchvaleni.je && v.spojeni != nil && !v.cekamNaPotvrzeni && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u
             if ma, novy == nil { ztrata = proc; return }
             if ma, let n = novy {
-                switch await KlicSchvaleni.podepis(KlicSchvaleni.veta(n.verejny), "Přenést schvalování kreditů na nové přihlášení") {
+                guard KlicSchvaleni.jdeUlozit(n.id) else { ztrata = "Nový klíč se nepodařilo uložit do iPhonu."; return }
+                switch await KlicSchvaleni.podepis(KlicSchvaleni.veta(n.verejny), "Přenést schvalování kreditů na nové přihlášení", priPrihlaseni: true) {
                 case .podpis(let p): podpis = p
                 case .zruseno: chyba = "Bez Face ID by telefon přestal schvalovat kredity. Zkus to znovu."; return
                 case .chyba(let t): ztrata = t; return

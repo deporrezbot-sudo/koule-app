@@ -5,6 +5,7 @@ import Security
 
 enum KlicSchvaleni {
     enum Vysledek { case podpis(String), zruseno, chyba(String) }
+    static let vetaNeplati = "Starý klíč v telefonu už neplatí."
     private static let nazev = "klic_schvaleni"
     private static func znacka(_ id: String) -> Data { Data((Soukrome.klicenka + ".schvaleni." + id).utf8) }
 
@@ -60,12 +61,13 @@ enum KlicSchvaleni {
     }
     static var je: Bool { Klicenka.nacti(nazev) != nil }
     static func veta(_ verejny: String) -> String { Telefon.predpona + SHA256.hash(data: Data(verejny.utf8)).map { String(format: "%02x", $0) }.joined() }
+    static func jdeUlozit(_ id: String) -> Bool { defer { Klicenka.smaz(nazev + "_novy") }; return Klicenka.uloz(id, nazev + "_novy") }
     static func zahod(_ id: String) {
         SecItemDelete([kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: znacka(id)] as CFDictionary)
     }
-    static func podepis(_ veta: String, _ proc: String) async -> Vysledek {
+    static func podepis(_ veta: String, _ proc: String, priPrihlaseni: Bool = false) async -> Vysledek {
         await Task.detached(priority: .userInitiated) { () -> Vysledek in
-            let znovu = "Klíč pro schvalování v telefonu není nebo už neplatí. Přihlas telefon znovu kódem z okna Kanceláře, pak ho musí potvrdit jiný tvůj telefon, nebo obnova na PC (24 hodin)."
+            let znovu = priPrihlaseni ? vetaNeplati : "Klíč pro schvalování v telefonu není nebo už neplatí. Přihlas telefon znovu kódem z okna Kanceláře, pak ho musí potvrdit jiný tvůj telefon, nebo obnova na PC (24 hodin)."
             guard let id = Klicenka.nacti(nazev) else { return .chyba(znovu) }
             let c = LAContext()
             c.localizedReason = proc
