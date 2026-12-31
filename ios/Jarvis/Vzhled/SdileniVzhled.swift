@@ -19,14 +19,14 @@ struct SdileniVzhled: View {
             }.scrollDismissesKeyboard(.interactively)
             VStack(spacing: 10) {
                 if let t = m.hlaska ?? (m.nacita ? nil : m.prekazka) ?? (m.prihlasen ? nil : "Nejsi přihlášený. Otevři Jarvise, přihlas se a pak tu klepni na Poslat.") {
-                    Label(t, systemImage: m.nejiste ? "questionmark.circle.fill" : "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(m.nejiste ? Barva.nevim : Barva.pozor).frame(maxWidth: .infinity, alignment: .leading)
+                    Label(t, systemImage: m.nejiste ? "questionmark.circle.fill" : "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(m.nejiste ? Barva.nevim : Barva.pozor).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button { pise = false; m.spust() } label: {
                     HStack(spacing: 8) {
                         if m.posila { ProgressView().tint(.white) } else if m.poslano { Image(systemName: "checkmark") }
                         Text(m.ulozeno ? "Uloženo, předá se, až bude spojení" : m.poslano ? "Posláno" : m.posila ? (m.krok.isEmpty ? "Posílám" : m.krok) : m.nejiste ? "Poslat znovu" : "Poslat")
-                    }.font(.callout.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
-                        .background(m.poslano ? Barva.ok : Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).opacity(m.jdePoslat || m.posila || m.poslano ? 1 : 0.4)
+                    }.font(.callout.weight(.semibold)).foregroundStyle(aktivni ? .white : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 50)
+                        .background(!aktivni ? Color.black.opacity(0.08) : m.poslano ? Barva.ok : Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }.buttonStyle(.plain).disabled(!m.jdePoslat)
             }.padding(16)
         }
@@ -37,6 +37,7 @@ struct SdileniVzhled: View {
             Button("Zpátky", role: .cancel) {}
         }
     }
+    private var aktivni: Bool { m.jdePoslat || m.posila || m.poslano }
     private var karta: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.92)) }
 
     @ViewBuilder private var nahled: some View {
