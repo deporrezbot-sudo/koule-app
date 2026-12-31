@@ -13,7 +13,7 @@ struct KalendarView: View {
                             HStack(alignment: .firstTextBaseline, spacing: 14) {
                                 Text(x.celyDen ? "celý\u{a0}den" : Cas.hodiny(x.od)).monospacedDigit().foregroundStyle(Barva.slabsi).frame(minWidth: 46, alignment: .trailing)
                                 VStack(alignment: .leading, spacing: 1) { Text(Cesky.nelamat(x.nazev)); let kde = v.zdravi.data?.domeny.first { $0.id == x.domena }?.nazev
-                                    if (x.do != nil && !x.celyDen) || kde != nil { Text([x.celyDen ? nil : x.do.map { "do \(Cas.hodiny($0))" }, kde].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi) } }
+                                    if x.konec != nil || kde != nil { Text([x.konec, kde].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi) } }
                             }.font(.subheadline).opacity(x.probehla(v.ted()) ? 0.5 : 1)
                         }
                     }

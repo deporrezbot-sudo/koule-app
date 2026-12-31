@@ -275,7 +275,7 @@ final class Velin: ObservableObject {
             }
         }
     }
-    func zastavBeh() { beh?.cancel(); beh = nil; spojeno = false; zkuseno = false }
+    func zastavBeh() { beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
 
     private func poslouchejZive() async {
         var pauza: UInt64 = 1
