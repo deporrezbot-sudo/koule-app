@@ -103,6 +103,7 @@ struct PraceView: View {
         else if v.pracovnici.data == nil { Karta { if let c = v.pracovnici.chyba { Label(c, systemImage: "wifi.slash").font(.subheadline).foregroundStyle(Barva.pozor) } else { ProgressView() } } }
         if let l = v.pracovnici.data {
             if v.pracovnici.pcSpi, let k = v.pracovnici.kdy { StaraData(kdy: k, pcSpi: true) }
+            else if v.spojeno, let k = v.pracovnici.kdy, v.pracovnici.chyba != nil || v.ted().timeIntervalSince(k) > 1800 { Poznamka("Stav \(Cas.stari(k, v.ted())), novější údaje nejsou.") }
             ForEach(l) { p in
                 Karta {
                     VStack(alignment: .leading, spacing: 8) {

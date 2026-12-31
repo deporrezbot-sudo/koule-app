@@ -37,7 +37,7 @@ struct RutinyView: View {
     @EnvironmentObject var v: Velin
     var body: some View {
         Obrazovka(nazev: "Rutiny", zdroj: v.rutiny, prazdne: { $0.isEmpty }, znak: "arrow.triangle.2.circlepath", nic: "Zatím žádné rutiny", obnov: { await v.obnovRutiny() }) { r in
-            ForEach(r) { x in
+            ForEach(Rutina.serad(r)) { x in
                 Karta {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack { Text(x.nazev).font(.headline); Spacer(); Label(x.stav.slovo, systemImage: x.stav.znak).font(.caption.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) }
@@ -93,10 +93,10 @@ struct NastaveniView: View {
                         else { Menu { Button("Na hodinu") { zmen { $0.vypnutoDo = v.ted().addingTimeInterval(3600) } }; Button("Do rána") { zmen { $0.vypnutoDo = rano(v.ted()) } } } label: { Text("Vypnout upozornění").multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading) } }
                         DatePicker("Ticho od", selection: cas(\.tichoOd), displayedComponents: .hourAndMinute)
                         DatePicker("Ticho do", selection: cas(\.tichoDo), displayedComponents: .hourAndMinute)
-                        Toggle("„Hoří“ i v tichu", isOn: Binding(get: { p.horiVNoci }, set: { n in zmen { $0.horiVNoci = n } }))
+                        Toggle("Výpadky hlásit i v noci", isOn: Binding(get: { p.horiVNoci }, set: { n in zmen { $0.horiVNoci = n } }))
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
-                } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy. Ozve se jen to, co hoří nebo čeká na tebe. „Hoří“ je tvůj budík a porucha, která právě působí škodu; projde i při vypnutých upozorněních, dokud ho nevypneš tady.") }
+                } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy, když na tebe něco čeká nebo něco přestane běžet. V době ticha počkají na ráno, výpadky jen když je nechceš hlásit i v noci. Dokud jsou vypnutá, nepřijde nic, ani výpadek.") }
                 Section { Picker("Vzhled", selection: $vzhled) { ForEach(Vzhled.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") }
                 Section { Toggle("Číst odpovědi nahlas u koule", isOn: $nahlas) } header: { hl("Hlas") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }

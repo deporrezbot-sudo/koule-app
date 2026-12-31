@@ -62,7 +62,7 @@ struct PrehledView: View {
             else {
                 if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
-                    NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
                 if let p = pod(s) { drobne(p) }
                 if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
@@ -166,13 +166,14 @@ enum Sekce: String, CaseIterable, Identifiable, Hashable {
 
 struct RadekDomeny: View {
     let d: Domena, s: StavKarty, ted: Date
+    @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         let t = d.ztisena(ted)
         HStack(alignment: .center, spacing: 12) {
             Ikona(znak: d.znak, barva: t ? Barva.nevim : Barva.plna(s))
             VStack(alignment: .leading, spacing: 2) {
                 Text(d.nazev).font(.body.weight(.medium))
-                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading)
+                Text(t ? "Ztišeno, \(s.slovo.lowercased())" : duvod(d, s, ted)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(pismo.isAccessibilitySize ? 5 : 3).multilineTextAlignment(.leading)
                 if let c = casKarty(d, s, ted) { Text(c).font(.caption).foregroundStyle(Barva.slabsi) }
             }
             Spacer(minLength: 0)

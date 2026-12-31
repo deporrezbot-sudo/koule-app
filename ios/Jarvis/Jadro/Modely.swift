@@ -312,6 +312,10 @@ struct Rutina: Identifiable, Equatable {
         id = i; nazev = j.s("nazev") ?? i; stav = StavKarty(j.s("stav")); duvod = j.s("duvod") ?? ""
         posledni = j.cas("posledni_beh"); dalsi = j.cas("dalsi_beh"); denik = j.texty("denik")
     }
+    static func serad(_ r: [Rutina]) -> [Rutina] {
+        func kam(_ x: Rutina) -> Int { x.stav == .chyba ? 0 : x.stav == .pozor ? 1 : 2 }
+        return r.enumerated().sorted { (kam($0.element), $0.offset) < (kam($1.element), $1.offset) }.map(\.element)
+    }
 }
 
 struct Ucet: Identifiable, Equatable {
@@ -339,11 +343,11 @@ struct Vyuziti: Identifiable, Equatable {
 }
 
 struct NastaveniPush: Equatable {
-    var tichoOd = "22:00", tichoDo = "08:00", horiVNoci = true, vypnutoDo: Date?
+    var tichoOd = "22:00", tichoDo = "08:00", horiVNoci = false, vypnutoDo: Date?
     init() {}
     init(_ j: J) {
         tichoOd = j.s("ticho_od") ?? tichoOd; tichoDo = j.s("ticho_do") ?? tichoDo
-        horiVNoci = j.b("hori_v_noci") ?? true; vypnutoDo = j.cas("vypnuto_do")
+        horiVNoci = j.b("hori_v_noci") ?? false; vypnutoDo = j.cas("vypnuto_do")
     }
     var telo: [String: Any] {
         ["ticho_od": tichoOd, "ticho_do": tichoDo, "hori_v_noci": horiVNoci, "vypnuto_do": vypnutoDo.map { Cas.iso($0) as Any } ?? NSNull()]
