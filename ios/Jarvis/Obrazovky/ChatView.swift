@@ -67,7 +67,7 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
             .onChange(of: chat.zpravy.last?.id) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
-            .onChange(of: chat.fronta.map { "\($0.klic) \($0.stav)" }) { naKonec(p) }
+            .onChange(of: chat.fronta.map { "\($0.klic) \($0.stav)" }) { s, n in if n.count >= s.count { naKonec(p) } }
             .onChange(of: chat.nacteno) { naKonec(p) }
             .onChange(of: chat.pracuje) { if chat.pracuje, !chat.fronta.isEmpty || chat.zpravy.last?.moje == true { naKonec(p) } }
             .onChange(of: chat.rozepsane) { if drziDo < Date() { p.scrollTo("konec", anchor: .bottom) } }
@@ -174,7 +174,8 @@ struct ChatView: View {
         .contextMenu { kopirovat(f.text); if f.stav == .ceka, v.posilaSe != f.klic { Button("Zrušit", systemImage: "trash", role: .destructive) { v.zahod(f.klic) } } }
     }
     private func vyreseni(_ t: String, _ f: KOdeslani) -> some View {
-        HStack(spacing: 14) {
+        let r = pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+        return r {
             Label(t, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Barva.pozor)
             Button("Poslat znovu") { v.znovu(f.klic) }.buttonStyle(Textove()).fontWeight(.semibold)
             Button("Smazat") { v.zahod(f.klic) }.buttonStyle(Textove())

@@ -6,6 +6,8 @@ enum Klicenka {
 
     @discardableResult
     static func uloz(_ hodnota: String, _ klic: String) -> Bool {
+        let co: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: sluzba, kSecAttrAccount as String: klic]
+        if SecItemUpdate(co as CFDictionary, [kSecValueData as String: Data(hodnota.utf8), kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary) == errSecSuccess { return true }
         smaz(klic)
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: sluzba,
                                 kSecAttrAccount as String: klic, kSecValueData as String: Data(hodnota.utf8),

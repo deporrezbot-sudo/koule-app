@@ -74,7 +74,7 @@ struct HlavickaVeci: View {
         HStack(spacing: 10) {
             LogoVeci(vec: vec, strana: 36)
             VStack(alignment: .leading, spacing: 0) {
-                Text(nazev).font(.headline).foregroundStyle(Barva.text).lineLimit(1)
+                Text(nazev).font(.headline).foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.72)
                 if let pod { HStack(spacing: 5) { if let tecka { Circle().fill(tecka).frame(width: 7, height: 7) }; Text(pod).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             Spacer(minLength: 0)

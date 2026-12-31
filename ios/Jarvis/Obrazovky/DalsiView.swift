@@ -92,6 +92,7 @@ struct KartaTelefonu: View {
                 Button("Odmítnout") { spust { await v.odmitni(t) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(v.obnova != nil)
                 Button("Potvrdit") { spust { await v.potvrd(t) } }.buttonStyle(Tlacitko(siroke: true))
             }.disabled(bezi || !v.spojeno)
+            if v.obnova != nil { Text("Odmítnout půjde, až zrušíš předání.").font(.footnote).foregroundStyle(Barva.slabsi) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }
     private func spust(_ p: @escaping () async -> Void) { bezi = true; Task { await p(); bezi = false } }
@@ -156,7 +157,7 @@ struct NastaveniView: View {
             .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
         }
         .task { await v.obnovPush() }
-        .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy." + (v.smiKredity && v.telefony.filter(\.schvaluje).count <= 1 ? " Je to tvůj jediný telefon, který schvaluje kredity. Po odhlášení ho nebude čím potvrdit. Když chceš jen nový kód, použij Přihlásit znovu." : "")) }
+        .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy." + (v.umiTelefony && v.smiKredity && v.telefony.filter(\.schvaluje).count <= 1 ? " Je to tvůj jediný telefon, který schvaluje kredity. Po odhlášení ho nebude čím potvrdit. Když chceš jen nový kód, použij Přihlásit znovu." : "")) }
     }
     private func hl(_ t: String) -> Text { Text(t).foregroundStyle(Barva.slabsi) }
     private func zmen(_ z: (inout NastaveniPush) -> Void) { guard var n = v.push.data else { return }; z(&n); Task { await v.ulozPush(n) } }

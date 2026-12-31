@@ -19,7 +19,7 @@ enum KlicSchvaleni {
         return c.evaluatedPolicyDomainState
     }
     private static func zapisTvar() { UserDefaults.standard.set(tvar, forKey: "klic_tvar") }
-    static let vetaZmena = "Face ID se v iPhonu možná změnilo. Když schválení neprojde: Nastavení → Přihlásit znovu, kódem z okna Kanceláře."
+    static let vetaZmena = "Face ID se v iPhonu možná změnilo. Když podpis neprojde, přihlas telefon znovu kódem z okna Kanceláře. Pak ho musí potvrdit jiný tvůj telefon, nebo obnova na PC (24 hodin)."
     static var zmeneno: Bool {
         guard let stary = UserDefaults.standard.data(forKey: "klic_tvar"), let novy = tvar else { return false }
         return stary != novy
@@ -52,7 +52,9 @@ enum KlicSchvaleni {
     }
     static func pouzij(_ id: String?) {
         let stary = Klicenka.nacti(nazev)
-        if let id { if !Klicenka.uloz(id, nazev) { zahod(id) } } else { Klicenka.smaz(nazev) }
+        if let id {
+            guard Klicenka.uloz(id, nazev) else { zahod(id); return }
+        } else { Klicenka.smaz(nazev) }
         if let stary, stary != id { zahod(stary) }
         if id == nil { UserDefaults.standard.removeObject(forKey: "klic_tvar") } else { zapisTvar() }
     }
@@ -63,7 +65,7 @@ enum KlicSchvaleni {
     }
     static func podepis(_ veta: String, _ proc: String) async -> Vysledek {
         await Task.detached(priority: .userInitiated) { () -> Vysledek in
-            let znovu = "Klíč pro schvalování v telefonu není nebo už neplatí. Přihlas telefon znovu kódem z okna Kanceláře."
+            let znovu = "Klíč pro schvalování v telefonu není nebo už neplatí. Přihlas telefon znovu kódem z okna Kanceláře, pak ho musí potvrdit jiný tvůj telefon, nebo obnova na PC (24 hodin)."
             guard let id = Klicenka.nacti(nazev) else { return .chyba(znovu) }
             let c = LAContext()
             c.localizedReason = proc
@@ -79,15 +81,15 @@ enum KlicSchvaleni {
             if n?.domain == LAError.errorDomain {
                 switch n.flatMap({ LAError.Code(rawValue: $0.code) }) {
                 case .userCancel?, .appCancel?, .systemCancel?: return .zruseno
-                case .biometryNotAvailable?: return .chyba("Face ID je pro appku vypnuté. Povol ho v Nastavení iPhonu, nebo schval v okně na PC.")
-                case .biometryNotEnrolled?: return .chyba("V iPhonu není nastavené Face ID. Nastav ho a přihlas telefon znovu, nebo schval v okně na PC.")
+                case .biometryNotAvailable?: return .chyba("Face ID je pro appku vypnuté. Povol ho v Nastavení iPhonu a zkus to znovu.")
+                case .biometryNotEnrolled?: return .chyba("V iPhonu není nastavené Face ID. Nastav ho a přihlas telefon znovu.")
                 case .biometryLockout?: return .chyba("Face ID je zamčené po moc pokusech. Odemkni iPhone kódem a zkus to znovu.")
-                case .authenticationFailed?: return .chyba("Neschváleno, Face ID neprošlo.")
+                case .authenticationFailed?: return .chyba("Face ID neprošlo, nic se neodeslalo. Zkus to znovu.")
                 default: break
                 }
             }
             if n?.code == Int(errSecUserCanceled) { return .zruseno }
-            return .chyba("Neschváleno. Když se to opakuje, přihlas telefon znovu kódem z okna Kanceláře.")
+            return .chyba("Podpis se nepovedl, nic se neodeslalo. Zkus to znovu.")
         }.value
     }
     private static var SecureEnclaveJe: Bool {

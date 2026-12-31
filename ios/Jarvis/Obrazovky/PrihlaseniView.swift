@@ -8,6 +8,7 @@ struct PrihlaseniView: View {
     @State private var chyba = ""
     @State private var pracuje = false
     @State private var qr = false
+    @State private var ztrata: String?
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -27,6 +28,10 @@ struct PrihlaseniView: View {
             .toolbar { if v.spojeni != nil { Button("Zavřít") { v.prihlasit = false; v.predvyplneno = nil } } }
         }
         .interactiveDismissDisabled(v.spojeni == nil)
+        .alert("Telefon by přestal schvalovat kredity", isPresented: Binding(get: { ztrata != nil }, set: { if !$0 { ztrata = nil } })) {
+            Button("Nepřihlašovat", role: .cancel) {}
+            Button("Přihlásit bez schvalování", role: .destructive) { Task { await prihlas(presto: true) } }
+        } message: { Text((ztrata ?? "") + "\n\nKdyž budeš pokračovat, musí ho potvrdit jiný tvůj telefon, který kredity schvaluje, nebo obnova v okně na PC. Ta trvá 24 hodin.") }
         .onAppear { adresa = Klicenka.nacti("adresa") ?? Soukrome.adresa; predvypln() }
         .onChange(of: v.predvyplneno?.kod) { predvypln() }
         .sheet(isPresented: $qr) { CteckaQR { t in guard let u = URL(string: t), case .prihlas(let a, let k)? = Odkaz.cti(u) else { return false }; adresa = a; kod = k; qr = false; return true }.ignoresSafeArea() }
@@ -35,7 +40,7 @@ struct PrihlaseniView: View {
     private func pole(_ n: String, _ napoveda: String, _ t: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(n).font(.footnote).foregroundStyle(Barva.slabsi); TextField(n, text: t, prompt: Text(napoveda).foregroundStyle(Barva.slabsi)).textInputAutocapitalization(.never).autocorrectionDisabled().padding(14).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }
     }
-    private func prihlas() async {
+    private func prihlas(presto: Bool = false) async {
         guard let u = Odkaz.adresaVTailnetu(adresa) else { chyba = "Adresa musí být z Tailscale: https://….ts.net"; return }
         pracuje = true; chyba = ""; defer { pracuje = false }
         var (novy, proc) = KlicSchvaleni.novy()
@@ -43,11 +48,13 @@ struct PrihlaseniView: View {
         defer { if !ujato, let novy { KlicSchvaleni.zahod(novy.id) } }
         do {
             var podpis: String?
-            if let n = novy, KlicSchvaleni.je, v.spojeni != nil, Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u {
+            let ma = !presto && KlicSchvaleni.je && v.spojeni != nil && !v.cekamNaPotvrzeni && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) == u
+            if ma, novy == nil { ztrata = proc; return }
+            if ma, let n = novy {
                 switch await KlicSchvaleni.podepis(KlicSchvaleni.veta(n.verejny), "Přenést schvalování kreditů na nové přihlášení") {
                 case .podpis(let p): podpis = p
                 case .zruseno: chyba = "Bez Face ID by telefon přestal schvalovat kredity. Zkus to znovu."; return
-                case .chyba: break
+                case .chyba(let t): ztrata = t; return
                 }
             }
             let cisty = kod.trimmingCharacters(in: .whitespaces), nazev = "Jarvis, \(UIDevice.current.name)"
@@ -55,6 +62,7 @@ struct PrihlaseniView: View {
             do { t = try await ServerSpojeni.prihlas(adresa: u, kod: cisty, nazev: nazev, klicSchvalovani: novy?.verejny, podpis: podpis) }
             catch Chyba.klic {
                 if let n = novy { KlicSchvaleni.zahod(n.id) }
+                if ma { novy = nil; ztrata = "Server klíč pro schvalování nepřijal."; return }
                 novy = nil; proc = "Server klíč pro schvalování nepřijal."
                 t = try await ServerSpojeni.prihlas(adresa: u, kod: cisty, nazev: nazev, klicSchvalovani: nil)
             }

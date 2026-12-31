@@ -89,6 +89,7 @@ final class Velin: ObservableObject {
     @Published var cekamNaPotvrzeni = false
     @Published var telefony: [Telefon] = []
     @Published var obnova: Obnova?
+    @Published var umiTelefony = false
     var cekajiciTelefony: [Telefon] { smiKredity ? telefony.filter { $0.ceka && $0.kPodpisu != nil } : [] }
     @Published var duvodOdhlaseni: String?
     @Published var prehledKdy: Date?
@@ -226,6 +227,7 @@ final class Velin: ObservableObject {
         vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
         smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false; faceIdZmena = smiKredity && KlicSchvaleni.zmeneno
         cekamNaPotvrzeni = !smiKredity && (j.o("zarizeni").b("ceka_na_potvrzeni") ?? false)
+        umiTelefony = j.ma("telefony")
         let tel = j.pole("telefony").compactMap(Telefon.init); if tel != telefony { telefony = tel }
         let ob = j.ma("obnova") ? Obnova(j.o("obnova")) : nil; if ob != obnova { obnova = ob }
     }
@@ -834,7 +836,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse(nechat: nechat)
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil

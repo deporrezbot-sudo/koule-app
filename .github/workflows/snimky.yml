@@ -65,7 +65,7 @@ jobs:
             svetle1) VSE="prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
-              VSE="prehled fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+              VSE="prehled telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null

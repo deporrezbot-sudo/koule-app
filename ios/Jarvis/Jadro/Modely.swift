@@ -37,7 +37,7 @@ struct Telefon: Identifiable, Equatable {
         let h = t.dropFirst(predpona.count).utf8
         return h.count == 64 && h.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
-    static func kod(_ veta: String) -> String { let h = veta.dropFirst(predpona.count).prefix(6).uppercased(); return h.prefix(3) + " " + h.dropFirst(3) }
+    static func kod(_ veta: String) -> String { let h = Array(veta.dropFirst(predpona.count).prefix(12).uppercased()); return stride(from: 0, to: h.count, by: 4).map { String(h[$0..<min($0 + 4, h.count)]) }.joined(separator: " ") }
     var kod: String? { kPodpisu.map(Self.kod) }
 }
 
