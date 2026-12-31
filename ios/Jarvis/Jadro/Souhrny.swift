@@ -1,13 +1,13 @@
 import Foundation
 
 struct SouhrnDne: Equatable {
-    struct Radek: Equatable { var text: String, stav: StavKarty, odkaz: URL? }
+    struct Radek: Equatable { var text: String, stav: StavKarty, ceka = false, odkaz: URL? }
     struct Cast: Equatable { var nadpis: String, radky: [Radek] }
     var pripraveno: Date?, casti: [Cast]
     init(_ j: J) {
         pripraveno = j.cas("pripraveno")
         casti = j.pole("casti").compactMap { c in
-            let r = c.pole("radky").compactMap { x in x.s("text").map { Radek(text: $0, stav: StavKarty(x.s("stav")), odkaz: x.s("odkaz").flatMap(URL.init).flatMap { $0.host == "vec" && Odkaz.cti($0) != nil ? $0 : nil }) } }
+            let r = c.pole("radky").compactMap { x in x.s("text").map { Radek(text: $0, stav: StavKarty(x.s("stav")), ceka: x.s("stav") == "ceka", odkaz: x.s("odkaz").flatMap(URL.init).flatMap { $0.host == "vec" && Odkaz.cti($0) != nil ? $0 : nil }) } }
             return r.isEmpty ? nil : Cast(nadpis: c.s("nadpis") ?? "", radky: r)
         }
     }

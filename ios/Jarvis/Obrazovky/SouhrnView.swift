@@ -19,7 +19,8 @@ struct SouhrnView: View {
     }
     private func radek(_ r: SouhrnDne.Radek, sipka: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: r.stav.znak).font(.footnote.weight(.bold)).foregroundStyle(Barva.stavu(r.stav)).accessibilityLabel(r.stav.slovo)
+            Image(systemName: r.ceka ? "clock" : r.stav == .ok ? "circle.fill" : r.stav.znak).font(.footnote.weight(.bold)).imageScale(r.stav == .ok ? .small : .medium)
+                .foregroundStyle(r.ceka || r.stav == .ok ? Barva.slabsi : Barva.stavu(r.stav)).accessibilityLabel(r.ceka ? "Čeká" : r.stav.slovo).accessibilityHidden(r.stav == .ok)
             Text(Cesky.nelamat(r.text)).font(.subheadline).foregroundStyle(Barva.text).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             if sipka { Sipka() }
         }.frame(minHeight: sipka ? 44 : 30).contentShape(Rectangle()).accessibilityElement(children: .combine)

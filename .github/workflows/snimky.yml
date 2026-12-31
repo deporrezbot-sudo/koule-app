@@ -66,7 +66,7 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
           case "$DIL" in   # tři díly běží najednou
-            oprava) VSE="sdileni sdileninejiste pracovnici chat widget vic";;   # jen to, co se měnilo
+            oprava) VSE="sdileni sdileninejiste pracovnici souhrn chat widget vic";;   # jen to, co se měnilo
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
