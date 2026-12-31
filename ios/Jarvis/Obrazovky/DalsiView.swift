@@ -1,4 +1,5 @@
 import SwiftUI
+import AppIntents
 
 struct EmailView: View {
     @EnvironmentObject var v: Velin
