@@ -88,7 +88,7 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
 
     private func hlidejTicho(prvni: Bool = false) {
         ticho?.invalidate()
-        ticho = Timer.scheduledTimer(withTimeInterval: prvni ? 6 : 1.5, repeats: false) { [weak self] _ in self?.skonci() }
+        ticho = Timer.scheduledTimer(withTimeInterval: prvni ? 6 : 2, repeats: false) { [weak self] _ in self?.skonci() }
     }
 
     func skonci() {

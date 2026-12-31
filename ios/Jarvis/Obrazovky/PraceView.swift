@@ -17,7 +17,7 @@ struct PraceView: View {
                     VStack(spacing: 12) {
                         if let k = v.prehledKdy { if v.zkuseno && !v.spojeno { StaraData(kdy: k) } else if v.pcSpi { StaraData(kdy: k, pcSpi: true) } }
                         ukoly
-                        lide
+                        Nadpis("Pracovníci"); SeznamPracovniku()
                         agenti
                         Color.clear.frame(height: 1).id("dole")
                     }.padding(.horizontal, 16).padding(.bottom, 24)
@@ -28,7 +28,6 @@ struct PraceView: View {
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
         }
-        .task { await v.obnovPracovniky() }
         .onChange(of: v.zavriListy) { uprava = nil; novy = false }
         .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt(list: true) }
         .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt(list: true) }
@@ -83,27 +82,6 @@ struct PraceView: View {
         }.buttonStyle(.plain)
     }
 
-    @ViewBuilder private var lide: some View {
-        Nadpis("Pracovníci")
-        if v.pracovnici.neumi { Karta { Text("Výkon pracovníků server zatím neumí.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
-        else if v.pracovnici.data == nil { Karta { if let c = v.pracovnici.chyba { Label(c, systemImage: "wifi.slash").font(.subheadline).foregroundStyle(Barva.pozor) } else { ProgressView() } } }
-        if let l = v.pracovnici.data {
-            if v.pracovnici.pcSpi, let k = v.pracovnici.kdy { StaraData(kdy: k, pcSpi: true) }
-            else if v.spojeno, let k = v.pracovnici.kdy, v.pracovnici.chyba != nil || v.ted().timeIntervalSince(k) > 1800 { Poznamka("Stav \(Cas.stari(k, v.ted())), novější údaje nejsou.") }
-            ForEach(l) { p in
-                Karta {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text(p.jmeno).font(.headline); Spacer(); if let z = p.strojZije { Label(z ? "stroj běží" : "stroj vypnutý", systemImage: z ? "desktopcomputer" : "powersleep").font(.caption).foregroundStyle(z ? Barva.ok : Barva.slabsi) } }
-                        let udaje: [(String, String)] = [("dnes", p.dnes), ("za týden", p.tyden), ("kreditů", p.kredity)].compactMap { n, h in h.map { (n, "\($0)") } }
-                        if !udaje.isEmpty { HStack(spacing: 22) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading) { Text(u.1).font(.title3.weight(.semibold)).monospacedDigit(); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) } } } }
-                        if let t = p.veta { Text(Cesky.nelamat(t)).font(.subheadline).foregroundStyle(Barva.slabsi) }
-                        if let s = p.splneno, let c = p.celkem { Label("postup splněn \(s) z \(c)", systemImage: s == c ? "checkmark.circle" : "exclamationmark.triangle").font(.footnote).foregroundStyle(s == c ? Barva.ok : Barva.pozor) }
-                        if let n = p.nabor { Text("Nábor: \(n)").font(.subheadline).foregroundStyle(Barva.slabsi) }
-                    }
-                }
-            }
-        }
-    }
     @ViewBuilder private var agenti: some View {
         if !v.agenti.isEmpty {
             Nadpis("Agenti")

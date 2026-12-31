@@ -1,0 +1,28 @@
+import SwiftUI
+
+struct SeznamPracovniku: View {
+    @EnvironmentObject var v: Velin
+    var body: some View {
+        VStack(spacing: 12) {
+            if v.pracovnici.neumi { Karta { Text("Výkon pracovníků server zatím neumí.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+            else if v.pracovnici.data == nil { Karta { if let c = v.pracovnici.chyba { Label(c, systemImage: "wifi.slash").font(.subheadline).foregroundStyle(Barva.pozor) } else { ProgressView().frame(maxWidth: .infinity) } } }
+            if let l = v.pracovnici.data {
+                if v.pracovnici.pcSpi, let k = v.pracovnici.kdy { StaraData(kdy: k, pcSpi: true) }
+                else if v.spojeno, let k = v.pracovnici.kdy, v.pracovnici.chyba != nil || v.ted().timeIntervalSince(k) > 1800 { Poznamka("Stav \(Cas.stari(k, v.ted())), novější údaje nejsou.") }
+                if l.isEmpty { Karta { Text("Zatím tu nikdo není").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                ForEach(l) { karta($0) }
+            }
+        }.task { await v.obnovPracovniky() }
+    }
+    private func karta(_ p: Pracovnik) -> some View {
+        Karta {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) { ObrazDilu(id: "clovek:" + p.jmeno); Text(p.jmeno).font(.headline) }
+                let udaje: [(String, Int)] = [("odevzdáno dnes", p.dnes), ("za týden", p.tyden)].compactMap { n, h in h.map { (n, $0) } }
+                if !udaje.isEmpty { HStack(alignment: .top, spacing: 28) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading, spacing: 1) { Text("\(u.1)").font(.title2.weight(.bold)).monospacedDigit(); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) }.accessibilityElement(children: .combine) } } }
+                ForEach(Array(p.radky.enumerated()), id: \.offset) { _, r in Text(Cesky.nelamat(r)).font(.subheadline).foregroundStyle(Barva.slabsi).fixedSize(horizontal: false, vertical: true) }
+                if let s = p.splneno, let c = p.celkem { Label("postup splněn \(s) z \(c)", systemImage: s == c ? "checkmark.circle" : "exclamationmark.triangle").font(.footnote).foregroundStyle(s == c ? Barva.ok : Barva.pozor) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

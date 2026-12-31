@@ -314,11 +314,12 @@ struct Vystup: Identifiable, Equatable {
 }
 
 struct Pracovnik: Identifiable, Equatable {
-    var jmeno: String, dnes: Int?, tyden: Int?, splneno: Int?, celkem: Int?, kredity: Int?, strojZije: Bool?, nabor: String?, veta: String?
+    var jmeno: String, dnes: Int?, tyden: Int?, splneno: Int?, celkem: Int?, veta: String?
     var id: String { jmeno }
+    var radky: [String] { (veta ?? "").components(separatedBy: "; ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .;")) }.filter { !$0.isEmpty }.map { $0.prefix(1).uppercased() + $0.dropFirst() } }
     init?(_ j: J) {
         guard let n = j.s("jmeno") else { return nil }
-        jmeno = n; dnes = j.i("videa_dnes"); tyden = j.i("videa_tyden"); kredity = j.i("kredity"); strojZije = j.b("stroj_zije"); nabor = j.s("nabor"); veta = j.s("veta").flatMap { $0.isEmpty ? nil : $0 }
+        jmeno = n; dnes = j.i("videa_dnes"); tyden = j.i("videa_tyden"); veta = j.s("veta").flatMap { $0.isEmpty ? nil : $0 }
         splneno = j.o("dodrzeni").i("splneno"); celkem = j.o("dodrzeni").i("celkem")
     }
 }

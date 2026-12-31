@@ -43,7 +43,7 @@ struct PrehledView: View {
         .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
-        .task { await v.obnovUcty(); let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") }) { await v.obnovPracovniky() } }
+        .task { await v.obnovUcty(); let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
         .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: 1, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; try? await Task.sleep(for: .seconds(180)) } }
     }
     private func cil() {
@@ -128,7 +128,7 @@ struct PrehledView: View {
         switch d.druh {
         case "domena": cesty.dnes.append(d.klic)
         case "vic": if let x = Vic(rawValue: d.klic) { cesty.dnes.append(x) }
-        case "clovek": cesty.dnes.append(Vic.prace)
+        case "clovek": if v.domeny.contains("lide") { cesty.dnes.append("lide") } else { cesty.dnes.append(Vic.prace) }
         case "oblast": cesty.dnes.append(Slozka(id: d.klic))
         case "stranka": v.zalozka = .kalendar
         default: switch d.klic { case "ceka": v.zalozka = .schvalit; case "kalendar": v.zalozka = .kalendar; default: cesty.dnes.append(Vic.ucty) }
@@ -323,6 +323,7 @@ struct DomenaView: View {
                     }
                     Text("„Ověřit znovu“ jen znovu zjistí stav, nic nespustí.").font(.footnote).foregroundStyle(Barva.slabsi)
                 } }.padding(16)
+                if id == "lide" { SeznamPracovniku().padding(.horizontal, 16).padding(.bottom, 24) }
             } else { Prazdno(znak: "questionmark.circle", text: "Tahle oblast už v přehledu není") }
         }
         .background(Pozadi()).hlavicka(.domena(id), dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.map { Barva.stavu(v.stav($0)) })

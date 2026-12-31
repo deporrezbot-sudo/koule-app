@@ -86,7 +86,7 @@ struct KartaTelefonu: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Nový telefon chce schvalovat kredity", systemImage: "iphone.gen3.badge.exclamationmark").font(.headline).foregroundStyle(Barva.pozor)
             Text(t.nazev + (t.cas.map { ", přihlášený \(Cas.stari($0, v.ted()))" } ?? "")).font(.subheadline)
-            if let k = t.kod { Text("Na něm musí být stejný kontrolní kód: ").font(.footnote).foregroundColor(Barva.slabsi) + Text(k).font(.footnote.monospaced().weight(.bold)) }
+            if let k = t.kod { VStack(alignment: .leading, spacing: 3) { Text("Na něm musí být stejný kontrolní kód:").font(.footnote).foregroundStyle(Barva.slabsi); Text(k.replacingOccurrences(of: " ", with: "\u{00A0}")).font(.title3.monospaced().weight(.bold)).lineLimit(1).minimumScaleFactor(0.5) } }
             Text("Když jsi ho nepřihlašoval ty, odmítni ho.").font(.footnote).foregroundStyle(Barva.slabsi)
             HStack(spacing: 10) {
                 Button("Odmítnout") { spust { await v.odmitni(t) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(v.obnova != nil)
@@ -136,7 +136,7 @@ struct NastaveniView: View {
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
                 } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy, když na tebe něco čeká nebo něco přestane běžet. V době ticha počkají na ráno, výpadky jen když je nechceš hlásit i v noci. Dokud jsou vypnutá, nepřijde nic, ani výpadek.") }
-                Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas) } header: { hl("Hlas") }
+                Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber Jarvis, Mluvit. V appce stačí podržet M uprostřed dole.") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }

@@ -90,6 +90,8 @@ struct DilDnes: View {
             let u = v.ukoly.filter { !$0.hotovy }.prefix(3)
             karta { ForEach(Array(u)) { x in HStack { Text(Cesky.nelamat(x.text)).lineLimit(1); Spacer(minLength: 8); if let p = x.procent { Text("\(p) %").monospacedDigit().foregroundStyle(Barva.slabsi) } } } ; if u.isEmpty { Text("Žádný rozdělaný úkol").foregroundStyle(Barva.slabsi) } }
         case "vec:vyuziti": VyuzitiUctu().allowsHitTesting(false)
+        case "domena:lide" where v.pracovnici.data?.isEmpty == false && !v.pracovnici.pcSpi:
+            karta { ForEach(v.pracovnici.data ?? []) { p in HStack { Text(p.jmeno); Spacer(minLength: 8); Text(p.dnes.map { "dnes \($0)" } ?? "nevím").monospacedDigit().foregroundStyle(Barva.slabsi) } } }.overlay { stav }
         case _ where d.druh == "stranka": seznam(kalendar(d.klic), prazdne: "Dnes ani zítra nic")
         default: karta { if let h = hodnota { Text(h).foregroundStyle(domena.map { v.stav($0) == .ok } ?? true ? Barva.slabsi : Barva.text).lineLimit(4).multilineTextAlignment(.leading) } }.overlay { stav.opacity(domena == nil ? 0 : 1) }
         }

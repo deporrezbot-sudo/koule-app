@@ -30,6 +30,11 @@ final class HlasovyRezim: ObservableObject {
         case .klid, .chyba: Task { await poslouchej() }
         }
     }
+    func hned() {
+        guard faze != .posloucha else { return }
+        cekani?.cancel(); hlas.zastavMluveni(); faze = .klid
+        Task { await poslouchej() }
+    }
     private func poslouchej() async {
         chyba = ""; odpoved = ""; prepis = ""
         guard await Hlas.povoleni() else { selhalo("Povol mikrofon a rozpoznávání řeči v Nastavení iPhonu."); return }

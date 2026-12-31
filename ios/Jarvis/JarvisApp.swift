@@ -12,6 +12,7 @@ struct JarvisApp: App {
         let s: Spojeni? = v != nil ? nil : Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu).flatMap { a in Klicenka.nacti("token").map { ServerSpojeni(adresa: a, token: $0) } }
         let hotovy = v ?? Velin(spojeni: s)
         _velin = StateObject(wrappedValue: hotovy)
+        MluvitZkratka.velin = hotovy
         Sit.zacni()
         _zamek = StateObject(wrappedValue: Zamek(vypnuto: bezZamku || hotovy.spojeni == nil))
     }

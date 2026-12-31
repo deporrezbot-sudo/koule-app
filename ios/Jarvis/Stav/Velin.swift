@@ -284,7 +284,7 @@ final class Velin: ObservableObject {
     @Published var rozhodnuti: [Rozhodnuti] = [] { didSet { if rozhodnuti != oldValue, let d = try? JSONEncoder().encode(rozhodnuti) { Uloziste.uloz("rozhodnuti", d) } } }
     @Published var poznamky: [String: [PoznamkaVidea]] = [:] { didSet { if poznamky != oldValue, let d = try? JSONEncoder().encode(poznamky) { Uloziste.uloz("poznamky", d) } } }
     @Published var pozdeji: [Int] = []
-    var hlasHned = false
+    @Published var hlasHned = false
     @Published var tmavaLista = false
     @Published var bezListy = false
     @Published var vicNahoru = 0
@@ -842,9 +842,21 @@ final class Velin: ObservableObject {
         zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
+    func mluv() {
+        guard spojeni != nil else { hlaska = "Nejdřív se přihlas."; return }
+        guard kPotvrzeni == nil else { hlaska = "Nejdřív vyřiď žádost o kredity."; return }
+        hlasHned = true
+        guard !hlasOtevren else { return }
+        zavriListy += 1; prihlasit = false
+        let list = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController }.first != nil
+        let g = generace
+        Task { if list { try? await Task.sleep(for: .milliseconds(650)) }; if g == generace, hlasHned { hlasOtevren = true } }
+    }
+
     func otevri(_ u: URL) {
         guard let o = Odkaz.cti(u) else { return }
         if case .prihlas(let a, let k) = o { predvyplneno = (a, k); prihlasit = true; return }
+        if case .mluvit = o { mluv(); return }
         guard spojeni != nil else { return }
         hlasOtevren = false; zavriListy += 1
         switch o {

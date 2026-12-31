@@ -3,6 +3,7 @@ import SwiftUI
 struct HlasView: View {
     @EnvironmentObject var v: Velin
     @StateObject private var h: HlasovyRezim
+    @ObservedObject private var popredi = Popredi.spolecne
     init(_ v: Velin) { _h = StateObject(wrappedValue: HlasovyRezim(v)) }
     var body: some View {
         VStack(spacing: 0) {
@@ -20,9 +21,10 @@ struct HlasView: View {
         }
         .foregroundStyle(.white).background(Color(red: 5/255, green: 8/255, blue: 12/255).ignoresSafeArea())
         .environment(\.colorScheme, .dark).preferredColorScheme(.dark)
-        .onAppear { if v.hlasHned { v.hlasHned = false; h.klepnuti() } }
+        .onAppear(perform: zacni).onChange(of: v.hlasHned) { zacni() }.onChange(of: popredi.aktivni) { zacni() }
         .onDisappear { h.zavri() }
     }
+    private func zacni() { guard v.hlasHned, popredi.aktivni else { return }; v.hlasHned = false; h.hned() }
     private var pohyb: Emko.Pohyb { switch h.faze { case .posloucha, .mluvi: return .vlni; case .premysli: return .dycha; default: return .klid } }
     private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return h.bezSpojeni ? "Čekám na spojení…" : "Jarvis pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
 }
