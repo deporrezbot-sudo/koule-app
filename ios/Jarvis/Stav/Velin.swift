@@ -147,7 +147,7 @@ final class Velin: ObservableObject {
         return otazky.first { o in o.cekaNaTelefon != nil && o.jdeVyridit(ted()) && odlozenaPotvrzeni[o.id] != o.cekaNaTelefon }
     }
     @Published var odlozenaPotvrzeni: [Int: Date] = [:]
-    func stav(_ d: Domena) -> StavKarty { let s = d.skutecny(ted()); return !spojeno && s == .ok ? .nevim : s }
+    func stav(_ d: Domena) -> StavKarty { if zdravi.data?.nehlidane?.contains(d.nazev) == true { return .nevim }; let s = d.skutecny(ted()); return !spojeno && s == .ok ? .nevim : s }
     var ulozeno: Bool { !spojeno && nacteno }
 
     func nacti(_ cesta: String, uloz: Bool = true, klic: String? = nil) async throws -> J {

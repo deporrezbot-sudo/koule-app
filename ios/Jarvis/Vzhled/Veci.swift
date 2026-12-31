@@ -26,7 +26,7 @@ struct Vec: Equatable {
         return Vec(logo: l, znak: Soukrome.znaky[id] ?? "photo.on.rectangle.angled", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.hex(barva) ?? Barva.ruzova)
     }
     static func stranka(_ n: String) -> Vec { podle([n], znak: "play.rectangle.fill", barva: Barva.ruzova) }
-    static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent == "UGC-Vydavani" ? nil : x.agent], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
+    static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent.flatMap { Soukrome.bezLoga.contains($0) ? nil : $0 }], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
     static func vic(_ x: Vic) -> Vec { Vec(znak: x == .prace ? "checkmark.circle.fill" : x.znak, barva: Barva.veci(x.rawValue)) }
 }
 
@@ -78,7 +78,7 @@ struct HlavickaVeci: View {
                 if let pod { HStack(spacing: 5) { if let tecka { Circle().fill(tecka).frame(width: 7, height: 7) }; Text(pod).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             Spacer(minLength: 0)
-        }.frame(idealWidth: 270, maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }.frame(idealWidth: 310, maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityElement(children: .ignore).accessibilityLabel(nazev).accessibilityValue(pod ?? "").accessibilityAddTraits(.isHeader)
     }
 }
@@ -122,7 +122,7 @@ struct MistnostView: View {
     }
     private var pod: String {
         guard let a = v.agenti.first(where: { $0.jmeno == jmeno }) else { return "píšeš přímo" }
-        if a.stav == "pracuje", let k = v.ukoly.filter({ $0.agent == jmeno && !$0.hotovy }).compactMap(\.odhad).filter({ $0 > v.ted() }).min() { return "\(a.slovo), hotovo asi v \(Cas.hodiny(k))" }
+        if a.stav == "pracuje", let k = v.ukoly.filter({ $0.agent == jmeno && !$0.hotovy }).compactMap(\.odhad).filter({ $0 > v.ted() }).min() { return "\(a.slovo), hotovo asi \(Cas.kdy(k, v.ted()))" }
         return a.slovo + (a.dela.isEmpty ? "" : ", " + a.dela)
     }
 }

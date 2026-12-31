@@ -134,6 +134,8 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { DispatchQueue.main.async { self.uvolni(); self.naKonecMluveni?() } }
     private func uvolni() {
         guard !posloucha, !syntetizator.isSpeaking else { return }
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.uvolni() }; return }
+        if MainActor.assumeIsolated({ () -> Bool in guard let k = Kino.vlastnik else { return false }; Kino.zvuk(k); return true }) { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

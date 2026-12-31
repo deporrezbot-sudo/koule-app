@@ -161,7 +161,7 @@ final class Kino: ObservableObject {
         zapnuto = false; filmy.values.forEach { $0.hrac.pause() }
         Self.ticho(zvukId)
     }
-    private static var vlastnik: UUID?
+    private(set) static var vlastnik: UUID?
     private let zvukId = UUID()
     static func ticho(_ kdo: UUID) { guard vlastnik == kdo else { return }; vlastnik = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     func hraj(_ ano: Bool) { hraje = ano; pust() }

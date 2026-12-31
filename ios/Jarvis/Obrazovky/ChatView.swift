@@ -8,14 +8,15 @@ struct ChatView: View {
     let nazev: String
     var vlozeny = false
     var hlavni = false
-    @State private var text = ""
+    private var text: String { get { chat.koncept } nonmutating set { chat.koncept = newValue } }
+    @Environment(\.dynamicTypeSize) private var pismo
     @State private var vyber: String?
     @StateObject private var diktat = Diktat()
     @FocusState private var pise: Bool
     @State private var foto: PhotosPickerItem?
     @State private var soubory = false
     @State private var fotky = false
-    @State private var prilohy: [Priloha] = []
+    private var prilohy: [Priloha] { get { chat.prilohy } nonmutating set { chat.prilohy = newValue } }
     @State private var nahrava = false
     @State private var drziDo = Date.distantPast
     @State private var pokynyOtevrene = false
@@ -66,12 +67,19 @@ struct ChatView: View {
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
             .onChange(of: chat.zpravy.last?.id) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
-            .onChange(of: chat.fronta.count) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
+            .onChange(of: chat.fronta.map { "\($0.klic) \($0.stav)" }) { naKonec(p) }
+            .onChange(of: chat.nacteno) { naKonec(p) }
+            .onChange(of: chat.pracuje) { if chat.pracuje, !chat.fronta.isEmpty || chat.zpravy.last?.moje == true { naKonec(p) } }
             .onChange(of: chat.rozepsane) { if drziDo < Date() { p.scrollTo("konec", anchor: .bottom) } }
-            .onAppear { cil(p) }
+            .onAppear { naKonec(p); cil(p) }
             .onChange(of: skok) { skokNaPokyn(p) }
             .onChange(of: v.cil) { cil(p) }
         }
+    }
+    private func naKonec(_ p: ScrollViewProxy) {
+        guard drziDo < Date() else { return }
+        withAnimation { p.scrollTo("konec", anchor: .bottom) }
+        Task { try? await Task.sleep(for: .milliseconds(350)); if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
     }
     private func cil(_ p: ScrollViewProxy) {
         guard case .zprava(let id)? = v.cil, hlavni else { return }
@@ -154,7 +162,7 @@ struct ChatView: View {
 
     private func cekajici(_ f: KOdeslani) -> some View {
         VStack(alignment: .trailing, spacing: 6) {
-            bublina(f.text, f.prilohy.isEmpty ? [] : [Cesky.pocet(f.prilohy.count, "příloha", "přílohy", "příloh")]).opacity(f.stav == .odeslano ? 1 : 0.75)
+            bublina(f.text, f.prilohy.isEmpty ? [] : [Cesky.pocet(f.prilohy.count, "příloha", "přílohy", "příloh")]).opacity(f.stav == .odeslano ? 1 : 0.92)
             switch f.stav {
             case .ceka: stitek(v.spojeno ? "odesílá se" : "odejde, až se server ozve", "clock")
             case .odeslano: stitek("odesláno", "checkmark")
@@ -196,7 +204,7 @@ struct ChatView: View {
                     } label: { Image(systemName: "plus").font(.system(size: 20)).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
                 }
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Zpráva", text: $text, prompt: Text(diktat.bezi ? "Poslouchám…" : "Napiš: " + (chat.kontext == "jarvis" ? "Jarvis" : Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
+                    TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : "Napiš: " + (chat.kontext == "jarvis" ? "Jarvis" : Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
                     Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
                         .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
                 }

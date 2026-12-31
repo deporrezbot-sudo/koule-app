@@ -11,6 +11,8 @@ final class Chat: ObservableObject, Identifiable {
     @Published var chyba: String?
     @Published var rozepsane = ""
     @Published var konce: [String: String] = [:]
+    @Published var koncept = ""
+    @Published var prilohy: [ChatView.Priloha] = []
     private weak var velin: Velin?
     private var kusy: [Int: String] = [:]
     private var kusyK = ""

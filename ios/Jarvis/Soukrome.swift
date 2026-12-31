@@ -14,6 +14,7 @@ enum Soukrome {
     static let barvy: [String: String] = [:]
     static let znacky: [String: String] = [:]
     static let osloveni = ""
+    static let bezLoga: Set<String> = []
     static let logaVeci: [(String, String)] = []
     static let barvyLog: [String: String] = [:]
     static let roleAgentu: [(String, String, String)] = []

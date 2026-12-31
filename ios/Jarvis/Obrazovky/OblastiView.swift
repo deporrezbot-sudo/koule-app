@@ -215,6 +215,7 @@ struct Prohlizec: View {
     @State private var uprava: SchvalitView.Uprava?
     @State private var ptaSeSchvalit = false
     @State private var zvuk = UUID()
+    @State private var pokus = 0
     @Environment(\.scenePhase) private var faze
     private var smiHrat: Bool { uprava == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
     private var ceka: Otazka? { rozhodnuto == nil ? v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } : nil }
@@ -240,7 +241,7 @@ struct Prohlizec: View {
             }
         }
         .onAppear { if let k = v.koncepty["vystup" + vystup.id] { pripominka = k; pisePripominku = true } }
-        .task { await stahni() }
+        .task(id: pokus) { await stahni() }
         .onChange(of: smiHrat) { _, s in if !s { prehravac?.pause() } }
         .onDisappear { prehravac?.pause(); prehravac?.replaceCurrentItem(with: nil); Kino.ticho(zvuk) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { zavri() }).zakryt(list: true) }
@@ -252,13 +253,13 @@ struct Prohlizec: View {
     @ViewBuilder private var obsah: some View {
         if let soubor {
             switch vystup.druh {
-            case "video": VideoPlayer(player: prehravac).aspectRatio(CGFloat(vystup.sirka ?? 9) / CGFloat(max(vystup.vyska ?? 16, 1)), contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: cela ? 0 : 26, style: .continuous)).shadow(color: .black.opacity(cela ? 0 : 0.18), radius: 14, y: 8).padding(cela ? 0 : 10)
+            case "video": VideoPlayer(player: prehravac).aspectRatio(CGFloat(vystup.sirka ?? 9) / CGFloat(max(vystup.vyska ?? 16, 1)), contentMode: .fit).scaleEffect(cela ? 1 : 1.008).clipShape(RoundedRectangle(cornerRadius: cela ? 0 : 26, style: .continuous)).shadow(color: .black.opacity(cela ? 0 : 0.18), radius: 14, y: 8).padding(cela ? 0 : 10)
             case "pdf": PdfView(url: soubor)
             case "obrazek": if let i = obrazek { Zvetseni(rozmer: i.size) { Image(uiImage: i).resizable() } } else { Prazdno(znak: "photo", text: "Obrázek nejde otevřít") }
             default: Prazdno(znak: "doc", text: vystup.nazev)
             }
         } else if !chyba.isEmpty {
-            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).environment(\.prostor, nil).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko(naPozadi: true)) } }.frame(maxWidth: .infinity) }
+            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).environment(\.prostor, nil).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { pokus += 1 }.buttonStyle(Tlacitko(naPozadi: true)) } }.frame(maxWidth: .infinity) }
         }
         else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
     }
@@ -334,10 +335,10 @@ struct Prohlizec: View {
             let u = try await v.soubor(vystup)
             if vystup.druh == "video" {
                 let otisk = await Kino.md5(u), p = AVPlayer(url: u)
-                for _ in 0..<100 where p.currentItem?.status == .unknown { try await Task.sleep(for: .milliseconds(50)) }
-                guard p.currentItem?.status != .failed else { throw Chyba.text("Video se v telefonu nedá přehrát.") }
+                for _ in 0..<300 where p.currentItem?.status == .unknown { try await Task.sleep(for: .milliseconds(50)) }
                 try Task.checkCancellation()
-                Kino.zvuk(zvuk); prehravac = p; md5 = p.currentItem?.status == .readyToPlay ? otisk : nil
+                guard p.currentItem?.status == .readyToPlay, let otisk else { throw Chyba.text(p.currentItem?.status == .failed ? "Video se v telefonu nedá přehrát." : "Video se nepodařilo připravit.") }
+                Kino.zvuk(zvuk); prehravac = p; md5 = otisk
                 if smiHrat { p.play() }
             }
             if vystup.druh == "obrazek" { obrazek = UIImage(contentsOfFile: u.path) }

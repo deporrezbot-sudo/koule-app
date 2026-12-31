@@ -57,12 +57,11 @@ struct DilDnes: View {
     }
     private var popis: String {
         guard let x = domena else { return hodnota ?? "" }
-        let s = nehlida(x) ? .nevim : v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
+        let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
     }
-    private func nehlida(_ x: Domena) -> Bool { v.zdravi.data?.nehlidane?.contains(x.nazev) ?? false }
     @ViewBuilder private var stav: some View {
         if let x = domena {
-            let s = nehlida(x) ? .nevim : v.stav(x), t = x.ztisena(v.ted()), zle = v.spojeno && !t && s != .ok
+            let s = v.stav(x), t = x.ztisena(v.ted()), zle = v.spojeno && !t && s != .ok
             ZStack(alignment: .topTrailing) {
                 if zle { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Barva.plna(s), lineWidth: 2.5) } else { Color.clear }
                 Image(systemName: t ? "bell.slash.fill" : s.znak).font(.system(size: 15, weight: .bold)).foregroundStyle(t ? Barva.nevim : Barva.stavu(s)).background(.white, in: Circle()).padding(4)

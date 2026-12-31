@@ -26,6 +26,10 @@ enum Cas {
         let c = kalendar.dateComponents([.hour, .minute], from: d)
         return "\(c.hour ?? 0):" + String(format: "%02d", c.minute ?? 0)
     }
+    static func kdy(_ d: Date, _ ted: Date) -> String {
+        let h = kalendar.component(.hour, from: d), n = dnu(od: ted, do: d)
+        return (n == 0 ? "" : n == 1 ? "zítra " : datum(d) + " ") + ([2, 3, 4, 12, 13, 14, 20, 21, 22, 23].contains(h) ? "ve " : "v ") + hodiny(d)
+    }
     static func datum(_ d: Date) -> String {
         let c = kalendar.dateComponents([.day, .month], from: d)
         return "\(c.day ?? 0).\u{a0}\(c.month ?? 0)."
