@@ -117,6 +117,7 @@ struct OblastView: View {
 struct Galerie: View {
     let oblast: String?
     var vnorena = false
+    var jen: String? = nil
     @State private var agent = ""
     @EnvironmentObject var v: Velin
     @State private var z = Zdroj<[Vystup]>()
@@ -129,11 +130,11 @@ struct Galerie: View {
     var body: some View {
         Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
-            if oblast == nil, agenti.count > 1 || !agent.isEmpty {
+            if oblast == nil, jen == nil, agenti.count > 1 || !agent.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a, naPozadi: true, vyska: 44)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
             }
-            let vse = agent.isEmpty ? nactene : nactene.filter { $0.agent == agent }
-            if vse.isEmpty { Poznamka("Od něj tu teď nic není.") }
+            let kdo = jen ?? agent, vse = kdo.isEmpty ? nactene : nactene.filter { $0.agent == kdo }
+            if vse.isEmpty { Poznamka(jen == nil ? "Od něj tu teď nic není." : dal ? "Mezi posledními věcmi od něj nic není, zkus načíst starší." : "Zatím neukázal nic hotového.") }
             let skupina = { (x: Vystup) in x.projekt ?? (oblast == nil ? x.cas.map { Cas.den($0, v.ted()) } : nil) ?? "Ostatní" }
             let projekty = vse.map(skupina).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             ForEach(projekty, id: \.self) { p in
@@ -143,7 +144,7 @@ struct Galerie: View {
             if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.disabled(cte).padding() }
         }
         .onChange(of: v.zavriListy) { otevreny = nil }
-        .fullScreenCover(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true).rozvinuto($0.id).environment(\.prostor, prostor) }
+        .fullScreenCover(item: $otevreny) { Prohlizec(vystup: $0).zakryt(list: true).rozvinuto($0.id).environment(\.prostor, prostor).environment(\.bezPozadi, false) }
         .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: otevreny?.id)
         .onChange(of: v.vystupyZmena) { Task { await nacti() } }
         .onChange(of: v.spojeno) { _, je in if je { Task { await nacti() } } }
@@ -213,6 +214,7 @@ struct Prohlizec: View {
     @State private var md5: String?
     @State private var uprava: SchvalitView.Uprava?
     @State private var ptaSeSchvalit = false
+    @State private var zvuk = UUID()
     @Environment(\.scenePhase) private var faze
     private var smiHrat: Bool { uprava == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
     private var ceka: Otazka? { rozhodnuto == nil ? v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } : nil }
@@ -240,7 +242,7 @@ struct Prohlizec: View {
         .onAppear { if let k = v.koncepty["vystup" + vystup.id] { pripominka = k; pisePripominku = true } }
         .task { await stahni() }
         .onChange(of: smiHrat) { _, s in if !s { prehravac?.pause() } }
-        .onDisappear { prehravac?.pause(); prehravac?.replaceCurrentItem(with: nil); if vystup.druh == "video" { Kino.ticho() } }
+        .onDisappear { prehravac?.pause(); prehravac?.replaceCurrentItem(with: nil); Kino.ticho(zvuk) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { zavri() }).zakryt(list: true) }
         .confirmationDialog("Schválit a poslat \(Soukrome.komu)?", isPresented: $ptaSeSchvalit, titleVisibility: .visible) {
             Button("Schválit a poslat") { schval(predat: true) }
@@ -256,7 +258,7 @@ struct Prohlizec: View {
             default: Prazdno(znak: "doc", text: vystup.nazev)
             }
         } else if !chyba.isEmpty {
-            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko(naPozadi: true)) } }.frame(maxWidth: .infinity) }
+            ScrollView { VStack(spacing: 0) { DlazdiceVystupu(v: vystup).environment(\.prostor, nil).frame(maxWidth: 220).padding(.top, 20); Prazdno(znak: v.pcSpi ? "moon.zzz" : "exclamationmark.triangle", text: chyba); if vystup.souborPryc == nil { Button("Zkusit znovu") { Task { await stahni() } }.buttonStyle(Tlacitko(naPozadi: true)) } }.frame(maxWidth: .infinity) }
         }
         else { ProgressView("Stahuji" + (vystup.mega.map { " " + $0 } ?? "") + "…") }
     }
@@ -277,7 +279,7 @@ struct Prohlizec: View {
                 if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
             }
             if ceka == nil { predani }
-            if ceka?.oVideu == true { EmptyView() }
+            if ceka?.oVideu == true, chyba.isEmpty { EmptyView() }
             else if ceka != nil, !pisePripominku, pripominka.isEmpty { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
             else {
                 HStack {
@@ -297,18 +299,17 @@ struct Prohlizec: View {
             HStack(spacing: 10) {
                 Button { schval(predat: false) } label: { Label("Schválit", systemImage: "checkmark") }.buttonStyle(Velke(barva: Barva.zelena))
                 Button { prehravac?.pause(); uprava = .init(o: o, x: vystup, cas: prehravac?.currentTime().seconds ?? 0, md5: md5) } label: { Label((v.poznamky[vystup.id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[vystup.id]!.count))", systemImage: "pencil") }.buttonStyle(Velke())
-            }
+            }.disabled(md5 == nil)
             HStack(spacing: 36) {
-                Button { ptaSeSchvalit = true } label: { Label(Soukrome.komu, systemImage: "paperplane") }
+                Button { ptaSeSchvalit = true } label: { Label(Soukrome.komu, systemImage: "paperplane") }.disabled(md5 == nil)
                 Button { zavri() } label: { Label("Později", systemImage: "clock") }
             }.buttonStyle(Textove()).font(.subheadline.weight(.semibold))
-        }.disabled(md5 == nil).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }.dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
     private func schval(predat: Bool) {
         guard let o = ceka, o.oVideu, let md5, let volba = o.moznosti.first else { return }
         guard v.rozhodni(Rozhodnuti(otazka: o.id, vystup: vystup.id, popis: vystup.popis, volba: volba, md5: md5, schvaleno: true, predat: predat, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni))) else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        v.hlaska = "Schváleno. Pár vteřin to jde vrátit v Schválit."
         zavri()
     }
     @ViewBuilder private var predani: some View {
@@ -331,7 +332,14 @@ struct Prohlizec: View {
         chyba = ""
         do {
             let u = try await v.soubor(vystup)
-            if vystup.druh == "video" { md5 = await Kino.md5(u); if Task.isCancelled { return }; let p = AVPlayer(url: u); prehravac = p; if smiHrat { Kino.zvuk(); p.play() } }
+            if vystup.druh == "video" {
+                let otisk = await Kino.md5(u), p = AVPlayer(url: u)
+                for _ in 0..<100 where p.currentItem?.status == .unknown { try await Task.sleep(for: .milliseconds(50)) }
+                guard p.currentItem?.status != .failed else { throw Chyba.text("Video se v telefonu nedá přehrát.") }
+                try Task.checkCancellation()
+                Kino.zvuk(zvuk); prehravac = p; md5 = p.currentItem?.status == .readyToPlay ? otisk : nil
+                if smiHrat { p.play() }
+            }
             if vystup.druh == "obrazek" { obrazek = UIImage(contentsOfFile: u.path) }
             soubor = u
         } catch is CancellationError {} catch { chyba = error.localizedDescription }

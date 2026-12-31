@@ -63,9 +63,9 @@ struct PrehledView: View {
     }
     private func ceka(_ s: Souhrn) -> Text {
         let n = v.cekaNaTebe, jede = s.celkem == .ok
-        guard n > 0 else { return Text(!v.vOkneZname ? "Tady na tebe nic nečeká." : jede ? "Nic na tebe nečeká, všechno jede." : "Nic na tebe nečeká.") }
+        guard n > 0 else { return Text(!v.vOkneZname ? "Tady na tebe nic nečeká." : s.jede && s.ztisenych == 0 ? "Nic na tebe nečeká, všechno jede." : jede ? "Nic na tebe nečeká, hlídané věci jedou." : "Nic na tebe nečeká.") }
         let cim = v.keSchvaleni.first.map { $0.oVideu ? ", začni videem" : $0.oKreditech ? ", začni kredity" : ", začni otázkou" } ?? ", jen v okně na PC"
-        return Text("\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe ") + Text(Cesky.pocet(n, "věc", "věci", "věcí")).fontWeight(.bold).foregroundColor(Barva.text) + Text(cim + "." + (jede ? " Všechno ostatní jede." : ""))
+        return Text("\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe ") + Text(Cesky.pocet(n, "věc", "věci", "věcí")).fontWeight(.bold).foregroundColor(Barva.text) + Text(cim + "." + (s.jede && s.ztisenych == 0 ? " Všechno ostatní jede." : jede ? " Hlídané věci jedou." : ""))
     }
     private var hlavicka: some View {
         let s = v.souhrn
@@ -81,17 +81,18 @@ struct PrehledView: View {
             } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
             else {
                 if v.spojeno {
-                    if s.celkem != .ok { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
+                    if s.celkem != .ok, !jednaChyba(s) { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
                     ceka(s).font(.body).foregroundStyle(Barva.slabsi).lineSpacing(2)
                 }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
-                    NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    NavigationLink(value: d.id) { Text("\(jednaChyba(s) ? Text("\(Image(systemName: "xmark.octagon.fill")) ").foregroundStyle(Barva.chyba) : Text(""))\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
                 if let p = pod(s) { drobne(p) }
                 if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 10).padding(.bottom, 4)
     }
+    private func jednaChyba(_ s: Souhrn) -> Bool { s.celkem == .chyba && v.zdravi.data?.domeny.filter { s.problemy.contains($0.id) && v.stav($0) == .chyba }.count == 1 }
     private var videaDnes: (Int, Int)? {
         let u = v[kalendar: Mrizka.klic(v.ted())].data?.dne(v.ted(), .ugc).filter { $0.vydani != nil } ?? []
         return u.isEmpty ? nil : (u.filter { $0.vydani == .vyslo }.count, u.count)

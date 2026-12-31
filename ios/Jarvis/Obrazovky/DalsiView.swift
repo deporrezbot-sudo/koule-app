@@ -99,7 +99,7 @@ struct NastaveniView: View {
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }
-                    LabeledContent("Obnova appky") { hl("sama přes Wi-Fi, když běží PC") }
+                    LabeledContent("Obnova appky") { hl("sama, když jsi na domácí Wi-Fi a běží PC") }
                     LabeledContent("Verze", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                     LabeledContent("Kredity z telefonu") { hl(v.faceIdZmena ? "přes Face ID, možná nepůjde" : v.smiKredity ? "přes Face ID" : "jen na PC") }
                     if v.faceIdZmena { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.slabsi) }

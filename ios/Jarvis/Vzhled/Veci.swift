@@ -14,7 +14,7 @@ struct Vec: Equatable {
         return Vec(logo: l, znak: znak, barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? barva)
     }
     static func domena(_ id: String) -> Vec {
-        let l = Soukrome.loga[id].flatMap { $0 == ["jarvis"] ? "m" : $0.first }.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
+        let l = Soukrome.loga[id].flatMap { $0 == ["jarvis"] ? "mkruh" : $0.first }.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
         return Vec(logo: l, znak: Soukrome.znaky[id] ?? "square.grid.2x2.fill", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.veci(id))
     }
     static func agent(_ jmeno: String) -> Vec {
@@ -26,16 +26,16 @@ struct Vec: Equatable {
         return Vec(logo: l, znak: Soukrome.znaky[id] ?? "photo.on.rectangle.angled", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.hex(barva) ?? Barva.ruzova)
     }
     static func stranka(_ n: String) -> Vec { podle([n], znak: "play.rectangle.fill", barva: Barva.ruzova) }
-    static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.oblast, x.agent], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
-    static func vic(_ x: Vic) -> Vec { Vec(znak: x.znak, barva: Barva.veci(x.rawValue)) }
+    static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent == "UGC-Vydavani" ? nil : x.agent], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
+    static func vic(_ x: Vic) -> Vec { Vec(znak: x == .prace ? "checkmark.circle.fill" : x.znak, barva: Barva.veci(x.rawValue)) }
 }
 
 enum Loga {
-    private static var nactene: [String: UIImage] = [:]
+    private static var nactene: [String: UIImage?] = [:]
     static func obrazek(_ n: String) -> UIImage? {
         if let o = nactene[n] { return o }
         let o = ["webp", "png"].lazy.compactMap { Bundle.main.path(forResource: n, ofType: $0) }.first.flatMap(UIImage.init(contentsOfFile:))
-        nactene[n] = o
+        nactene.updateValue(o, forKey: n)
         return o
     }
 }
@@ -108,10 +108,22 @@ struct Mistnost: Hashable { let jmeno: String }
 struct MistnostView: View {
     let jmeno: String
     @EnvironmentObject var v: Velin
+    @AppStorage private var galerie: Bool
+    init(jmeno: String) { self.jmeno = jmeno; _galerie = AppStorage(wrappedValue: false, "galerie:agent:" + jmeno) }
+    private var maGalerii: Bool { v.umi.contains("vystupy") || v.galerieUlozena }
     var body: some View {
-        let a = v.agenti.first { $0.jmeno == jmeno }
-        ChatView(chat: jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + jmeno), nazev: jmeno)
-            .hlavicka(.agent(jmeno), Cesky.jmeno(jmeno), a.map { $0.slovo + ($0.dela.isEmpty ? "" : ", " + $0.dela) } ?? "píšeš přímo", tecka: a.map { Barva.agenta($0.stav) })
+        VStack(spacing: 0) {
+            if maGalerii { Picker("Zobrazit", selection: $galerie) { Text("Rozhovor").tag(false); Text("Hotové věci").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8) }
+            Group {
+                if galerie, maGalerii { Galerie(oblast: nil, vnorena: true, jen: jmeno) }
+                else { ChatView(chat: jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + jmeno), nazev: jmeno) }
+            }.environment(\.bezPozadi, true)
+        }.background(Pozadi()).hlavicka(.agent(jmeno), Cesky.jmeno(jmeno), pod, tecka: v.agenti.first { $0.jmeno == jmeno }.map { Barva.agenta($0.stav) })
+    }
+    private var pod: String {
+        guard let a = v.agenti.first(where: { $0.jmeno == jmeno }) else { return "píšeš přímo" }
+        if a.stav == "pracuje", let k = v.ukoly.filter({ $0.agent == jmeno && !$0.hotovy }).compactMap(\.odhad).filter({ $0 > v.ted() }).min() { return "\(a.slovo), hotovo asi v \(Cas.hodiny(k))" }
+        return a.slovo + (a.dela.isEmpty ? "" : ", " + a.dela)
     }
 }
 extension Barva {

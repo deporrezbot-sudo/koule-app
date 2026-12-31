@@ -57,11 +57,12 @@ struct DilDnes: View {
     }
     private var popis: String {
         guard let x = domena else { return hodnota ?? "" }
-        let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
+        let s = nehlida(x) ? .nevim : v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
     }
+    private func nehlida(_ x: Domena) -> Bool { v.zdravi.data?.nehlidane?.contains(x.nazev) ?? false }
     @ViewBuilder private var stav: some View {
         if let x = domena {
-            let s = v.stav(x), t = x.ztisena(v.ted()), zle = v.spojeno && !t && s != .ok
+            let s = nehlida(x) ? .nevim : v.stav(x), t = x.ztisena(v.ted()), zle = v.spojeno && !t && s != .ok
             ZStack(alignment: .topTrailing) {
                 if zle { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Barva.plna(s), lineWidth: 2.5) } else { Color.clear }
                 Image(systemName: t ? "bell.slash.fill" : s.znak).font(.system(size: 15, weight: .bold)).foregroundStyle(t ? Barva.nevim : Barva.stavu(s)).background(.white, in: Circle()).padding(4)
@@ -118,7 +119,9 @@ struct DilDnes: View {
     }
     @ViewBuilder private func logo(_ x: Udalost) -> some View {
         let z = x.stranka.map(Vec.stranka) ?? (x.druh == .hokej ? Vec.domena("treninky") : nil)
-        if let z, z.logo != nil { LogoVeci(vec: z, strana: 26) } else { Capsule().fill(Barva.kalendare(x.druh)).frame(width: 4, height: 20).frame(width: 26) }
+        if let z, z.logo != nil { LogoVeci(vec: z, strana: 26) }
+        else if let n = x.stranka?.prefix(1) { Text(n.uppercased()).font(.system(size: 13, weight: .bold)).foregroundStyle(Barva.ruzova).frame(width: 26, height: 26).background(Barva.ruzova.opacity(0.13), in: Circle()) }
+        else { Capsule().fill(Barva.kalendare(x.druh)).frame(width: 4, height: 20).frame(width: 26) }
     }
     private func zaKolik(_ x: Udalost) -> String? {
         let s = x.od.timeIntervalSince(v.ted())
@@ -142,7 +145,7 @@ struct DilDnes: View {
         return Group {
             if d.velikost == .velka {
                 (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 13)) : AnyLayout(HStackLayout(spacing: 13))) {
-                    NahledFronty(n: n, video: o.first { $0.oVideu }?.vystupId)
+                    NahledFronty(n: n, video: (o.first { $0.oVideu } ?? o.first { $0.vystupId != nil })?.vystupId)
                     VStack(alignment: .leading, spacing: 2) { Text(co).font(.body.weight(.semibold)).multilineTextAlignment(.leading); Text((2...4).contains(n) ? "čekají na tebe" : "čeká na tebe").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if !pismo.isAccessibilitySize { Spacer(minLength: 4) }
                     Text("Vyřídit").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)

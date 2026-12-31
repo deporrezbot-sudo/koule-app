@@ -125,7 +125,7 @@ struct SchvalitView: View {
 
 private struct Pohlti: View { var body: some View { Color.clear.contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true) } }
 
-private struct PruhVraceni: View {
+struct PruhVraceni: View {
     let r: Rozhodnuti
     @EnvironmentObject var v: Velin
     @State private var zbyva: CGFloat = 1
@@ -159,18 +159,20 @@ final class Kino: ObservableObject {
     func zapni() { zapnuto = true; hraje = true; pust() }
     func vypni() {
         zapnuto = false; filmy.values.forEach { $0.hrac.pause() }
-        Self.ticho()
+        Self.ticho(zvukId)
     }
-    static func ticho() { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    private static var vlastnik: UUID?
+    private let zvukId = UUID()
+    static func ticho(_ kdo: UUID) { guard vlastnik == kdo else { return }; vlastnik = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     func hraj(_ ano: Bool) { hraje = ano; pust() }
     private func naZacatek(_ id: String?) { if let id { filmy[id]?.hrac.seek(to: .zero) } }
     func rychlost(_ r: Float) { if hraje, smi, let t = ted { filmy[t]?.hrac.rate = r } }
     private func pust() {
         for (id, f) in filmy {
-            if zapnuto, smi, hraje, id == ted { Self.zvuk(); f.hrac.play() } else { f.hrac.pause() }
+            if zapnuto, smi, hraje, id == ted { Self.zvuk(zvukId); f.hrac.play() } else { f.hrac.pause() }
         }
     }
-    static func zvuk() { let s = AVAudioSession.sharedInstance(); if s.category != .playback { try? s.setCategory(.playback, mode: .moviePlayback) }; try? s.setActive(true) }
+    static func zvuk(_ kdo: UUID) { vlastnik = kdo; let s = AVAudioSession.sharedInstance(); if s.category != .playback { try? s.setCategory(.playback, mode: .moviePlayback) }; try? s.setActive(true) }
 
     func pripravit(_ veci: [Otazka], od: Int?, _ v: Velin) async {
         let i = veci.firstIndex { $0.id == od } ?? 0

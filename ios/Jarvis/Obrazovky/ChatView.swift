@@ -127,10 +127,11 @@ struct ChatView: View {
     private func jmeno(_ id: String) -> String { id.lowercased() == "jarvis" ? "Jarvis" : Cesky.jmeno(id) }
     private func bublina(_ t: String, _ p: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !t.isEmpty { Text(Cesky.nelamat(t)).foregroundStyle(Barva.text) }
-            ForEach(p, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote).foregroundStyle(Barva.slabsi) }
+            if !t.isEmpty { Text(Cesky.nelamat(t)) }
+            ForEach(p, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote) }
         }
-        .padding(.horizontal, 16).padding(.vertical, 11).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).padding(.leading, 48)
+        .foregroundStyle(.white).tint(.white).padding(.horizontal, 16).padding(.vertical, 11)
+        .background(Barva.akcent, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 7, topTrailingRadius: 22, style: .continuous)).padding(.leading, 48)
     }
     private func odpovedi(_ t: String, _ z: Zprava?) -> some View {
         HStack(alignment: .top, spacing: 10) {
@@ -143,6 +144,9 @@ struct ChatView: View {
                     if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
                 }.font(.caption).foregroundStyle(Barva.slabsi)
             }
+            .padding(.horizontal, 15).padding(.vertical, 11)
+            .background { UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 22, bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous).fill(.white.opacity(0.92)).shadow(color: Color(red: 0.16, green: 0.2, blue: 0.4).opacity(0.07), radius: 8, y: 3) }
+            Spacer(minLength: 0)
         }
     }
     private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.caption).foregroundStyle(Barva.slabsi) }
@@ -192,7 +196,7 @@ struct ChatView: View {
                     } label: { Image(systemName: "plus").font(.system(size: 20)).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
                 }
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Zpráva", text: $text, prompt: Text(diktat.bezi ? "Poslouchám…" : "Zpráva").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
+                    TextField("Zpráva", text: $text, prompt: Text(diktat.bezi ? "Poslouchám…" : "Napiš: " + (chat.kontext == "jarvis" ? "Jarvis" : Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
                     Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
                         .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
                 }
