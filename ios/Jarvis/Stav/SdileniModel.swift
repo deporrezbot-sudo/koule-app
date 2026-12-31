@@ -6,7 +6,7 @@ final class SdileniModel: ObservableObject {
     struct Priloha: Identifiable {
         let id = UUID()
         var nazev: String, znak = "doc.fill", mime = "application/octet-stream"
-        var soubor: URL?, nahled: UIImage?, chyba: String?, idServeru: String?
+        var soubor: URL?, nahled: UIImage?, chyba: String?, pozn: String?, idServeru: String?
     }
     @Published var prilohy: [Priloha] = []
     @Published var odkazy: [String] = []
@@ -16,12 +16,17 @@ final class SdileniModel: ObservableObject {
     @Published var prihlasen = true
     @Published var posila = false
     @Published var poslano = false
+    @Published var ulozeno = false
+    private var jenChat = false
+    var slozka: URL?
+    private(set) var zavreno = false
+    private var prace: Task<Void, Never>?
     @Published var nejiste = false
     @Published var hlaska: String?
     @Published var krok = ""
     var zavri: (_ poslano: Bool) -> Void = { _ in }
 
-    private let klic = UUID().uuidString.lowercased()
+    private var klic = UUID().uuidString.lowercased(), nahrazuje: String?
     private var token: String?
     private var umi: Set<String>?
     var znaKlic: Bool { umi?.contains("klic") ?? true }
@@ -30,7 +35,11 @@ final class SdileniModel: ObservableObject {
     var zamceno: Bool { posila || nejiste || poslano }
     var prazdne: Bool { prilohy.isEmpty && text.isEmpty }
     var prekazka: String? { Sdileni.prekazka(text: text, priloh: prilohy.count, vadnych: prilohy.filter { $0.chyba != nil }.count) }
-    var jdePoslat: Bool { !nacita && !posila && !poslano && !prazdne && prekazka == nil && (!nejiste || znaKlic) }
+    var jdePoslat: Bool { !nacita && !posila && !poslano && !prazdne && prekazka == nil && (!nejiste || znaKlic) && !jenChat }
+    var jdeZrusit: Bool { !posila || krok != Self.posilam }
+    private static let posilam = "Posílám"
+    func spust() { prace = Task { await posli() } }
+    func konec(_ p: Bool) { zavreno = true; prace?.cancel(); zavri(p) }
 
     func overPrihlaseni() { prihlasen = Klicenka.nacti("token") != nil && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) != nil }
     func odeber(_ p: Priloha) { guard !zamceno else { return }; if let u = p.soubor { try? FileManager.default.removeItem(at: u) }; prilohy.removeAll { $0.id == p.id } }
@@ -61,22 +70,27 @@ final class SdileniModel: ObservableObject {
             hlaska = Sdileni.hlaska(.neodeslo, nejiste: nejiste, znaKlic: znaKlic, chyba: (error as? Chyba ?? .sit).localizedDescription)
             return
         }
-        krok = "Posílám"
+        guard !Task.isCancelled, !zavreno else { return }
+        krok = Self.posilam
         var telo: [String: Any] = ["text": text, "klic": klic]
+        if let nahrazuje { telo["nahrazuje"] = nahrazuje }
         if !prilohy.isEmpty { telo["prilohy"] = prilohy.compactMap(\.idServeru) }
         var pokus = 0
         while true {
             pokus += 1
             var e: Chyba?
-            do { if J(data: try await s.volej("POST", "api/jarvis/zprava", telo)).s("id") == nil { e = .sit } } catch { e = error as? Chyba ?? .sit }
-            let k = Sdileni.krok(e, pokus: pokus, znaKlic: znaKlic)
+            var stav: String?
+            do { let j = J(data: try await s.volej("POST", "api/jarvis/zprava", telo)); if j.s("id") == nil { e = .sit } else { stav = j.s("stav") } } catch { e = error as? Chyba ?? .sit }
+            var k = Sdileni.krok(e, pokus: pokus, znaKlic: znaKlic)
+            if k == .poslano { k = Sdileni.dorucena(stav); jenChat = k == .nejiste }
             nejiste = Sdileni.nejiste(nejiste, po: k)
             if k == .znovu { try? await Task.sleep(nanoseconds: 2_000_000_000); continue }
-            if k == .odmitnuto { for i in prilohy.indices { prilohy[i].idServeru = nil } }
-            hlaska = Sdileni.hlaska(k, nejiste: nejiste, znaKlic: znaKlic, chyba: e?.localizedDescription ?? "")
-            guard k == .poslano else { return }
-            poslano = true
-            Task { try? await Task.sleep(nanoseconds: 900_000_000); zavri(true) }
+            if k == .nedorucitelne { nahrazuje = klic; klic = UUID().uuidString.lowercased() }
+            if k == .odmitnuto || k == .nedorucitelne { for i in prilohy.indices { prilohy[i].idServeru = nil } }
+            hlaska = Sdileni.hlaska(k, nejiste: nejiste, znaKlic: znaKlic && !jenChat, chyba: e?.localizedDescription ?? "")
+            guard k == .poslano || k == .ulozeno else { return }
+            ulozeno = k == .ulozeno; poslano = true
+            Task { try? await Task.sleep(nanoseconds: ulozeno ? 2_500_000_000 : 900_000_000); konec(true) }
             return
         }
     }

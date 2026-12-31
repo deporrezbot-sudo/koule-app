@@ -4,7 +4,7 @@ struct SouhrnView: View {
     @EnvironmentObject var v: Velin
     var body: some View {
         let kdy = v.souhrnKdy ?? SouhrnDne.podleHodiny(v.ted())
-        Obrazovka(nazev: "Souhrn", zdroj: v.souhrny[kdy] ?? Zdroj(), prazdne: { _ in false }, znak: "sun.horizon.fill", nic: "", obnov: { await v.obnovSouhrn(kdy) }) { s in
+        VStack(spacing: 0) { Obrazovka(nazev: "Souhrn", zdroj: v.souhrny[kdy] ?? Zdroj(), prazdne: { _ in false }, znak: "sun.horizon.fill", nic: "", obnov: { await v.obnovSouhrn(kdy) }) { s in
             Picker("Souhrn", selection: Binding(get: { kdy }, set: { v.souhrnKdy = $0 })) { Text("Ráno").tag("rano"); Text("Večer").tag("vecer") }.pickerStyle(.segmented)
             ForEach(Array(s.casti.enumerated()), id: \.offset) { _, c in
                 Karta { VStack(alignment: .leading, spacing: 4) {
@@ -15,7 +15,7 @@ struct SouhrnView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading) }
             }
             if let p = s.pripraveno { Poznamka("Složeno \(Cas.stari(p, v.ted())).") }
-        }.id(kdy)
+        }.id(kdy) }.onDisappear { v.souhrnKdy = nil }
     }
     private func radek(_ r: SouhrnDne.Radek, sipka: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {

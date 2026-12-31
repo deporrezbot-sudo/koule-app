@@ -21,7 +21,7 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
         case .prace: let n = v.ukoly.filter { !$0.hotovy }.count; return n > 0 ? Cesky.pocet(n, "úkol", "úkoly", "úkolů") : v.nacteno ? "nic rozdělaného" : nil
         case .oblasti: let n = v.oblasti.data?.reduce(0) { $0 + $1.neprectene } ?? 0; return n > 0 ? "\(n) nové" : nil
         case .souhrn: return SouhrnDne.podleHodiny(v.ted()) == "rano" ? "co dnes čeká" : "jak to dopadlo"
-        case .vysledky: return v.vysledky.data.map { Cesky.pocet($0.videa.count, "video", "videa", "videí") + " za týden" }
+        case .vysledky: return v.vysledky.kdy.map { v.ted().timeIntervalSince($0) < 86400 } == true ? v.vysledky.data.map { Cesky.pocet($0.videa.count, "video", "videa", "videí") + " za týden" } : nil
         case .email: return v.emaily.data.map { $0.isEmpty ? "nic nečeká" : "\(Cesky.pocet($0.count, "čeká", "čekají", "čeká"))" }
         case .rutiny: return v.rutiny.data.map { r in let z = r.filter { $0.stav == .chyba || $0.stav == .pozor }.count; return z > 0 ? Cesky.pocet(z, "problém", "problémy", "problémů") : Cesky.pocet(r.count, "rutina", "rutiny", "rutin") }
         case .ucty: return v.ucty.data?.compactMap(\.platba).filter { $0 >= Cas.kalendar.startOfDay(for: v.ted()) }.min().map { "platba " + Cas.datum($0) }

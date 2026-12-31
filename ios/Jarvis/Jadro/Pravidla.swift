@@ -111,6 +111,7 @@ enum Odkaz: Equatable {
         guard u.host == "vec" else { return nil }
         let c = u.pathComponents.filter { $0 != "/" }
         if c == ["kalendar"] { return .kalendar }
+        if c == ["ceka"] { return .schvalit }
         guard c.count == 2 else { return .prehled }
         switch c[0] {
         case "otazka": return Int(c[1]).map(Odkaz.otazka) ?? .prehled

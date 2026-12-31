@@ -7,7 +7,7 @@ struct SdileniVzhled: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("Zrušit") { if m.poslano { m.zavri(true) } else if m.nejiste || !m.poznamka.isEmpty { zahodit = true } else { m.zavri(false) } }.disabled(m.posila).frame(minHeight: 44)
+                Button("Zrušit") { if m.poslano { m.konec(true) } else if m.nejiste || !m.poznamka.isEmpty { zahodit = true } else { m.konec(false) } }.disabled(!m.jdeZrusit).frame(minHeight: 44)
                 Spacer()
             }.overlay { Text("Poslat Jarvisovi").font(.headline).foregroundStyle(Barva.text) }.padding(.horizontal, 16).padding(.top, 8)
             ScrollView {
@@ -21,10 +21,10 @@ struct SdileniVzhled: View {
                 if let t = m.hlaska ?? (m.nacita ? nil : m.prekazka) ?? (m.prihlasen ? nil : "Nejsi přihlášený. Otevři Jarvise, přihlas se a pak tu klepni na Poslat.") {
                     Label(t, systemImage: m.nejiste ? "questionmark.circle.fill" : "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(m.nejiste ? Barva.nevim : Barva.pozor).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Button { pise = false; Task { await m.posli() } } label: {
+                Button { pise = false; m.spust() } label: {
                     HStack(spacing: 8) {
                         if m.posila { ProgressView().tint(.white) } else if m.poslano { Image(systemName: "checkmark") }
-                        Text(m.poslano ? "Posláno" : m.posila ? (m.krok.isEmpty ? "Posílám" : m.krok) : m.nejiste ? "Poslat znovu" : "Poslat")
+                        Text(m.ulozeno ? "Uloženo, předá se, až bude spojení" : m.poslano ? "Posláno" : m.posila ? (m.krok.isEmpty ? "Posílám" : m.krok) : m.nejiste ? "Poslat znovu" : "Poslat")
                     }.font(.callout.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50)
                         .background(m.poslano ? Barva.ok : Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).opacity(m.jdePoslat || m.posila || m.poslano ? 1 : 0.4)
                 }.buttonStyle(.plain).disabled(!m.jdePoslat)
@@ -33,7 +33,7 @@ struct SdileniVzhled: View {
         .background { LinearGradient(colors: [Color(red: 0.90, green: 0.92, blue: 1), Color(red: 0.95, green: 0.955, blue: 0.975), Color(red: 0.973, green: 0.941, blue: 0.929)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         .tint(Barva.akcent).environment(\.colorScheme, .light).onAppear { pise = m.prihlasen }
         .confirmationDialog(m.nejiste ? "Nevím, jestli zpráva došla. Uvidíš to v chatu v Jarvisovi." : "Neodeslaný text se zahodí.", isPresented: $zahodit, titleVisibility: .visible) {
-            Button(m.nejiste ? "Zavřít" : "Zahodit", role: .destructive) { m.zavri(false) }
+            Button(m.nejiste ? "Zavřít" : "Zahodit", role: .destructive) { m.konec(false) }
             Button("Zpátky", role: .cancel) {}
         }
     }
@@ -49,7 +49,7 @@ struct SdileniVzhled: View {
                 }.frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(p.nazev).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(1).truncationMode(.middle)
-                    if let c = p.chyba { Text(c).font(.footnote).foregroundStyle(Barva.chyba) }
+                    if let c = p.chyba { Text(c).font(.footnote).foregroundStyle(Barva.chyba) } else if let c = p.pozn { Text(c).font(.footnote).foregroundStyle(Barva.pozor) }
                 }
                 Spacer(minLength: 0)
                 if !m.zamceno { Button { m.odeber(p) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Barva.slabsi).frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Odebrat \(p.nazev)") }

@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 @MainActor
 enum Nacteni {
     private static let slozka = FileManager.default.temporaryDirectory.appendingPathComponent("sdileni", isDirectory: true)
-    private static var moje: URL?
-    static func uklid() { if let moje { try? FileManager.default.removeItem(at: moje) } }
+    static func uklid(_ m: SdileniModel) { if let u = m.slozka { try? FileManager.default.removeItem(at: u) } }
     private static func uklidStare() {
         for f in (try? FileManager.default.contentsOfDirectory(at: slozka, includingPropertiesForKeys: [.creationDateKey])) ?? [] {
             if let d = try? f.resourceValues(forKeys: [.creationDateKey]).creationDate, d < Date().addingTimeInterval(-86400) { try? FileManager.default.removeItem(at: f) }
@@ -16,10 +15,11 @@ enum Nacteni {
 
     static func nacti(_ veci: [NSExtensionItem], do m: SdileniModel) async {
         uklidStare()
-        let moje = slozka.appendingPathComponent(UUID().uuidString, isDirectory: true); Self.moje = moje
+        let moje = slozka.appendingPathComponent(UUID().uuidString, isDirectory: true); m.slozka = moje
+        defer { if m.zavreno { uklid(m) } }
         try? FileManager.default.createDirectory(at: moje, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
         var texty: [String] = []
-        for v in veci {
+        for v in veci where !m.zavreno {
             var mameText = false
             for p in v.attachments ?? [] {
                 if p.hasItemConformingToTypeIdentifier(UTType.image.identifier) { m.prilohy.append(await obrazek(p, moje, m.prilohy.count + 1)) }
@@ -45,7 +45,7 @@ enum Nacteni {
         var ok = false
         if case .success(let u) = await vytahni(p, UTType.image.identifier, kam, nejvys: .max) {
             ok = await Task.detached(priority: .userInitiated) { zmensi(u, cil) }.value
-            if !ok { return hotova(u, p.suggestedName ?? u.lastPathComponent) }
+            if !ok { var x = hotova(u, p.suggestedName ?? u.lastPathComponent); x.pozn = "Jde v původní podobě, může v ní být i místo pořízení."; return x }
             try? FileManager.default.removeItem(at: u)
         } else if let o = await uiImage(p) {
             let nej = max(o.size.width, o.size.height) * o.scale, k = min(1, 3000 / max(nej, 1)), s = CGSize(width: o.size.width * o.scale * k, height: o.size.height * o.scale * k)

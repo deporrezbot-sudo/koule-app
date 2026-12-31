@@ -13,7 +13,7 @@ final class SdileniController: UIViewController {
         m.overPrihlaseni()
         m.zavri = { [weak self] poslano in
             guard let self, !self.hotovo else { return }
-            self.hotovo = true; Nacteni.uklid()
+            self.hotovo = true; Nacteni.uklid(self.m)
             if poslano { self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil) }
             else { self.extensionContext?.cancelRequest(withError: NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)) }
         }

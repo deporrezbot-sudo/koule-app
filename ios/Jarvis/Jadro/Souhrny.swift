@@ -7,7 +7,7 @@ struct SouhrnDne: Equatable {
     init(_ j: J) {
         pripraveno = j.cas("pripraveno")
         casti = j.pole("casti").compactMap { c in
-            let r = c.pole("radky").compactMap { x in x.s("text").map { Radek(text: $0, stav: StavKarty(x.s("stav")), odkaz: x.s("odkaz").flatMap(URL.init).flatMap { Odkaz.cti($0) == nil ? nil : $0 }) } }
+            let r = c.pole("radky").compactMap { x in x.s("text").map { Radek(text: $0, stav: StavKarty(x.s("stav")), odkaz: x.s("odkaz").flatMap(URL.init).flatMap { $0.host == "vec" && Odkaz.cti($0) != nil ? $0 : nil }) } }
             return r.isEmpty ? nil : Cast(nadpis: c.s("nadpis") ?? "", radky: r)
         }
     }
@@ -25,7 +25,7 @@ struct VysledkyVidei: Equatable {
         videa = j.pole("videa").compactMap { x in
             guard let i = x.s("id") else { return nil }
             let c = [("zhlednuti", "zhlédnutí", "eye.fill"), ("lajky", "lajky", "heart.fill"), ("komentare", "komentáře", "bubble.left.fill"), ("sdileni", "sdílení", "arrowshape.turn.up.right.fill")].compactMap { k, co, z in x.i(k).map { Cislo(co: co, znak: z, kolik: $0) } }
-            return Video(id: i, nazev: x.s("nazev") ?? "Video", stranka: x.s("stranka") ?? "", sit: x.s("sit"), vydano: x.cas("vydano"), cisla: c, odkaz: x.s("odkaz").flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil })
+            return Video(id: i, nazev: x.s("nazev") ?? "Video", stranka: x.s("stranka") ?? "", sit: x.s("sit")?.split(separator: "+").map { $0.capitalized }.joined(separator: " a "), vydano: x.cas("vydano"), cisla: c, odkaz: x.s("odkaz").flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil })
         }.sorted { ($0.vydano ?? .distantPast) > ($1.vydano ?? .distantPast) }
     }
     func poDnech() -> [(Date?, [Video])] {

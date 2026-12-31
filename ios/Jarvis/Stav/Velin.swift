@@ -104,6 +104,7 @@ final class Velin: ObservableObject {
     @Published var emaily = Zdroj<[CekajiciEmail]>()
     @Published var souhrny: [String: Zdroj<SouhrnDne>] = [:]
     @Published var souhrnKdy: String?
+    private(set) var podepisuje = false
     @Published var vysledky = Zdroj<VysledkyVidei>()
     subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
     @Published var rutiny = Zdroj<[Rutina]>()
@@ -654,6 +655,7 @@ final class Velin: ObservableObject {
         Task { await obnovPrehled() }
     }
     func schval(_ o: Otazka) async {
+        podepisuje = true; defer { podepisuje = false }
         guard let veta = o.kPodpisu, let castka = o.castka, smiKredity else { return }
         guard !o.vyprsela(ted()) else { hlaska = "Žádost už vypršela, agent se musí zeptat znovu."; return }
         let g = generace
@@ -858,7 +860,7 @@ final class Velin: ObservableObject {
     var smiPoslouchatHned: Bool { hlasHned && Date().timeIntervalSince(mluvitOd) < 30 }
     func mluv() {
         guard spojeni != nil else { hlaska = "Nejdřív se přihlas."; return }
-        guard kPotvrzeni == nil else { hlaska = "Nejdřív vyřiď žádost o kredity."; return }
+        guard kPotvrzeni == nil, !podepisuje else { hlaska = "Nejdřív vyřiď žádost o kredity."; return }
         hlasHned = true; mluvitOd = Date()
         guard !hlasOtevren else { return }
         zavriListy += 1; prihlasit = false

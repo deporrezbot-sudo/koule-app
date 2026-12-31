@@ -20,7 +20,8 @@ enum Sdileni {
         return nil
     }
 
-    enum Krok: Equatable { case poslano, znovu, nejiste, neodeslo, odmitnuto }
+    enum Krok: Equatable { case poslano, ulozeno, nedorucitelne, znovu, nejiste, neodeslo, odmitnuto }
+    static func dorucena(_ stav: String?) -> Krok { switch stav { case "ceka": return .ulozeno; case "selhalo": return .nedorucitelne; case "nejiste", nil: return .nejiste; default: return .poslano } }
     static func krok(_ chyba: Chyba?, pokus: Int, znaKlic: Bool) -> Krok {
         switch chyba {
         case nil: return .poslano
@@ -30,9 +31,10 @@ enum Sdileni {
         default: return .odmitnuto
         }
     }
-    static func nejiste(_ bylo: Bool, po k: Krok) -> Bool { switch k { case .nejiste, .znovu: return true; case .neodeslo: return bylo; case .poslano, .odmitnuto: return false } }
+    static func nejiste(_ bylo: Bool, po k: Krok) -> Bool { switch k { case .nejiste, .znovu: return true; case .neodeslo: return bylo; case .poslano, .ulozeno, .nedorucitelne, .odmitnuto: return false } }
     static func hlaska(_ k: Krok, nejiste: Bool, znaKlic: Bool, chyba: String) -> String? {
-        if k == .poslano { return nil }
+        if k == .poslano || k == .ulozeno { return nil }
+        if k == .nedorucitelne { return "Jarvis zprávu nedostal. Pošli ji znovu." }
         if nejiste { return znaKlic ? "Nevím, jestli zpráva došla. Poslat znovu můžeš klidně, podruhé se nezapíše." : "Nevím, jestli zpráva došla. Podívej se do chatu v Jarvisovi." }
         return (k == .odmitnuto ? "Server zprávu nepotvrdil. " : "Neodesláno. ") + chyba
     }
