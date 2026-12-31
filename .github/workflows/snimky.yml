@@ -57,6 +57,7 @@ jobs:
           mkdir -p snimky
           xcrun simctl launch "$ZAR" $A -ukazka prehled >/dev/null; sleep 12; xcrun simctl terminate "$ZAR" $A || true
           xcrun simctl launch "$ZAR" $A -ukazka hlas >/dev/null; sleep 15; xcrun simctl terminate "$ZAR" $A || true
+          xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
           case "$DIL" in   # tři díly běží najednou
             svetle1) VSE="prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena schvalit upravavidea vratit neposlano schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;

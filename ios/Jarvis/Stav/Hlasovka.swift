@@ -13,7 +13,9 @@ final class Hlasovka: NSObject, ObservableObject {
     private var hrac: AVAudioPlayer?
     private var smi = false
 
-    func povol() async { smi = await Hlas.povoleni() }
+    func povol() async {
+        smi = await Hlas.povoleni()
+    }
     func zacni(_ id: String) {
         chyba = nil
         guard smi else { chyba = "Povol mikrofon a rozpoznávání řeči v Nastavení iPhonu."; return }

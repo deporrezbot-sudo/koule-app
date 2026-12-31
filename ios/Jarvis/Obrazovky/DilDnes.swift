@@ -3,6 +3,7 @@ import SwiftUI
 struct DilDnes: View {
     let d: Dil
     @EnvironmentObject var v: Velin
+    @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         switch d.id {
         case "vec:ceka": ceka
@@ -124,15 +125,15 @@ struct DilDnes: View {
 
     private var ceka: some View {
         let n = v.cekaNaTebe, o = v.keSchvaleni, vi = o.filter(\.oVideu).count, k = o.filter(\.oKreditech).count, j = o.count - vi - k
-        let co = [vi > 0 ? Cesky.pocet(vi, "video", "videa", "videí") : nil, j > 0 ? Cesky.pocet(j, "otázka", "otázky", "otázek") : nil, k > 0 ? Cesky.pocet(k, "žádost o kredity", "žádosti o kredity", "žádostí o kredity") : nil, v.vOkne > 0 ? "\(v.vOkne) jen na PC" : nil].compactMap { $0 }.joined(separator: " · ")
+        let co = [vi > 0 ? Cesky.pocet(vi, "video", "videa", "videí") : nil, j > 0 ? Cesky.pocet(j, "otázka", "otázky", "otázek") : nil, k > 0 ? Cesky.pocet(k, "žádost o kredity", "žádosti o kredity", "žádostí o kredity") : nil, v.vOkne > 0 ? "\(v.vOkne) jen na PC" : nil].compactMap { $0 }.joined(separator: "\u{00A0}· ")
         return Group {
             if d.velikost == .velka {
-                HStack(spacing: 13) {
+                (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 13)) : AnyLayout(HStackLayout(spacing: 13))) {
                     Text("\(n)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 48, minHeight: 48).background(LinearGradient(colors: [Color(red: 0.96, green: 0.6, blue: 0.15), Barva.pozorPlna], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) { Text((2...4).contains(n) ? "Čekají na tebe" : "Čeká na tebe").font(.body.weight(.semibold)); Text(co).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
-                    Spacer(minLength: 4)
-                    Text("Vyřídit").font(.callout.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
-                }.foregroundStyle(Barva.text).padding(13).sklo(26).contentShape(Rectangle())
+                    if !pismo.isAccessibilitySize { Spacer(minLength: 4) }
+                    Text("Vyřídit").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
+                }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Barva.text).padding(13).sklo(26).contentShape(Rectangle())
             } else {
                 VStack(spacing: 5) { Text("\(n)").font(.title2.weight(.bold)).foregroundStyle(Barva.pozorPlna).frame(height: 40); Text("Čeká").font(.caption2.weight(.semibold)) }.foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19)
             }
