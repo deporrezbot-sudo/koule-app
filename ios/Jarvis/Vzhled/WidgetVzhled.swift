@@ -32,7 +32,7 @@ private struct WidgetStav: View {
     var body: some View {
         let s = stav?.stav(ted) ?? .nevim
         HStack(spacing: 5) {
-            Image(systemName: s.znak).foregroundStyle(Barva.stavu(s))
+            if s != .ok { Image(systemName: s.znak).foregroundStyle(Barva.stavu(s)) }
             Text(stav?.veta(ted) ?? "Nevím, jestli vše jede").foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.6)
         }.font(.caption.weight(.semibold)).accessibilityElement(children: .combine)
     }
@@ -46,7 +46,7 @@ private struct WidgetPocet: View {
     var velikost: CGFloat = 40
     var body: some View {
         Text(n.map { $0 == 0 ? "Nic" : "\($0)" } ?? "Nevím").font(.system(size: (n ?? 0) == 0 ? velikost * 0.7 : velikost, weight: .bold)).monospacedDigit()
-            .foregroundStyle((n ?? 0) > 0 ? Barva.pozorPlna : Barva.text).lineLimit(1).minimumScaleFactor(0.6)
+            .foregroundStyle((n ?? 0) > 0 ? Barva.akcent : Barva.text).lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 private struct WidgetOdhlaseny: View {
@@ -96,9 +96,9 @@ struct WidgetStredni: View {
                 }
                 Link(destination: StavWidgetu.schvalit) {
                     HStack(spacing: 8) {
-                        dlazdice("questionmark.bubble.fill", Barva.akcent, n == nil ? nil : stav?.otazky, StavWidgetu.otazek)
-                        dlazdice("play.rectangle.fill", Barva.chyba, n == nil ? nil : stav?.videa, StavWidgetu.videi)
-                        dlazdice("creditcard.fill", Barva.pozorPlna, n == nil ? nil : stav?.kredity, StavWidgetu.zadosti)
+                        dlazdice("questionmark.bubble", n == nil ? nil : stav?.otazky, StavWidgetu.otazek)
+                        dlazdice("play.rectangle", n == nil ? nil : stav?.videa, StavWidgetu.videi)
+                        dlazdice("creditcard", n == nil ? nil : stav?.kredity, StavWidgetu.zadosti)
                     }
                 }
                 Link(destination: StavWidgetu.dnes) { HStack { WidgetStav(stav: stav, ted: ted); Spacer(minLength: 4); WidgetCas(stav: stav, ted: ted) } }
@@ -111,9 +111,9 @@ struct WidgetStredni: View {
                 .background(plne ? Barva.akcent : Color.white.opacity(0.2), in: Circle())
         }.accessibilityLabel("Mluvit s Jarvisem")
     }
-    private func dlazdice(_ znak: String, _ barva: Color, _ n: Int?, _ text: (Int) -> String) -> some View {
+    private func dlazdice(_ znak: String, _ n: Int?, _ text: (Int) -> String) -> some View {
         VStack(spacing: 2) {
-            Image(systemName: znak).font(.system(size: 14, weight: .semibold)).foregroundStyle((n ?? 0) > 0 ? barva : Barva.slabsi)
+            Image(systemName: znak).font(.system(size: 14, weight: .semibold)).foregroundStyle((n ?? 0) > 0 ? Barva.text : Barva.slabsi)
             Text(n.map(text) ?? "nevím").font(.caption2.weight(.semibold)).foregroundStyle((n ?? 0) > 0 ? Barva.text : Barva.slabsi).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity)

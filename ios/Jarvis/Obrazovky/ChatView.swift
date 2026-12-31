@@ -21,6 +21,7 @@ struct ChatView: View {
     @State private var drziDo = Date.distantPast
     @State private var pokynyOtevrene = false
     @State private var skok: Pokyn.Cast?
+    @State private var vystup: Vystup?
 
     struct Priloha: Identifiable, Equatable { let id: String, nazev: String }
 
@@ -28,7 +29,7 @@ struct ChatView: View {
         VStack(spacing: 0) {
             if chat.kontext == "jarvis", let p = v.pokyny, !p.isEmpty { PruhPokynu(pokyny: p) { pokynyOtevrene = true } }
             seznam
-            if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor).padding(.horizontal, 16).padding(.vertical, 6) }
+            if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.slabsi).padding(.horizontal, 16).padding(.vertical, 6) }
             PruhPrubehu(prubehy: v.prubehy(chat.kontext), nejvys: pise ? 1 : 4)
             vstup
         }
@@ -43,19 +44,20 @@ struct ChatView: View {
         .onChange(of: foto) { _, f in if let f { foto = nil; Task { await nahrajFotku(f) } } }
         .fileImporter(isPresented: $soubory, allowedContentTypes: [.item]) { r in if case .success(let u) = r { Task { await nahrajSoubor(u) } } }
         .onDisappear { diktat.konec() }
+        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(isPresented: $pokynyOtevrene) { PokynyList { skok = $0 }.zakryt(list: true) }
-        .onChange(of: v.zavriListy) { pokynyOtevrene = false }
+        .onChange(of: v.zavriListy) { pokynyOtevrene = false; vystup = nil }
     }
 
     private var seznam: some View {
         ScrollViewReader { p in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     if chat.starsi { Button("Načíst starší") { Task { await chat.nactiStarsi() } }.font(.footnote).frame(maxWidth: .infinity) }
                     if chat.zpravy.isEmpty && chat.fronta.isEmpty {
-                        if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+                        if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { Kostra(kolik: 3) }
                     }
-                    ForEach(chat.zpravy) { z in radek(z).id(z.id) }
+                    ForEach(chat.zpravy) { z in radek(z).id(z.id).transition(.opacity) }
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
                     if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
@@ -138,24 +140,19 @@ struct ChatView: View {
             if !t.isEmpty { Text(Cesky.nelamat(t)) }
             ForEach(p, id: \.self) { Label($0, systemImage: "paperclip").font(.footnote) }
         }
-        .foregroundStyle(.white).tint(.white).padding(.horizontal, 16).padding(.vertical, 11)
-        .background(Barva.akcent, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 7, topTrailingRadius: 22, style: .continuous)).padding(.leading, 48)
+        .foregroundStyle(.white).tint(.white).padding(.horizontal, 17).padding(.vertical, 12)
+        .background(Barva.hlavni, in: UnevenRoundedRectangle(topLeadingRadius: 24, bottomLeadingRadius: 24, bottomTrailingRadius: 7, topTrailingRadius: 24, style: .continuous)).padding(.leading, 48)
     }
     private func odpovedi(_ t: String, _ z: Zprava?) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Autor(jmeno: z?.ode ?? "jarvis").padding(.top, 1)
-            VStack(alignment: .leading, spacing: 6) {
-                if chat.kontext != "jarvis", let k = z?.ode, !k.isEmpty { Text(jmeno(k)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi) }
-                TextOdpovedi(text: t)
-                HStack(spacing: 8) {
-                    if let c = z?.cas { Text(Cas.stari(c, v.ted())) }
-                    if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
-                }.font(.caption).foregroundStyle(Barva.slabsi)
-            }
-            .padding(.horizontal, 15).padding(.vertical, 11)
-            .background { UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 22, bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous).fill(.white.opacity(0.92)).shadow(color: Color(red: 0.16, green: 0.2, blue: 0.4).opacity(0.07), radius: 8, y: 3) }
-            Spacer(minLength: 0)
-        }
+        VStack(alignment: .leading, spacing: 8) {
+            if chat.kontext != "jarvis", let k = z?.ode, !k.isEmpty { HStack(spacing: 8) { Autor(jmeno: k); Text(jmeno(k)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi) } }
+            TextOdpovedi(text: t, karty: true)
+            if z != nil { ForEach(KartaVystupu.cisla(t), id: \.self) { id in KartaVystupu(id: id) { vystup = $0 } } }
+            HStack(spacing: 8) {
+                if let c = z?.cas { Text(Cas.stari(c, v.ted())) }
+                if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
+            }.font(.caption).foregroundStyle(Barva.slabsi)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
     }
     private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.caption).foregroundStyle(Barva.slabsi) }
     private func kopirovat(_ t: String) -> some View { Button("Kopírovat", systemImage: "doc.on.doc") { UIPasteboard.general.string = t } }
@@ -189,42 +186,41 @@ struct ChatView: View {
                     HStack {
                         ForEach(prilohy) { p in
                             Button { prilohy.removeAll { $0 == p } } label: { Label(p.nazev, systemImage: "xmark.circle.fill").font(.footnote).lineLimit(1) }
-                                .padding(.horizontal, 12).padding(.vertical, 8).background(Barva.plocha, in: Capsule()).accessibilityLabel("Odebrat \(p.nazev)")
+                                .padding(.horizontal, 12).padding(.vertical, 8).background(.white, in: Capsule()).accessibilityLabel("Odebrat \(p.nazev)")
                         }
                         if nahrava { ProgressView().padding(.horizontal, 8) }
                     }
                 }
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 2) {
                 if !v.umi.contains("prilohy") {
-                    Button { v.hlaska = v.spojeno ? "Posílat přílohy server zatím neumí." : "Přílohy jdou poslat, až se server ozve." } label: { Image(systemName: "plus").font(.system(size: 20)).foregroundStyle(Barva.slabsi).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
+                    Button { v.hlaska = v.spojeno ? "Posílat přílohy server zatím neumí." : "Přílohy jdou poslat, až se server ozve." } label: { plus }.accessibilityLabel("Přidat přílohu")
                 } else {
                     Menu {
                         Button("Fotka", systemImage: "photo") { fotky = true }
                         Button("Soubor", systemImage: "doc") { soubory = true }
-                    } label: { Image(systemName: "plus").font(.system(size: 20)).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
+                    } label: { plus }.accessibilityLabel("Přidat přílohu")
                 }
-                HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : (chat.kontext == "jarvis" ? "Napiš Jarvisovi" : "Napiš: " + Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
-                    Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
-                        .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
-                }
-                .padding(.leading, 16).padding(.trailing, 4)
-                .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay { if diktat.bezi { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2) } }
-                if chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && !chat.kontext.hasPrefix("oblast:") {
-                    kolecko("stop.fill", "Zastavit tuhle odpověď") { Task { await v.zastavOdpoved(chat) } }
-                } else {
-                    kolecko("arrow.up", "Odeslat", odesli).disabled(prazdny || nahrava)
-                }
+                TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : (chat.kontext == "jarvis" ? "Napiš Jarvisovi" : "Napiš: " + Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 10).frame(minHeight: 44)
+                let zastavit = chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && !chat.kontext.hasPrefix("oblast:")
+                if diktat.bezi || !prazdny || zastavit {
+                    Button { mikrofon() } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20, weight: .medium)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }.accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
+                    if zastavit { kolecko("stop.fill", "Zastavit tuhle odpověď", Barva.hlavni) { Task { await v.zastavOdpoved(chat) } } }
+                    else { kolecko("arrow.up", "Odeslat", Barva.akcent, odesli).disabled(prazdny || nahrava) }
+                } else { kolecko("mic", "Diktovat", Barva.akcent, mikrofon) }
             }
+            .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay { if diktat.bezi { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2) } }
+            .shadow(color: Barva.stin, radius: 12, y: 6).animation(.snappy(duration: 0.22), value: prazdny)
             if !diktat.chyba.isEmpty { Text(diktat.chyba).font(.footnote).foregroundStyle(Barva.pozor) }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
     private var prazdny: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prilohy.isEmpty }
-    private func kolecko(_ i: String, _ popis: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { Kolecko(znak: i) }.frame(width: 44, height: 44).accessibilityLabel(popis)
+    private var plus: some View { Image(systemName: "plus").font(.system(size: 21, weight: .medium)).foregroundStyle(Barva.slabsi).frame(width: 44, height: 44).contentShape(Rectangle()) }
+    private func mikrofon() { diktat.prepni(text) { text = $0 } }
+    private func kolecko(_ i: String, _ popis: String, _ barva: Color, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) { Kolecko(znak: i, barva: barva) }.buttonStyle(Stisk()).frame(width: 44, height: 44).accessibilityLabel(popis)
     }
     private func odesli() {
         guard !prazdny else { return }
@@ -259,19 +255,55 @@ struct ChatView: View {
 }
 
 private struct Kolecko: View {
-    let znak: String
+    let znak: String, barva: Color
     @Environment(\.isEnabled) private var jde
     var body: some View {
-        Image(systemName: znak).font(.system(size: 17, weight: .bold)).foregroundStyle(jde ? Barva.naBarve : Barva.slabsi)
-            .frame(width: 36, height: 36).background(jde ? Barva.akcent : Barva.plocha2, in: Circle())
+        Image(systemName: znak).font(.system(size: 19, weight: .semibold)).foregroundStyle(jde ? .white : Barva.slabsi).contentTransition(.symbolEffect(.replace))
+            .frame(width: 42, height: 42).background(jde ? barva : Barva.plocha2, in: Circle())
     }
 }
 
 struct Autor: View {
     let jmeno: String
+    var body: some View { if jmeno.isEmpty || jmeno.lowercased() == "jarvis" { Znacka() } else { LogoVeci(vec: .agent(jmeno), strana: 24, bila: true) } }
+}
+
+private struct KartaVystupu: View {
+    let id: String
+    let otevri: (Vystup) -> Void
+    @EnvironmentObject var v: Velin
+    @State private var x: Vystup?
+    @State private var obraz: UIImage?
+    private static var nactene: [String: (Vystup, UIImage?)] = [:]
+    static func cisla(_ t: String) -> [String] {
+        var r: [String] = [], kde = t.startIndex..<t.endIndex
+        while r.count < 2, let m = t.range(of: #"(?i)výstup\p{L}*\s+(č\.\s*)?\d+"#, options: .regularExpression, range: kde) { let c = String(t[m].split(whereSeparator: { !$0.isNumber }).last ?? ""); if !r.contains(c) { r.append(c) }; kde = m.upperBound..<t.endIndex }
+        return r
+    }
     var body: some View {
-        if jmeno.isEmpty || jmeno.lowercased() == "jarvis" { Znacka() }
-        else { Text(jmeno.prefix(1).uppercased()).font(.system(size: 12, weight: .bold)).foregroundStyle(Barva.text).frame(width: 24, height: 24).background(Barva.plocha2, in: Circle()).accessibilityHidden(true) }
+        VStack(spacing: 0) {
+            if let x {
+                Button { otevri(x) } label: {
+                    HStack(spacing: 14) {
+                        Group { if let obraz { Image(uiImage: obraz).resizable().scaledToFill() } else { Ikona(znak: x.druh == "video" ? "play.rectangle" : x.druh == "pdf" ? "doc.richtext" : "photo", strana: 62) } }
+                            .frame(width: 62, height: 82).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(Cesky.nelamat(x.popis)).font(.body.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(x.cekaNaTebe ? "čeká na tebe" : x.rozhodnuti.map(Cesky.nelamat) ?? x.agent.map(Cesky.jmeno) ?? "").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Label(x.druh == "video" ? "Pustit" : "Otevřít", systemImage: x.druh == "video" ? "play.fill" : "arrow.up.right").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 15).frame(minHeight: 42).background(Barva.hlavni, in: Capsule()).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    }.padding(11).sklo(24).contentShape(Rectangle())
+                }.buttonStyle(Stisk()).accessibilityElement(children: .combine).transition(.opacity)
+            }
+        }.frame(maxWidth: .infinity)
+        .task(id: v.spojeno) {
+            if let n = Self.nactene[id] { x = n.0; obraz = n.1; return }
+            guard x == nil, let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false), let n = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }) else { return }
+            if let u = n.nahled, let d = try? await v.spojeni?.volej("GET", u, nil), let i = UIImage(data: d) { obraz = await i.byPreparingThumbnail(ofSize: CGSize(width: 246 * i.size.width / max(i.size.height, 1) + 60, height: 246 + 60 * i.size.height / max(i.size.width, 1))) }
+            Self.nactene[id] = (n, obraz)
+            withAnimation(.easeOut(duration: 0.2)) { x = n }
+        }
     }
 }
 struct Pracuje: View {
@@ -311,36 +343,45 @@ struct ChatZalozka: View {
     @EnvironmentObject var v: Velin
     @State private var stop = false
     var body: some View {
-        NavigationStack {
-            ChatView(chat: v.jarvis, nazev: "Jarvis", hlavni: true)
-                .navigationTitle("Jarvis").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        VStack(spacing: 0) {
-                            Text("Jarvis").font(.headline)
-                            Text(stav).font(.caption).foregroundStyle(v.zastaveno || !v.spojeno ? Barva.pozor : Barva.slabsi)
-                        }
-                    }
-                    ToolbarItem(placement: .topBarLeading) {
-                        if !v.umi.contains("stop") {
-                            Button("STOP VŠE") { v.hlaska = v.spojeno ? "Zastavit všechno zatím jde jen v okně na PC." : "Bez spojení to nejde." }.tint(Barva.slabsi)
-                        } else {
-                            if v.zastaveno { Button("START") { Task { await v.stop(false) } }.fontWeight(.bold).tint(Barva.ok) }
-                            else { Button("STOP VŠE", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty")
-                                .alert("Zastavit všechno?", isPresented: $stop) {
-                                    Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
-                                    Button("Zpět", role: .cancel) {}
-                                } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") } }
-                        }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) { Button { v.hlasOtevren = true } label: { Image(systemName: "waveform.circle.fill").font(.title2) }.accessibilityLabel("Mluvit s Jarvisem") }
+        VStack(spacing: 0) {
+            hlavicka
+            ChatView(chat: v.jarvis, nazev: "Jarvis", hlavni: true).environment(\.bezPozadi, true)
+        }
+        .background(Pozadi())
+        .alert("Zastavit všechno?", isPresented: $stop) {
+            Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
+            Button("Zpět", role: .cancel) {}
+        } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") }
+    }
+    private var hlavicka: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 11) {
+                Emko(velikost: 42, pohyb: v.jarvisPracuje && v.spojeno ? .dycha : .klid)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Jarvis").font(.title3.weight(.bold)).foregroundStyle(Barva.text)
+                    Text(stav).font(.footnote).foregroundStyle(v.zastaveno ? Barva.chyba : Barva.slabsi).lineLimit(1)
                 }
+            }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            tlacitkoStop
+            Button { v.hlasOtevren = true } label: { Image(systemName: "waveform").font(.system(size: 18, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 42, height: 42).background(.white.opacity(0.8), in: Circle()).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Mluvit s Jarvisem")
+        }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 4).dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+    @ViewBuilder private var tlacitkoStop: some View {
+        if v.umi.contains("stop"), v.zastaveno {
+            Button { Task { await v.stop(false) } } label: { Label("Spustit", systemImage: "play.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 15).frame(height: 42).background(Barva.hlavni, in: Capsule()) }.buttonStyle(Stisk()).accessibilityLabel("Spustit všechny agenty")
+        } else {
+            let jde = v.umi.contains("stop")
+            Button { if jde { stop = true } else { v.hlaska = v.spojeno ? "Zastavit všechno zatím jde jen v okně na PC." : "Bez spojení to nejde." } } label: {
+                Label("Stop vše", systemImage: "stop.fill").font(.subheadline.weight(.semibold)).foregroundStyle(jde ? Barva.chyba : Barva.slabsi).fixedSize().padding(.horizontal, 15).frame(height: 42).background(.white.opacity(0.8), in: Capsule())
+            }.buttonStyle(Stisk()).accessibilityLabel("Zastavit všechny agenty")
         }
     }
     private var stav: String {
         if !v.spojeno { return v.zkuseno ? "bez spojení" : "připojuji…" }
         if v.zastaveno { return "zastavené" + (v.zastavenoOd.map { " \(Cas.stari($0, v.ted()))" } ?? "") }
         if v.zdravi.data?.pcSpi == true { return "omezený režim, PC spí" }
-        switch v.jarvisStav { case "pracuje": return "pracuje"; case "potrebuje_te": return "čeká na tebe"; case "stoji": return "stojí"; case "zastaven": return "zastavený"; default: return v.jarvisPracuje ? "pracuje" : "připravený" }
+        switch v.jarvisStav { case "pracuje": return dela ?? "pracuje"; case "potrebuje_te": return "čeká na tebe"; case "stoji": return "stojí"; case "zastaven": return "zastavený"; default: return v.jarvisPracuje ? dela ?? "pracuje" : "připravený" }
     }
+    private var dela: String? { v.agenti.first { $0.jmeno.lowercased() == "jarvis" }.flatMap { $0.dela.isEmpty ? nil : Cesky.nelamat($0.dela) } }
 }

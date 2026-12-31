@@ -31,7 +31,7 @@ struct SchvalitView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if tmave { Color.black.ignoresSafeArea() } else { Pozadi() }
+            if tmave { OkoloVidea(obraz: kino.pozadi[ted?.vystupId ?? ""]).onChange(of: kino.pozadi[ted?.vystupId ?? ""], initial: true) { _, o in v.obrazVidea = o } } else { Pozadi() }
             if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
@@ -117,7 +117,7 @@ struct SchvalitView: View {
             else if v.vOkne > 0 { Prazdno(znak: "desktopcomputer", text: v.rozhodnuti.isEmpty && v.zadosti.isEmpty ? "Tady máš hotovo" : "Nic dalšího tu nečeká", pod: "Jen v okně na PC \((2...4).contains(v.vOkne) ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "věc", "věci", "věcí")).") }
             else if !v.vOkneZname { Prazdno(znak: "checkmark.circle", text: "Tady nic nečeká", pod: "Kolik věcí čeká v okně na PC, teď nevím.") }
             else if !v.rozhodnuti.isEmpty || !v.zadosti.isEmpty { Prazdno(znak: "tray", text: "Nic dalšího nečeká") }
-            else { Prazdno(znak: "checkmark.circle", text: "Máš hotovo") }
+            else { Prazdno(znak: "checkmark", text: "Máš hotovo", pod: "Nic na tebe nečeká.") }
             Spacer()
         }.frame(maxWidth: .infinity)
     }
@@ -131,7 +131,7 @@ struct PruhVraceni: View {
     @State private var zbyva: CGFloat = 1
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: r.schvaleno ? "checkmark.circle.fill" : "pencil.circle.fill").foregroundStyle(r.schvaleno ? Barva.ok : Barva.pozor).font(.title3)
+            Image(systemName: r.schvaleno ? "checkmark.circle.fill" : "pencil.circle.fill").foregroundStyle(Barva.text).font(.title3)
             VStack(alignment: .leading, spacing: 1) { Text(r.hlaska).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text); if !r.popis.isEmpty { Text(r.popis).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             Spacer(minLength: 8)
             Button("Vrátit") { v.vrat(r) }.font(.subheadline.weight(.semibold)).buttonStyle(Textove())
@@ -152,6 +152,7 @@ final class Kino: ObservableObject {
     @Published private(set) var vystupy: [String: Vystup] = [:]
     @Published private(set) var chyby: [String: String] = [:]
     @Published private(set) var hraje = true
+    @Published private(set) var pozadi: [String: UIImage] = [:]
     @Published var smi = true { didSet { if smi != oldValue { pust() } } }
     private var ted: String?
     private var zapnuto = false
@@ -179,7 +180,7 @@ final class Kino: ObservableObject {
         let okoli = veci.dropFirst(i).prefix(3).filter(\.oVideu).compactMap(\.vystupId)
         let nove = veci.indices.contains(i) && veci[i].oVideu ? veci[i].vystupId : nil
         if nove != ted { ted = nove; hraje = true; naZacatek(nove); pust() }
-        for (id, f) in filmy where !okoli.contains(id) { f.hrac.pause(); NotificationCenter.default.removeObserver(f.konec); filmy[id] = nil }
+        for (id, f) in filmy where !okoli.contains(id) { f.hrac.pause(); NotificationCenter.default.removeObserver(f.konec); filmy[id] = nil; pozadi[id] = nil }
         for id in okoli where filmy[id] == nil {
             if Task.isCancelled { return }
             guard let x = await v.vystup(id) else { chyby[id] = v.spojeno ? "Video už na serveru není." : "Bez spojení video nejde načíst."; continue }
@@ -197,6 +198,7 @@ final class Kino: ObservableObject {
         let h = AVPlayer(url: u); h.actionAtItemEnd = .none
         let k = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: h.currentItem, queue: .main) { [weak h] _ in h?.seek(to: .zero) }
         filmy[id] = Film(hrac: h, soubor: u, md5: md5, konec: k); pust()
+        Task { if let o = await Self.okoli(u), filmy[id] != nil { pozadi[id] = o } }
     }
     nonisolated static func md5(_ u: URL) async -> String? {
         await Task.detached(priority: .userInitiated) {
@@ -207,11 +209,25 @@ final class Kino: ObservableObject {
             return h.finalize().map { String(format: "%02x", $0) }.joined()
         }.value
     }
+    nonisolated static func okoli(_ u: URL) async -> UIImage? {
+        let g = AVAssetImageGenerator(asset: AVURLAsset(url: u)); g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 48, height: 86)
+        return (try? await g.image(at: CMTime(seconds: 0.5, preferredTimescale: 600)).image).map { UIImage(cgImage: $0) }
+    }
     nonisolated static func snimek(_ u: URL, _ cas: Double, do cil: URL) async -> Bool {
         let g = AVAssetImageGenerator(asset: AVURLAsset(url: u)); g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 1080, height: 1920)
         g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = .zero
         guard let o = try? await g.image(at: CMTime(seconds: cas, preferredTimescale: 600)).image, let d = UIImage(cgImage: o).jpegData(compressionQuality: 0.8) else { return false }
         return (try? d.write(to: cil, options: [.atomic, .completeFileProtection])) != nil
+    }
+}
+
+struct OkoloVidea: View {
+    let obraz: UIImage?
+    var body: some View {
+        let o = UIScreen.main.bounds
+        Color(red: 0.09, green: 0.08, blue: 0.12).overlay(alignment: .top) {
+            if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).blur(radius: 26, opaque: true).overlay(.black.opacity(0.22)).transition(.opacity) }
+        }.clipped().ignoresSafeArea().accessibilityHidden(true)
     }
 }
 
@@ -243,7 +259,7 @@ private struct StrankaVidea: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black
+            OkoloVidea(obraz: kino.pozadi[id])
             if let h = minule ?? film?.hrac { Platno(hrac: h).accessibilityLabel("Video \(x?.popis ?? "")") }
             else if let c = kino.chyby[id] { VStack(spacing: 12) { Prazdno(znak: "exclamationmark.triangle", text: c); Button("Zkusit znovu") { Task { await kino.pripravit(v.keSchvaleni, od: o.id, v) } }.buttonStyle(Tlacitko()) }.frame(maxHeight: .infinity) }
             else { ProgressView("Stahuji" + (x?.mega.map { " " + $0 } ?? "") + "…").tint(.white).frame(maxHeight: .infinity) }
@@ -295,7 +311,7 @@ private struct StrankaVidea: View {
     }
     private var tlacitka: some View {
         VStack(spacing: 14) {
-            kulate("checkmark", "Schválit", Color(red: 0.1, green: 0.6, blue: 0.3)) { schval(predat: false) }.disabled(film == nil)
+            kulate("checkmark", "Schválit", .white) { schval(predat: false) }.disabled(film == nil)
             kulate("pencil", (v.poznamky[id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[id]!.count))", Self.tmave) { if let x { konecPorovnani(); upravit(x, cas) } }.disabled(film == nil)
             kulate("paperplane.fill", Soukrome.komu, Self.tmave) { ptaSe = true }.disabled(film == nil)
             kulate("clock", "Později", Self.tmave) { dal(); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }.disabled(v.keSchvaleni.count < 2)
@@ -303,10 +319,10 @@ private struct StrankaVidea: View {
     }
     private static let tmave = Color(white: 0.2).opacity(0.75)
     private func kulate(_ znak: String, _ t: String, _ b: Color, _ akce: @escaping () -> Void) -> some View {
-        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .bold)).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.caption2.weight(.semibold)).shadow(color: .black.opacity(0.9), radius: 1).shadow(color: .black.opacity(0.7), radius: 4) } }
+        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .semibold)).foregroundStyle(b == .white ? Barva.cerna : .white).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.caption2.weight(.semibold)).shadow(color: .black.opacity(0.9), radius: 1).shadow(color: .black.opacity(0.7), radius: 4) } }
             .buttonStyle(Kulate())
     }
-    private struct Kulate: ButtonStyle { @Environment(\.isEnabled) private var jde; func makeBody(configuration c: Configuration) -> some View { c.label.opacity(!jde ? 0.4 : c.isPressed ? 0.6 : 1).scaleEffect(c.isPressed ? 0.94 : 1) } }
+    private struct Kulate: ButtonStyle { @Environment(\.isEnabled) private var jde; func makeBody(configuration c: Configuration) -> some View { c.label.opacity(!jde ? 0.4 : c.isPressed ? 0.6 : 1).scaleEffect(c.isPressed ? 0.92 : 1).animation(.snappy(duration: 0.18), value: c.isPressed).sensoryFeedback(.impact(weight: .medium), trigger: c.isPressed) { _, n in n } } }
 
     private var posuvnik: some View {
         GeometryReader { g in
@@ -369,10 +385,10 @@ struct UpravaVidea: View {
                 }.padding(16)
             }
             .safeAreaInset(edge: .bottom) { ovladani }
-            .background(Barva.list).navigationTitle("Co upravit").navigationBarTitleDisplayMode(.inline)
+            .background(Pozadi()).navigationTitle("Co upravit").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } } }
         }
-        .presentationDetents([.medium, .large]).presentationBackground(Barva.list).interactiveDismissDisabled(h.nahrava)
+        .presentationDetents([.medium, .large]).presentationBackground { Pozadi() }.presentationCornerRadius(34).interactiveDismissDisabled(h.nahrava)
         .task { await h.povol() }
         .onDisappear { h.zrus(); if let p = v.poznamky[x.id] { v.poznamky[x.id] = p.filter { !$0.prazdna || $0.hlasovka } } }
         .onChange(of: v.zavriListy) { zavri() }
@@ -400,7 +416,7 @@ struct UpravaVidea: View {
             Button("Odeslat úpravy" + (hotove.count > 1 ? " (\(hotove.count))" : "")) { odesli() }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 52)).disabled(hotove.isEmpty || h.nahrava || prepisujeSe || chybiText)
             if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.caption).foregroundStyle(Barva.pozor) }
             if !v.umiSchvalovani, poznamky.contains(where: \.hlasovka) { Text("Agent dostane přepis a čas. Hlasovku a snímek server zatím nebere.").font(.caption).foregroundStyle(Barva.slabsi) }
-        }.padding(16).background(Barva.list)
+        }.padding(16).background(.ultraThinMaterial)
     }
     private func zmen(_ id: String, _ z: (inout PoznamkaVidea) -> Void) { guard let i = v.poznamky[x.id]?.firstIndex(where: { $0.id == id }) else { return }; z(&v.poznamky[x.id]![i]) }
     @discardableResult private func pridej(_ z: (inout PoznamkaVidea) -> Void) -> String {

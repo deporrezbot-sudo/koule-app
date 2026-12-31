@@ -58,9 +58,9 @@ struct Koren: View {
                 NavigationStack { KalendarView() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
                 VicView().toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
             }
-            if !klavesnice, !v.bezListy { Lista().background(v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole) }
+            if !klavesnice, !v.bezListy { Lista() }
         }
-        .background { (v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole).ignoresSafeArea() }
+        .background { if v.zalozka == .schvalit, v.tmavaLista { OkoloVidea(obraz: v.obrazVidea).animation(.easeInOut(duration: 0.3), value: v.obrazVidea) } else { Pozadi() } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .overlay(alignment: .top) { if v.zalozka != .schvalit { VStack(spacing: 8) { ForEach(v.jdouVratit) { PruhVraceni(r: $0).transition(.move(edge: .top).combined(with: .opacity)) } }.animation(.snappy, value: v.jdouVratit.map(\.klic)).padding(.top, 52) } }
@@ -78,11 +78,11 @@ struct Lista: View {
         HStack(spacing: 0) {
             polozka(.dnes, "Dnes", "house"); polozka(.schvalit, "Schválit", "checkmark.circle", odznak: v.cekaNaTebe)
             jarvis
-            polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "ellipsis")
+            polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "square.grid.2x2")
         }
-        .padding(.vertical, 3).padding(.horizontal, 6)
-        .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 29, style: .continuous).fill(.white) } }
-        .sklo(29).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
+        .padding(.vertical, 6).padding(.horizontal, 6)
+        .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white) } }
+        .sklo(32).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: v.zalozka)
     }
     private func polozka(_ z: Zalozka, _ t: String, _ znak: String, odznak: Int = 0) -> some View {
@@ -90,14 +90,14 @@ struct Lista: View {
         return Button { if je { v.cil = z == .dnes ? .prehled : nil; if z == .vic { v.vicNahoru += 1 } } else { v.zalozka = z } } label: {
             VStack(spacing: 3) {
                 Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).frame(height: 26)
-                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Barva.chyba, in: Capsule()).offset(x: 12, y: -5) } }
+                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
                 Text(t).font(.system(size: 11, weight: je ? .semibold : .medium)).lineLimit(1)
-            }.foregroundStyle(je ? Barva.akcent : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
+            }.foregroundStyle(je ? Barva.text : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(Stisk()).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
     }
     private var jarvis: some View {
-        Emko(velikost: 42, pohyb: v.jarvisPracuje && v.spojeno ? .dycha : .klid).shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-            .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-3) } }
+        Emko(velikost: 48, pohyb: v.jarvisPracuje && v.spojeno ? .dycha : .klid).shadow(color: Barva.akcent.opacity(0.28), radius: 8, y: 3)
+            .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-5).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
             .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }
@@ -130,7 +130,7 @@ struct Zamceno: View {
             Text("Jarvis je zamčený").font(.title3.weight(.semibold))
             if !zamek.chyba.isEmpty { Text(zamek.chyba).font(.subheadline).foregroundStyle(Barva.slabsi) }
             Button { Task { await zamek.odemkni() } } label: { Label("Odemknout", systemImage: "faceid") }.buttonStyle(Tlacitko(hlavni: true))
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Barva.pozadi)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Pozadi())
     }
 }
 
@@ -148,7 +148,7 @@ final class Popredi: ObservableObject {
 private struct Zakryti: ViewModifier {
     @ObservedObject private var p = Popredi.spolecne
     func body(content: Content) -> some View {
-        content.overlay { if !p.aktivni { Barva.pozadi.ignoresSafeArea().overlay { Znacka(velikost: 68) } } }
+        content.overlay { if !p.aktivni { Pozadi().overlay { Znacka(velikost: 68) } } }
     }
 }
 private struct Hlaska: ViewModifier {
@@ -157,11 +157,11 @@ private struct Hlaska: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let h = v.hlaska {
-                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).shadow(color: .black.opacity(0.18), radius: 14, y: 4).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
+                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
                     .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .animation(.default, value: v.hlaska)
+        .animation(.snappy, value: v.hlaska)
     }
 }
-extension View { func zakryt(list: Bool = false) -> some View { modifier(Hlaska(list: list)).modifier(Zakryti()) } }
+extension View { func zakryt(list: Bool = false) -> some View { modifier(Hlaska(list: list)).modifier(Zakryti()).environment(\.bezPozadi, false) } }

@@ -24,7 +24,7 @@ struct PrehledView: View {
         NavigationStack(path: $cesty.dnes) {
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    VStack(spacing: 14) {
+                    VStack(spacing: 16) {
                         hlavicka
                         if let x = v.obnova { Karta { KartaObnovy(x: x) } }
                         ForEach(v.cekajiciTelefony) { t in Karta { KartaTelefonu(t: t) } }
@@ -61,7 +61,7 @@ struct PrehledView: View {
         if !v.spojeno { return "Server se neozývá" }
         let p: String
         switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: p = "Dobré ráno"; case 9..<11: p = "Dobré dopoledne"; case 11..<13: p = "Dobré poledne"; case 13..<18: p = "Dobré odpoledne"; default: p = "Dobrý večer" }
-        return Soukrome.osloveni.isEmpty ? p : p + ",\n" + Soukrome.osloveni
+        return Soukrome.osloveni.isEmpty ? p : p + ", " + Soukrome.osloveni
     }
     private func ceka(_ s: Souhrn) -> Text {
         let n = v.cekaNaTebe, jede = s.celkem == .ok
@@ -72,19 +72,17 @@ struct PrehledView: View {
     private var hlavicka: some View {
         let s = v.souhrn
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 1) { Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi); Text(nadpis).font(.largeTitle.weight(.bold)).foregroundStyle(Barva.text).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader) }
-                Spacer(minLength: 8)
-                if let d = videaDnes { Kolecko(hotovo: d.0, celkem: d.1) }
-            }
+            Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
+            Text(nadpis).font(.largeTitle.weight(.bold)).tracking(-0.6).foregroundStyle(Barva.text).lineLimit(pismo.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             if v.zdravi.neumi && v.spojeno { veta("Hlídání stavu se teprve chystá", "hourglass", Barva.nevim); drobne("Otázky, úkoly a chat už fungují.") }
             else if !v.zkuseno && !v.spojeno {
                 HStack(spacing: 10) { ProgressView(); if let k = v.zdravi.kdy ?? v.prehledKdy { drobne("Zatím vidíš stav \(Cas.stari(k, v.ted())).") } }
-            } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
+            } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.chyba) }
             else {
                 if v.spojeno {
-                    if s.celkem != .ok, !jednaChyba(s) { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
-                    ceka(s).font(.body).foregroundStyle(Barva.slabsi).lineSpacing(2)
+                    if s.celkem == .chyba { if !jednaChyba(s) { veta(s.nadpis, s.celkem.znak, Barva.chyba) } }
+                    else if s.celkem != .ok { drobne(s.nadpis + (s.problemy.isEmpty ? "." : ": " + s.problemy.prefix(3).map { DilDnes.nazev("domena:" + $0, v) }.joined(separator: ", ") + (s.problemy.count > 3 ? " a další." : "."))) }
+                    if !kartaCeka { ceka(s).font(.body).foregroundStyle(Barva.slabsi).lineSpacing(2) }
                 }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
                     NavigationLink(value: d.id) { Text("\(jednaChyba(s) ? Text("\(Image(systemName: "xmark.octagon.fill")) ").foregroundStyle(Barva.chyba) : Text(""))\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
@@ -94,11 +92,8 @@ struct PrehledView: View {
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 10).padding(.bottom, 4)
     }
+    private var kartaCeka: Bool { v.cekaNaTebe > 0 && v.dilyDnes.contains { $0.id == "vec:ceka" && $0.velikost == .velka } }
     private func jednaChyba(_ s: Souhrn) -> Bool { s.celkem == .chyba && v.zdravi.data?.domeny.filter { s.problemy.contains($0.id) && v.stav($0) == .chyba }.count == 1 }
-    private var videaDnes: (Int, Int)? {
-        let u = v[kalendar: Mrizka.klic(v.ted())].data?.dne(v.ted(), .ugc).filter { $0.vydani != nil } ?? []
-        return u.isEmpty ? nil : (u.filter { $0.vydani == .vyslo }.count, u.count)
-    }
     private func veta(_ t: String, _ znak: String, _ b: Color, _ pismo: Color = Barva.text) -> some View { Label { Text(t).foregroundStyle(pismo) } icon: { Image(systemName: znak).foregroundStyle(b) }.font(.title3.weight(.medium)) }
     private func drobne(_ t: String) -> some View { Text(t).font(.subheadline).foregroundStyle(Barva.slabsi) }
     private func pod(_ s: Souhrn) -> String? {
@@ -117,7 +112,10 @@ struct PrehledView: View {
     private var mozaika: some View {
         Mozaika(sloupcu: sloupcu) {
             ForEach(v.dilyDnes.filter { DilDnes.jeCo($0, v) }) { d in
-                Button { otevri(d) } label: { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 24 : 19) }.buttonStyle(Stisk()).layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
+                Group {
+                    if d.id == "vec:ceka", d.velikost == .velka { DilDnes(d: d) }
+                    else { Button { otevri(d) } label: { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 26 : 22) }.buttonStyle(Stisk()) }
+                }.layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
                     .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
             }
@@ -192,10 +190,10 @@ struct UpravaDnes: View {
     private func vzhled(_ d: Dil) -> some View {
         Group { if DilDnes.jeCo(d, v) { DilDnes(d: d) } else { Prazdny(d: d) } }
             .allowsHitTesting(false)
-            .overlay { if vybrany == d.id { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2.5) } }
+            .overlay { if vybrany == d.id { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2.5) } }
     }
     private func ubrat(_ d: Dil) -> some View {
-        Button { dily.removeAll { $0.id == d.id }; if vybrany == d.id { vybrany = nil } } label: { Image(systemName: "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).frame(width: 24, height: 24).background(Barva.seda, in: Circle()).overlay { Circle().stroke(.white, lineWidth: 2) }.frame(width: 44, height: 44).contentShape(Rectangle()) }
+        Button { dily.removeAll { $0.id == d.id }; if vybrany == d.id { vybrany = nil } } label: { Image(systemName: "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).frame(width: 24, height: 24).background(Barva.hlavni, in: Circle()).overlay { Circle().stroke(.white, lineWidth: 2) }.frame(width: 44, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain).offset(x: -16, y: -16).accessibilityLabel("Ubrat \(DilDnes.nazev(d.id, v))")
     }
     private func posun(_ d: Dil, _ o: Int) { if let i = dily.firstIndex(of: d), dily.indices.contains(i + o) { dily = Rozlozeni.presun(dily, d.id, na: dily[i + o].id) } }
@@ -211,9 +209,9 @@ struct UpravaDnes: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sloupcu > 4 ? 4 : sloupcu), spacing: 10) {
                     ForEach(nabidka, id: \.self) { id in
                         Button { withAnimation(.snappy) { dily.append(Dil(id: id, velikost: velikost)); vybrany = nil } } label: {
-                            VStack(spacing: 5) { ObrazDilu(id: id); Text(DilDnes.nazev(id, v)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
-                                .padding(.vertical, 9).padding(.horizontal, 3).frame(maxWidth: .infinity).background(Barva.plocha2.opacity(0.6), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                .overlay(alignment: .topTrailing) { Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, Barva.zelena).font(.system(size: 20)).offset(x: 4, y: -4) }
+                            VStack(spacing: 6) { ObrazDilu(id: id, strana: 50); Text(DilDnes.nazev(id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
+                                .padding(.vertical, 6).frame(maxWidth: .infinity).contentShape(Rectangle())
+                                .overlay(alignment: .top) { Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, Barva.akcent).font(.system(size: 20)).offset(x: 24, y: 0) }
                         }.buttonStyle(Stisk()).accessibilityLabel("Přidat \(DilDnes.nazev(id, v))")
                     }
                 }.padding(.top, 5).padding(.horizontal, 3)
@@ -238,8 +236,8 @@ private struct Prazdny: View {
     let d: Dil
     @EnvironmentObject var v: Velin
     var body: some View {
-        HStack(spacing: 10) { ObrazDilu(id: d.id); if d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.footnote.weight(.semibold)); Text("ukáže se, až něco bude").font(.caption2).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
-            .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19)
+        HStack(spacing: 10) { ObrazDilu(id: d.id); if d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text("ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
+            .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(22)
     }
 }
 private struct Presun: DropDelegate {
@@ -257,38 +255,6 @@ private struct Chveni: ViewModifier {
     }
 }
 
-private struct Kolecko: View {
-    let hotovo: Int, celkem: Int
-    var body: some View {
-        ZStack {
-            Circle().stroke(Barva.modra.opacity(0.14), lineWidth: 8)
-            Circle().trim(from: 0, to: CGFloat(hotovo) / CGFloat(max(1, celkem))).stroke(AngularGradient(colors: [Barva.modra, Barva.fialova], center: .center, startAngle: .zero, endAngle: .degrees(360)), style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
-            VStack(spacing: -1) { Text("\(hotovo)").font(.system(size: 20, weight: .bold)); Text("z \(celkem)").font(.system(size: 11, weight: .semibold)).foregroundStyle(Barva.slabsi) }.monospacedDigit().foregroundStyle(Barva.text)
-        }.frame(width: 72, height: 72).padding(4).animation(.snappy, value: hotovo).accessibilityElement(children: .ignore).accessibilityLabel("Dnes vyšlo \(hotovo) z \(celkem) videí")
-    }
-}
-struct LogoDomeny: View {
-    let id: String, znak: String
-    var body: some View {
-        let jmena = Soukrome.loga[id] ?? [], loga = jmena.compactMap(Loga.obrazek)
-        ZStack {
-            if jmena == ["jarvis"] { Znacka(velikost: 40) }
-            else if loga.count == 2 {
-                ForEach(0..<2, id: \.self) { i in
-                    Image(uiImage: loga[i]).resizable().scaledToFill().frame(width: 27, height: 27).clipShape(Circle()).overlay { Circle().stroke(Barva.plocha, lineWidth: 1.5) }.offset(x: i == 0 ? -7 : 7, y: i == 0 ? -6 : 6)
-                }
-            }
-            else if let o = loga.first { Image(uiImage: o).resizable().scaledToFit() }
-            else { Ikona(znak: znak, barva: Barva.veci(id), strana: 40) }
-        }
-        .frame(width: 40, height: 40)
-        .overlay(alignment: .bottomLeading) {
-            if !loga.isEmpty, let z = Soukrome.znacky[id] {
-                Image(systemName: z).font(.system(size: 9, weight: .bold)).foregroundStyle(Barva.naBarve).frame(width: 17, height: 17).background(Barva.akcent, in: Circle()).overlay { Circle().stroke(Barva.plocha, lineWidth: 1.5) }.offset(x: -4, y: 3)
-            }
-        }.accessibilityHidden(true)
-    }
-}
 extension Domena {
     var znak: String { Soukrome.znaky[id] ?? "square.grid.2x2.fill" }
 }
@@ -305,7 +271,7 @@ struct DomenaView: View {
             if let d = dm {
                 let ted = v.ted(), s = v.stav(d)
                 Karta { VStack(alignment: .leading, spacing: 14) {
-                    Label(s.slovo, systemImage: s.znak).font(.title2.weight(.bold)).foregroundStyle(Barva.stavu(s))
+                    if s == .chyba { Label(s.slovo, systemImage: s.znak).font(.title2.weight(.bold)).foregroundStyle(Barva.chyba) } else { Text(s.slovo.prefix(1).uppercased() + s.slovo.dropFirst()).font(.title2.weight(.bold)).foregroundStyle(Barva.text) }
                     Text(duvod(d, s, ted)).font(.body)
                     if let c = d.dataZ { Text("Stav \(Cas.stari(c, ted))").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if d.ztisena(ted), let k = d.ztisenoDo { Label("Ztišeno do \(Cas.den(k, ted).lowercased()) \(Cas.hodiny(k))", systemImage: "bell.slash").font(.footnote) }
@@ -326,7 +292,7 @@ struct DomenaView: View {
                 if id == "lide" { SeznamPracovniku().padding(.horizontal, 16).padding(.bottom, 24) }
             } else { Prazdno(znak: "questionmark.circle", text: "Tahle oblast už v přehledu není") }
         }
-        .background(Pozadi()).hlavicka(.domena(id), dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.map { Barva.stavu(v.stav($0)) })
+        .background(Pozadi()).hlavicka(.domena(id), Soukrome.kratce[id] ?? dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.flatMap { v.stav($0) == .chyba ? Barva.chyba : nil })
     }
 }
 func rano(_ ted: Date) -> Date { Cas.kalendar.nextDate(after: ted, matching: DateComponents(hour: 8, minute: 0), matchingPolicy: .nextTime) ?? ted.addingTimeInterval(8 * 3600) }

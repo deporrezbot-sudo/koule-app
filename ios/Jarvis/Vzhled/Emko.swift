@@ -24,7 +24,7 @@ struct Emko: View {
         }
         .overlay { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.65), .white.opacity(0.08), .white.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(0.7, velikost / 48)) }
     }
-    static let barvy = AngularGradient(colors: [Color(red: 0.18, green: 0.42, blue: 1), Color(red: 0.48, green: 0.27, blue: 0.9), Color(red: 1, green: 0.55, blue: 0.42), Color(red: 0.18, green: 0.42, blue: 1)], center: .center)
+    static let barvy = AngularGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.88), Color(red: 0.72, green: 0.45, blue: 1), Color(red: 1, green: 0.55, blue: 0.42), Color(red: 0.36, green: 0.25, blue: 0.88)], center: .center)
     private func zare(_ kryti: Double) -> some View { Circle().fill(Self.barvy).blur(radius: velikost * 0.14).opacity(kryti).scaleEffect(1.12) }
 
     private struct Vlny: View {

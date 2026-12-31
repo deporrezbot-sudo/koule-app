@@ -26,7 +26,7 @@ struct SdileniVzhled: View {
                         if m.posila { ProgressView().tint(.white) } else if m.poslano { Image(systemName: "checkmark") }
                         Text(m.ulozeno ? "Uloženo, předá se, až bude spojení" : m.poslano ? "Posláno" : m.posila ? (m.krok.isEmpty ? "Posílám" : m.krok) : m.nejiste ? "Poslat znovu" : "Poslat")
                     }.font(.callout.weight(.semibold)).foregroundStyle(aktivni ? .white : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 50)
-                        .background(!aktivni ? Color.black.opacity(0.08) : m.poslano ? Barva.ok : Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(!aktivni ? Color.black.opacity(0.08) : Barva.hlavni, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }.buttonStyle(.plain).disabled(!m.jdePoslat)
             }.padding(16)
         }

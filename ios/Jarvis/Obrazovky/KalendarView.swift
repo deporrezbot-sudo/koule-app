@@ -167,10 +167,10 @@ struct KalendarView: View {
 
 extension StavVydani {
     var znak: String { switch self { case .vyslo: return "checkmark.circle.fill"; case .ceka: return "clock"; case .nevyslo: return "xmark.octagon.fill"; case .nevim: return "questionmark.circle" } }
-    var barva: Color { switch self { case .vyslo: return Barva.ok; case .ceka: return Barva.slabsi; case .nevyslo: return Barva.chyba; case .nevim: return Barva.pozor } }
+    var barva: Color { switch self { case .vyslo: return Barva.ok; case .ceka: return Barva.slabsi; case .nevyslo: return Barva.chyba; case .nevim: return Barva.nevim } }
 }
 private struct StitekNeovereno: View {
-    var body: some View { Text("neověřeno").font(.caption2.weight(.semibold)).foregroundStyle(Barva.pozor).padding(.horizontal, 7).padding(.vertical, 2).background(Barva.pozor.opacity(0.14), in: Capsule()) }
+    var body: some View { Text("neověřeno").font(.caption2.weight(.semibold)).foregroundStyle(Barva.slabsi).padding(.horizontal, 7).padding(.vertical, 2).background(Barva.plocha2, in: Capsule()) }
 }
 
 private struct OsaDne: View {
@@ -262,7 +262,7 @@ private struct DetailUdalosti: View {
                 }
                 .foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
-            .background(Barva.list).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Hotovo") { zavri() } } }
+            .background(Pozadi()).toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Hotovo") { zavri() } } }
         }.presentationDetents([.medium, .large])
         .sheet(item: $uprava) { UpravaUdalosti($0, hotovo: { zavri() }).zakryt(list: true) }
         .onChange(of: v.zavriListy) { zavri() }

@@ -14,12 +14,12 @@ struct Vec: Equatable {
         return Vec(logo: l, znak: znak, barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? barva)
     }
     static func domena(_ id: String) -> Vec {
-        let l = Soukrome.loga[id].flatMap { $0 == ["jarvis"] ? "mkruh" : $0.first }.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
+        let l = Soukrome.loga[id].flatMap { $0.first }.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
         return Vec(logo: l, znak: Soukrome.znaky[id] ?? "square.grid.2x2.fill", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.veci(id))
     }
     static func agent(_ jmeno: String) -> Vec {
         let j = prosty(jmeno), r = Soukrome.roleAgentu.first { j.contains($0.0) }
-        return podle([jmeno], znak: r?.1 ?? "person.fill", barva: r.map { Barva.jmenem($0.2) } ?? Barva.fialova)
+        return podle([jmeno], znak: r?.1 ?? "sparkles", barva: r.map { Barva.jmenem($0.2) } ?? Barva.fialova)
     }
     static func oblast(_ id: String, _ nazev: String?, _ barva: String?) -> Vec {
         let l = logo([nazev, id]) ?? Soukrome.loga[id]?.first.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
@@ -49,10 +49,15 @@ extension EnvironmentValues {
 struct LogoVeci: View {
     let vec: Vec
     var strana: CGFloat = 36
+    var bila = false
     var body: some View {
         Group {
-            if let l = vec.logo.flatMap(Loga.obrazek) { Image(uiImage: l).resizable().scaledToFit().frame(width: strana, height: strana) }
-            else { Ikona(znak: vec.znak, barva: vec.barva, strana: strana) }
+            if let n = vec.logo, let l = Loga.obrazek(n) {
+                let s = Soukrome.stylLog[n] ?? ("ffffff", 0.8)
+                Image(uiImage: l).resizable().interpolation(.high).scaledToFit().scaleEffect(s.1).frame(width: strana, height: strana).background(Barva.hex(s.0) ?? .white)
+                    .clipShape(RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous))
+                    .overlay { if s.0 == "ffffff", !bila { RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous).strokeBorder(Barva.okraj, lineWidth: 1) } }
+            } else { Ikona(znak: vec.znak, strana: strana, bila: bila) }
         }.accessibilityHidden(true)
     }
 }
@@ -63,7 +68,7 @@ extension View {
         navigationTitle(nazev).navigationBarTitleDisplayMode(.inline).vec(v)
             .toolbar { ToolbarItem(placement: .principal) { HlavickaVeci(vec: v, nazev: nazev, pod: pod, tecka: tecka) } }
     }
-    func rozvin(_ id: String, _ roh: CGFloat = 19) -> some View { modifier(ZdrojRozvinu(id: id, roh: roh)) }
+    func rozvin(_ id: String, _ roh: CGFloat = 22) -> some View { modifier(ZdrojRozvinu(id: id, roh: roh)) }
     func rozvinuto(_ id: String) -> some View { modifier(Rozvinuto(id: id)) }
 }
 struct HlavickaVeci: View {
@@ -123,9 +128,9 @@ struct MistnostView: View {
     private var pod: String {
         guard let a = v.agenti.first(where: { $0.jmeno == jmeno }) else { return "píšeš přímo" }
         if a.stav == "pracuje", let k = v.ukoly.filter({ $0.agent == jmeno && !$0.hotovy }).compactMap(\.odhad).filter({ $0 > v.ted() }).min() { return "\(a.slovo), hotovo asi \(Cas.kdy(k, v.ted()))" }
-        return a.slovo + (a.dela.isEmpty ? "" : ", " + a.dela)
+        return a.slovo + (a.dela.isEmpty ? "" : ". " + a.dela)
     }
 }
 extension Barva {
-    static func agenta(_ s: String) -> Color { switch s { case "pracuje": return ok; case "potrebuje_te": return pozor; case "stoji": return chyba; default: return nevim } }
+    static func agenta(_ s: String) -> Color { switch s { case "pracuje": return akcent; case "potrebuje_te": return pozor; case "stoji": return chyba; default: return nevim } }
 }

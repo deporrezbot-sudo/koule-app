@@ -40,7 +40,7 @@ struct VicView: View {
     var body: some View {
         NavigationStack(path: $cesty.vic) {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 11) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(Vic.vse(v)) { x in
                         NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
                             .contextMenu {
@@ -49,7 +49,7 @@ struct VicView: View {
                             }
                     }
                 }.padding(.horizontal, 16).padding(.top, 8)
-                Label("Podrž dlaždici a přidej ji na Dnes", systemImage: "hand.tap").font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).padding(.horizontal, 16).padding(.vertical, 12).sklo(18).padding(.vertical, 14)
+                Text("Podrž dlaždici a přidej ji na Dnes.").font(.footnote).foregroundStyle(Barva.slabsi).padding(.top, 14).padding(.bottom, 24)
             }
             .background(Pozadi()).navigationTitle("Víc").navigationBarTitleDisplayMode(.large)
             .cile()
@@ -65,8 +65,8 @@ struct VicView: View {
     private func naDnes(_ x: Vic) -> Bool { v.dnes.rozlozeni?.dily.contains { $0.id == "vic:" + x.rawValue } ?? false }
     private func dlazdice(_ x: Vic) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Ikona(znak: x.znak, barva: Barva.veci(x.rawValue), strana: 46)
-            VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).sklo(nadech: Barva.veci(x.rawValue)).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
+            Ikona(znak: x.znak, strana: 46)
+            VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
+        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
     }
 }

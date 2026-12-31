@@ -295,6 +295,7 @@ final class Velin: ObservableObject {
     @Published var pozdeji: [Int] = []
     @Published var hlasHned = false
     @Published var tmavaLista = false
+    @Published var obrazVidea: UIImage?
     @Published var bezListy = false
     @Published var vicNahoru = 0
     private var odesilaRozhodnuti = false

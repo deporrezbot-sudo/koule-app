@@ -57,7 +57,7 @@ struct UpravaUdalosti: View {
                 if !v.spojeno { Section { Label("Bez spojení. Uloží se do telefonu a odejde, až to půjde.", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor) } }
             }
             .environment(\.timeZone, Cas.praha).environment(\.calendar, Cas.kalendar)
-            .scrollContentBackground(.hidden).background(Barva.list)
+            .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle(nova ? "Nová událost" : "Upravit událost").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { if p == puvodni { zavri() } else { zahodit = true } }
@@ -70,7 +70,7 @@ struct UpravaUdalosti: View {
                     } message: { Text("„Všechny“ změní i ty, které už byly.") } }
             }
         }
-        .interactiveDismissDisabled(p != puvodni).presentationBackground(Barva.list)
+        .interactiveDismissDisabled(p != puvodni).presentationBackground { Pozadi() }.presentationCornerRadius(34)
         .onChange(of: v.zavriListy) { zavri() }
     }
     private var odmitnuty: Bool { if case .zapis(let z) = co { return z.chyba != nil }; return false }
@@ -134,7 +134,7 @@ struct SmazaneUdalosti: View {
                     } else if let chyba { Prazdno(znak: "wifi.slash", text: chyba) } else { ProgressView().padding(.top, 60) }
                 }.padding(16)
             }
-            .background(Barva.list).navigationTitle("Smazané události").navigationBarTitleDisplayMode(.inline)
+            .background(Pozadi()).navigationTitle("Smazané události").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } } }
         }
         .task { await nacti() }.onChange(of: v.zavriListy) { zavri() }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct Mozaika: Layout {
-    var sloupcu = 5, mezera: CGFloat = 9
+    var sloupcu = 5, mezera: CGFloat = 10
     struct Sirka: LayoutValueKey { static let defaultValue = Velikost.mala }
     func sizeThatFits(proposal p: ProposedViewSize, subviews s: Subviews, cache: inout ()) -> CGSize {
         let w = p.width.flatMap { $0.isFinite ? $0 : nil } ?? 360
@@ -25,24 +25,21 @@ struct Mozaika: Layout {
 }
 
 struct Pozadi: View {
-    static let dole = Color(red: 0.973, green: 0.941, blue: 0.929)
     @Environment(\.vec) private var vec
     @Environment(\.bezPozadi) private var bez
-    var body: some View { if bez { Color.clear } else { plne } }
+    var body: some View { if bez { Color.clear } else { Color(red: 0.957, green: 0.949, blue: 0.969).overlay(alignment: .top) { plne }.clipped().ignoresSafeArea().accessibilityHidden(true) } }
     private var plne: some View {
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height
-            ZStack {
-                LinearGradient(stops: [.init(color: Color(red: 0.95, green: 0.955, blue: 0.975), location: 0), .init(color: Color(red: 0.955, green: 0.957, blue: 0.972), location: 0.55), .init(color: Self.dole, location: 1)], startPoint: .top, endPoint: .bottom)
-                if let vec {
-                    LinearGradient(stops: [.init(color: vec.barva.opacity(0.24), location: 0), .init(color: vec.barva.opacity(0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
-                    znak(vec, w).position(x: w * 0.66, y: h * 0.57)
-                } else {
-                    RadialGradient(colors: [Color(red: 0.80, green: 0.86, blue: 1), .clear], center: UnitPoint(x: 0.05, y: 0), startRadius: 0, endRadius: max(w * 0.95, h * 0.36))
-                    RadialGradient(colors: [Color(red: 0.90, green: 0.835, blue: 1), .clear], center: UnitPoint(x: 1, y: 0.08), startRadius: 0, endRadius: max(w * 0.9, h * 0.34))
-                }
+        let o = UIScreen.main.bounds, w = o.width, h = o.height
+        return ZStack {
+            if let vec {
+                LinearGradient(stops: [.init(color: vec.barva.opacity(0.24), location: 0), .init(color: vec.barva.opacity(0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
+                znak(vec, w).position(x: w * 0.66, y: h * 0.57)
+            } else {
+                RadialGradient(colors: [Color(red: 0.79, green: 0.86, blue: 1), Color(red: 0.79, green: 0.86, blue: 1).opacity(0)], center: UnitPoint(x: 0.02, y: 0), startRadius: 0, endRadius: w * 0.95)
+                RadialGradient(colors: [Color(red: 0.886, green: 0.824, blue: 1), Color(red: 0.886, green: 0.824, blue: 1).opacity(0)], center: UnitPoint(x: 1, y: 0.07), startRadius: 0, endRadius: w * 0.95)
             }
-        }.clipped().ignoresSafeArea().accessibilityHidden(true)
+            RadialGradient(colors: [Color(red: 1, green: 0.89, blue: 0.84), Color(red: 1, green: 0.89, blue: 0.84).opacity(0)], center: UnitPoint(x: 1, y: 0.98), startRadius: 0, endRadius: w * 0.95)
+        }.frame(width: w, height: h)
     }
     @ViewBuilder private func znak(_ v: Vec, _ w: CGFloat) -> some View {
         if let l = v.logo.flatMap(Loga.obrazek) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: w * 0.95).opacity(0.075) }
@@ -50,20 +47,20 @@ struct Pozadi: View {
     }
 }
 struct Sklo: ViewModifier {
-    var roh: CGFloat = 24
-    var nadech: Color?
+    var roh: CGFloat = 26
     func body(content: Content) -> some View {
         let t = RoundedRectangle(cornerRadius: roh, style: .continuous)
-        content.background { t.fill(LinearGradient(colors: [.white.opacity(0.94), .white.opacity(0.78)], startPoint: .top, endPoint: .bottom)).overlay { if let nadech { t.fill(LinearGradient(colors: [nadech.opacity(0), nadech.opacity(0.15)], startPoint: UnitPoint(x: 0.5, y: 0.3), endPoint: .bottom)) } }.overlay { t.strokeBorder(.white, lineWidth: 1) }.shadow(color: Color(red: 0.16, green: 0.2, blue: 0.4).opacity(0.08), radius: 9, y: 4) }
+        content.background { t.fill(LinearGradient(colors: [.white.opacity(0.94), .white.opacity(0.84)], startPoint: .top, endPoint: .bottom)).overlay { t.strokeBorder(.white, lineWidth: 1) }.shadow(color: Barva.stin, radius: 12, y: 7) }
     }
 }
-extension View { func sklo(_ roh: CGFloat = 24, nadech: Color? = nil) -> some View { modifier(Sklo(roh: roh, nadech: nadech)) } }
+extension View { func sklo(_ roh: CGFloat = 26) -> some View { modifier(Sklo(roh: roh)) } }
 
-struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.96 : 1).animation(.snappy(duration: 0.18), value: c.isPressed) } }
+struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.95 : 1).opacity(c.isPressed ? 0.88 : 1).animation(.snappy(duration: 0.2), value: c.isPressed) } }
 
 extension Barva {
+    static let stin = Color(red: 0.24, green: 0.16, blue: 0.35).opacity(0.1)
     private static func b(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
-    static let modra = b(0x2f6bff), zelena = b(0x1b8a4c), oranzova = b(0xc96a00), fialova = b(0x7a45e6), tyrkys = b(0x0b7f92), ruzova = b(0xcf2f77), seda = b(0x5b6478)
+    static let modra = b(0x5b6fd6), zelena = b(0x4f9a7a), oranzova = b(0xc96a00), fialova = b(0x7a45e6), tyrkys = b(0x0b7f92), ruzova = b(0xcf2f77), seda = b(0x5b6478)
     static func veci(_ id: String) -> Color {
         jmenem(Soukrome.barvy[id] ?? ["prace": "fialova", "oblasti": "ruzova", "souhrn": "oranzova", "vysledky": "modra", "rutiny": "zelena", "ucty": "zelena", "email": "oranzova", "kredity": "oranzova", "kalendar": "tyrkys", "nastaveni": "seda", "vyuziti": "seda"][id] ?? "modra")
     }

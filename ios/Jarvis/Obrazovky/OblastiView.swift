@@ -27,7 +27,7 @@ struct OblastiView: View {
                         }
                     }
                 }
-                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Slozka(id: nil)) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle", barva: Barva.akcent); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
+                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Slozka(id: nil)) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle"); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
             }
             .safeAreaInset(edge: .top) { if v.oblasti.data == nil { DnesniUkazky() } }
             } }
@@ -43,21 +43,14 @@ struct OblastiView: View {
     }
     private func radek(_ o: Oblast) -> some View {
         HStack(spacing: 12) {
-            let z = Vec.oblast(o.id, o.nazev, o.barva), b = Barva.hex(o.barva) ?? Barva.akcent
-            Group {
-                if z.logo != nil || Soukrome.znaky[o.id] != nil { LogoVeci(vec: z) }
-                else {
-                    Text(o.nazev.prefix(1).uppercased()).font(.system(size: 17, weight: .bold)).foregroundStyle(Barva.svetla(o.barva) ? Color.black.opacity(0.8) : .white)
-                        .frame(width: 36, height: 36).background(b, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
-                }
-            }.rozvin("oblast:" + o.id, 11)
+            LogoVeci(vec: .oblast(o.id, o.nazev, o.barva), strana: 40).rozvin("oblast:" + o.id, 12)
             VStack(alignment: .leading, spacing: 2) {
                 Text(o.nazev).font(.body.weight(o.neprectene > 0 ? .semibold : .medium))
-                if o.ceka > 0 { Label("čeká na tebe: \(o.ceka)", systemImage: "hand.raised.fill").font(.caption).foregroundStyle(Barva.pozor) }
+                if o.ceka > 0 { Text("čeká na tebe: \(o.ceka)").font(.subheadline).foregroundStyle(Barva.akcent) }
             }
             Spacer()
             if o.ztisenoDo.map({ $0 > v.ted() }) ?? false { Image(systemName: "bell.slash").foregroundStyle(Barva.slabsi).accessibilityLabel("Ztišeno") }
-            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).background(Barva.plocha2, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
+            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(.white).background(Barva.akcent, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
             Sipka()
         }.frame(minHeight: 44).contentShape(Rectangle())
     }
@@ -99,7 +92,7 @@ struct OblastView: View {
             Picker("Zobrazit", selection: $galerie) { Text("Rozhovor").tag(false); Text("Hotové věci").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
             Group { if galerie { Galerie(oblast: id) } else { ChatView(chat: v.chat("oblast:" + id), nazev: o?.nazev ?? id, vlozeny: true) } }.environment(\.bezPozadi, true)
         }
-        .background(Pozadi()).hlavicka(.oblast(id, o?.nazev, o?.barva), o?.nazev ?? id, o.map { $0.ceka > 0 ? "čeká na tebe: \($0.ceka)" : $0.neprectene > 0 ? "nové: \($0.neprectene)" : "nic nového" }, tecka: o.map { $0.ceka > 0 ? Barva.pozor : $0.neprectene > 0 ? Barva.akcent : Barva.ok })
+        .background(Pozadi()).hlavicka(.oblast(id, o?.nazev, o?.barva), o?.nazev ?? id, o.map { $0.ceka > 0 ? "čeká na tebe: \($0.ceka)" : $0.neprectene > 0 ? "nové: \($0.neprectene)" : "nic nového" }, tecka: o.map { $0.ceka > 0 || $0.neprectene > 0 ? Barva.akcent : Barva.nevim })
         .toolbar {
             Menu {
                 if o?.ztisenoDo.map({ $0 > v.ted() }) ?? false { Button("Zrušit ztišení", systemImage: "bell") { ztis(nil) } }
@@ -185,7 +178,7 @@ struct DlazdiceVystupu: View {
             .rozvin(v.id, 18)
             .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
             Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
-            if v.cekaNaTebe { Label("čeká na tebe", systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(Barva.pozor) }
+            if v.cekaNaTebe { Text("čeká na tebe").font(.caption.weight(.semibold)).foregroundStyle(Barva.akcent) }
             else if let r = v.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(1) }
             if let c = v.cas { Text(Cas.stari(c, velin.ted())).font(.caption2).foregroundStyle(Barva.slabsi) }
         }
@@ -229,13 +222,13 @@ struct Prohlizec: View {
                     obsah.frame(maxWidth: .infinity, maxHeight: .infinity)
                     ScrollView { panel.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyska = $0 } }
                         .scrollBounceBehavior(.basedOnSize).frame(height: cela ? 0 : min(vyska, strop)).opacity(cela ? 0 : 1).allowsHitTesting(!cela).accessibilityHidden(cela)
-                    if !cela, vyska > strop + 1 { Label("Níž je toho víc, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity).padding(.vertical, 8) }
+                    if !cela, vyska > strop + 1 { Label("Níž je toho víc, posuň.", systemImage: "arrow.up.and.down").font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(.vertical, 8) }
                 }
             }
             .background(Pozadi()).navigationBarTitleDisplayMode(.inline).vec(.vystup(vystup))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { zavri() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Zavřít") }
-                ToolbarItem(placement: .principal) { HlavickaVeci(vec: .vystup(vystup), nazev: vystup.popis, pod: ceka != nil ? "čeká na tebe" : rozhodnuto?.hlaska ?? vystup.rozhodnuti ?? vystup.agent.map(Cesky.jmeno), tecka: ceka != nil ? Barva.pozor : nil) }
+                ToolbarItem(placement: .principal) { HlavickaVeci(vec: .vystup(vystup), nazev: vystup.popis, pod: ceka != nil ? "čeká na tebe" : rozhodnuto?.hlaska ?? vystup.rozhodnuti ?? vystup.agent.map(Cesky.jmeno), tecka: ceka != nil ? Barva.akcent : nil) }
                 ToolbarItem(placement: .topBarTrailing) { Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); withAnimation { cela.toggle() } } label: { Image(systemName: cela ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(cela ? (ceka == nil ? "Zpět" : "Zpět k otázce") : "Celá obrazovka") }
                 ToolbarItem(placement: .topBarTrailing) { if let soubor { ShareLink(item: soubor) } }
             }
@@ -298,7 +291,7 @@ struct Prohlizec: View {
             if !vystup.minule.isEmpty { Label("Minule: " + vystup.minule.joined(separator: ", "), systemImage: "arrow.uturn.left").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading) }
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
             HStack(spacing: 10) {
-                Button { schval(predat: false) } label: { Label("Schválit", systemImage: "checkmark") }.buttonStyle(Velke(barva: Barva.zelena))
+                Button { schval(predat: false) } label: { Label("Schválit", systemImage: "checkmark") }.buttonStyle(Velke(barva: Barva.hlavni))
                 Button { prehravac?.pause(); uprava = .init(o: o, x: vystup, cas: prehravac?.currentTime().seconds ?? 0, md5: md5) } label: { Label((v.poznamky[vystup.id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[vystup.id]!.count))", systemImage: "pencil") }.buttonStyle(Velke())
             }.disabled(md5 == nil)
             HStack(spacing: 36) {
@@ -358,8 +351,8 @@ private struct Velke: ButtonStyle {
     @Environment(\.isEnabled) private var jde
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(barva == nil ? Barva.text : .white).frame(maxWidth: .infinity, minHeight: 50)
-            .background { if let barva { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(barva) } else { Color.clear.sklo(20) } }
-            .opacity(!jde ? 0.45 : c.isPressed ? 0.75 : 1).contentShape(Rectangle())
+            .background { if let barva { RoundedRectangle(cornerRadius: 25, style: .continuous).fill(barva) } else { Color.clear.sklo(25) } }
+            .scaleEffect(c.isPressed ? 0.97 : 1).opacity(!jde ? 0.45 : c.isPressed ? 0.85 : 1).animation(.snappy(duration: 0.18), value: c.isPressed).contentShape(Rectangle())
     }
 }
 struct Zvetseni<O: View>: View {

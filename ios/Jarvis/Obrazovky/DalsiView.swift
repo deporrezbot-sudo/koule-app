@@ -19,7 +19,7 @@ struct RutinyView: View {
             ForEach(Rutina.serad(r)) { x in
                 Karta {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text(x.nazev).font(.headline); Spacer(); Label(x.stav.slovo, systemImage: x.stav.znak).font(.caption.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) }
+                        HStack { Text(x.nazev).font(.headline); Spacer(); if x.stav != .ok { Label(x.stav.slovo, systemImage: x.stav.znak).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) } }
                         if !x.duvod.isEmpty { Text(Cesky.nelamat(x.duvod)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                         Text([x.posledni.map { "naposledy \(Cas.stari($0, v.ted()))" } ?? "naposledy neznámo", x.dalsi.map { "další \(Cas.den($0, v.ted()).lowercased()) \(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi)
                         if !x.denik.isEmpty { DisclosureGroup("Deník") { VStack(alignment: .leading, spacing: 4) { ForEach(Array(x.denik.enumerated()), id: \.offset) { Text($0.element).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading) } }.padding(.top, 4) }.font(.footnote) }

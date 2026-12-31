@@ -9,24 +9,21 @@ struct PruhPokynu: View {
     var body: some View {
         let s = Pokyn.souhrn(pokyny, v.pokynyTed)
         Button(action: otevri) {
-            HStack(spacing: 10) {
-                Image(systemName: s.stav == .nevim ? "clock.fill" : s.stav.znak).foregroundStyle(barva(s.stav)).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
-                    if !velke { Text(v.pokynyZive ? s.text : s.text + v.pokynyStari).font(.footnote).foregroundStyle(barva(s.stav)) }
-                    else if !v.pokynyZive { Text(v.spojeno ? "PC spí" : "bez spojení").font(.footnote).foregroundStyle(Barva.slabsi) }
-                }.multilineTextAlignment(.leading)
+            HStack(spacing: 8) {
+                if hori(s.stav) { Image(systemName: StavKarty.chyba.znak).foregroundStyle(Barva.chyba).accessibilityHidden(true) }
+                Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
+                if hori(s.stav), !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.chyba).lineLimit(1) }
+                else if !v.pokynyZive { Text(v.spojeno ? "PC spí" : "bez spojení").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 Spacer(minLength: 8)
-                Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(velke ? barva(s.stav) : Barva.slabsi).accessibilityHidden(true)
+                Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
                 Sipka()
             }
-            .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 44)
-            .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+            .padding(.horizontal, 17).frame(minHeight: 44).background(.white.opacity(0.72), in: Capsule()).contentShape(Capsule())
         }
         .accessibilityLabel("Moje pokyny, \(v.pokynyZive ? s.text : s.text + v.pokynyStari)")
-        .buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 4)
+        .buttonStyle(Stisk()).padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 4)
     }
-    private func barva(_ s: StavKarty) -> Color { v.pokynyZive ? Barva.stavu(s) : Barva.slabsi }
+    private func hori(_ s: StavKarty) -> Bool { v.pokynyZive && s == .chyba }
 }
 
 extension Velin {
@@ -51,11 +48,11 @@ struct PokynyList: View {
                     Poznamka("Vyřízené pokyny samy zmizí po 10 minutách.")
                 }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
-            .background(Barva.list).navigationTitle("Moje pokyny").navigationBarTitleDisplayMode(.inline)
+            .background(Pozadi()).navigationTitle("Moje pokyny").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Zavřít") { zavri() } } }
             .refreshable { await v.obnovPrehled() }
         }
-        .presentationDetents([.large]).presentationBackground(Barva.list)
+        .presentationDetents([.large]).presentationBackground { Pozadi() }.presentationCornerRadius(34)
     }
 
     private func karta(_ p: Pokyn) -> some View {
@@ -64,7 +61,7 @@ struct PokynyList: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 10) {
                     Button { zmen(p) } label: {
-                        Image(systemName: p.vyrizeny ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(p.vyrizeny ? Barva.ok : Barva.slabsi).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Image(systemName: p.vyrizeny ? "checkmark.circle.fill" : "circle").font(.system(size: 25, weight: .light)).foregroundStyle(p.vyrizeny ? Barva.akcent : Barva.slabsi).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(p.vyrizeny || nejde(p)).padding(.leading, -10).padding(.top, -8)
                     .accessibilityLabel(p.vyrizeny ? "Vyřízeno" : "Odškrtnout \(p.nazev)")
@@ -105,7 +102,7 @@ struct PokynyList: View {
             }
         }
         Moznosti {
-            if let z = p.zpravy.last(where: { !$0.text.isEmpty || $0.id != nil }) { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)) }
+            if let z = p.zpravy.last(where: { !$0.text.isEmpty || $0.id != nil }) { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 44)) }
             Button(p.vyrizeny ? "Vrátit Jarvisovi" : "Odškrtnout") { zmen(p) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)).disabled(nejde(p))
         }
     }
@@ -124,7 +121,7 @@ struct PokynyList: View {
         switch p.stav {
         case "ceka", "slibeno": return "clock"
         case "vzato": return "eye"
-        case "na_tebe": return "hand.raised.fill"
+        case "na_tebe": return "hand.raised"
         case "resi": return "wrench.and.screwdriver"
         case "odpovezeno", "hotovo": return "checkmark"
         default: return "questionmark.circle"
@@ -132,6 +129,6 @@ struct PokynyList: View {
     }
     private func barva(_ p: Pokyn) -> Color {
         guard v.pokynyZive else { return Barva.slabsi }
-        return p.dlouho(v.pokynyTed) ? Barva.chyba : p.stav == "na_tebe" ? Barva.pozor : p.vyrizeny ? Barva.ok : Barva.slabsi
+        return p.dlouho(v.pokynyTed) ? Barva.chyba : p.stav == "na_tebe" ? Barva.akcent : Barva.slabsi
     }
 }
