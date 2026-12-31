@@ -23,7 +23,7 @@ struct Vec: Equatable {
     }
     static func oblast(_ id: String, _ nazev: String?, _ barva: String?) -> Vec {
         let l = logo([nazev, id]) ?? Soukrome.loga[id]?.first.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
-        return Vec(logo: l, znak: Soukrome.znaky[id] ?? "photo.on.rectangle.angled", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.hex(barva) ?? Barva.ruzova)
+        return Vec(logo: l, znak: Soukrome.znaky[id] ?? "folder", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.hex(barva) ?? Barva.ruzova)
     }
     static func stranka(_ n: String) -> Vec { podle([n], znak: "play.rectangle.fill", barva: Barva.ruzova) }
     static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent.flatMap { Soukrome.bezLoga.contains($0) ? nil : $0 }], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }

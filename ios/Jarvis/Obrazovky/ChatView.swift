@@ -67,7 +67,7 @@ struct ChatView: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
             }
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom).mekkyNahore()
             .onChange(of: chat.zpravy.last?.id) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
             .onChange(of: chat.fronta.map { "\($0.klic) \($0.stav)" }) { s, n in if n.count >= s.count { naKonec(p) } }
             .onChange(of: chat.nacteno) { naKonec(p) }

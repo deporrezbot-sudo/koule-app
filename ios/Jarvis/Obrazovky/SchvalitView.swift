@@ -222,11 +222,12 @@ final class Kino: ObservableObject {
 }
 
 struct OkoloVidea: View {
+    static let dole = 0.55
     let obraz: UIImage?
     var body: some View {
         let o = UIScreen.main.bounds
         Color(red: 0.09, green: 0.08, blue: 0.12).overlay(alignment: .top) {
-            if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).blur(radius: 26, opaque: true).overlay(.black.opacity(0.22)).transition(.opacity) }
+            if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).blur(radius: 26, opaque: true).overlay(.black.opacity(0.14)).transition(.opacity) }
         }.clipped().ignoresSafeArea().accessibilityHidden(true)
     }
 }
@@ -269,9 +270,9 @@ private struct StrankaVidea: View {
                 .accessibilityLabel(kino.hraje ? "Pozastavit" : "Přehrát").accessibilityAddTraits(.isButton)
             if film != nil, !kino.hraje, minule == nil, !tahne { Image(systemName: "play.fill").font(.system(size: 60)).foregroundStyle(.white.opacity(0.75)).shadow(radius: 8).frame(maxHeight: .infinity).allowsHitTesting(false) }
             if pomalu { stitek("Zpomaleno") } else if minule != nil { stitek("PŘED, klepni pro novou verzi") }
-            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom).frame(height: 260).allowsHitTesting(false)
+            LinearGradient(colors: [.clear, .black.opacity(OkoloVidea.dole)], startPoint: .top, endPoint: .bottom).frame(height: 260).allowsHitTesting(false)
             LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .leading, endPoint: .trailing).frame(width: 120, height: 460)
-                .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.5), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                 .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
             HStack(alignment: .bottom, spacing: 12) { popis; tlacitka.overlay { if zamceno { Pohlti() } } }.padding(.horizontal, 14).padding(.bottom, 40)
             posuvnik
@@ -416,7 +417,7 @@ struct UpravaVidea: View {
             Button("Odeslat úpravy" + (hotove.count > 1 ? " (\(hotove.count))" : "")) { odesli() }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 52)).disabled(hotove.isEmpty || h.nahrava || prepisujeSe || chybiText)
             if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.caption).foregroundStyle(Barva.pozor) }
             if !v.umiSchvalovani, poznamky.contains(where: \.hlasovka) { Text("Agent dostane přepis a čas. Hlasovku a snímek server zatím nebere.").font(.caption).foregroundStyle(Barva.slabsi) }
-        }.padding(16).background(.ultraThinMaterial)
+        }.padding(16).background(.white.opacity(0.7))
     }
     private func zmen(_ id: String, _ z: (inout PoznamkaVidea) -> Void) { guard let i = v.poznamky[x.id]?.firstIndex(where: { $0.id == id }) else { return }; z(&v.poznamky[x.id]![i]) }
     @discardableResult private func pridej(_ z: (inout PoznamkaVidea) -> Void) -> String {

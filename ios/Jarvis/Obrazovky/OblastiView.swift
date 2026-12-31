@@ -27,7 +27,7 @@ struct OblastiView: View {
                         }
                     }
                 }
-                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Slozka(id: nil)) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle"); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
+                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Slozka(id: nil)) { Karta { HStack(spacing: 12) { Ikona(znak: "rectangle.stack", strana: 40); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
             }
             .safeAreaInset(edge: .top) { if v.oblasti.data == nil { DnesniUkazky() } }
             } }

@@ -32,7 +32,7 @@ struct KartaCeka: View {
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Čeká na tebe").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
-                    Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize ? 3 : 2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize || !o.oVideu ? 3 : 2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 50, height: 50).background(.white, in: Circle())
@@ -67,7 +67,7 @@ struct KartaCeka: View {
     private var zbytek: Int { max(0, veci.count - 2) + v.vOkne }
     private var konec: some View {
         let d = max(0, veci.count - 2), pc = v.vOkne
-        let t = veci.isEmpty ? "\((2...4).contains(pc) ? "Čekají" : "Čeká") \(Cesky.pocet(pc, "věc", "věci", "věcí")) jen v okně na PC" : [d > 0 ? "A \(Cesky.pocet(d, "další", "další", "dalších"))" : nil, pc > 0 ? "\(pc) jen na PC" : nil].compactMap { $0 }.joined(separator: ", ")
+        let t = veci.isEmpty ? "\((2...4).contains(pc) ? "Čekají" : "Čeká") \(Cesky.pocet(pc, "věc", "věci", "věcí")) jen v okně na PC" : [d > 0 ? "A \(Cesky.pocet(d, "další", "další", "dalších"))" : nil, pc > 0 ? (d > 0 ? "" : "Ještě ") + "\(pc) jen na PC" : nil].compactMap { $0 }.joined(separator: ", ")
         return VStack(spacing: 0) {
             if !veci.isEmpty { Divider().padding(.horizontal, 18) }
             Button { jdi(nil) } label: {

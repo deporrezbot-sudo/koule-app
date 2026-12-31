@@ -13,7 +13,7 @@ struct Ikona: View {
     var strana: CGFloat = 36
     var bila = false
     var body: some View {
-        Image(systemName: znak.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.42, weight: .medium)).foregroundStyle(bila ? Barva.cerna : Barva.text)
+        Image(systemName: znak.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.42, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(bila ? Barva.cerna : Barva.text)
             .frame(width: strana, height: strana).background(bila ? Color.white : Barva.plocha2, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)).accessibilityHidden(true)
     }
 }
@@ -84,7 +84,7 @@ struct Obrazovka<T, O: View>: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
-        .background(Pozadi())
+        .mekkyDole().background(Pozadi())
         .navigationTitle(nazev).navigationBarTitleDisplayMode(.inline)
         .refreshable { await obnov() }
         .task { await obnov() }

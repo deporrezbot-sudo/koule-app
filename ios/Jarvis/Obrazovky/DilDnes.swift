@@ -37,7 +37,7 @@ struct DilDnes: View {
         Group {
             if d.velikost == .mala {
                 VStack(spacing: 7) {
-                    ikona(56, bila: true).shadow(color: Barva.stin, radius: 6, y: 4)
+                    ikona(56, bila: true, zdroj: true).shadow(color: Barva.stin, radius: 6, y: 4)
                     Text(Self.nazev(d.id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78)
                 }.padding(.top, 8).padding(.bottom, 3)
             } else {
@@ -45,7 +45,7 @@ struct DilDnes: View {
                     ikona(40, bila: false)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(Self.nazev(d.id, v)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        if let h = hodnota { Text(h).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading) }
+                        if let h = hodnota { Text(h).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading) }
                     }
                     Spacer(minLength: 0)
                 }.padding(12).frame(maxHeight: .infinity).sklo(22)
@@ -58,10 +58,11 @@ struct DilDnes: View {
         guard let x = domena else { return hodnota ?? "" }
         let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
     }
-    private func ikona(_ strana: CGFloat, bila: Bool) -> some View {
+    private func ikona(_ strana: CGFloat, bila: Bool, zdroj: Bool = false) -> some View {
         let s = domena.map { v.stav($0) } ?? .ok, t = domena?.ztisena(v.ted()) ?? false
         return Group {
             if d.id == "vec:ceka" { Text("\(v.cekaNaTebe)").font(.system(size: strana * 0.42, weight: .bold)).monospacedDigit().foregroundStyle(.white).frame(width: strana, height: strana).background(Barva.hlavni, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)) }
+            else if zdroj { ObrazDilu(id: d.id, strana: strana, bila: bila).rozvin(d.id, strana * 0.29) }
             else { ObrazDilu(id: d.id, strana: strana, bila: bila) }
         }
         .saturation(s == .nevim ? 0.2 : 1).opacity(s == .nevim ? 0.5 : 1)

@@ -14,7 +14,7 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
     }
     var id: String { rawValue }
     var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .souhrn: return "Souhrn"; case .vysledky: return "Výsledky videí"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Účty a využití"; case .doplnek: return Doplnek.nazev; case .nastaveni: return "Nastavení" } }
-    var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "photo.on.rectangle.angled"; case .souhrn: return "sun.horizon.fill"; case .vysledky: return "chart.bar.fill"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .doplnek: return Doplnek.znak; case .nastaveni: return "gearshape.fill" } }
+    var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "rectangle.stack"; case .souhrn: return "sun.horizon.fill"; case .vysledky: return "chart.bar.fill"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .doplnek: return Doplnek.znak; case .nastaveni: return "gearshape.fill" } }
     var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .vysledky: return "Výsledky"; case .ucty: return "Účty"; case .doplnek: return Doplnek.kratce; default: return nazev } }
     @MainActor func hodnota(_ v: Velin) -> String? {
         switch self {
@@ -40,6 +40,7 @@ struct VicView: View {
     var body: some View {
         NavigationStack(path: $cesty.vic) {
             ScrollView {
+                Text("Víc").font(.largeTitle.weight(.bold)).tracking(-0.6).foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 10).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(Vic.vse(v)) { x in
                         NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
@@ -51,7 +52,7 @@ struct VicView: View {
                 }.padding(.horizontal, 16).padding(.top, 8)
                 Text("Podrž dlaždici a přidej ji na Dnes.").font(.footnote).foregroundStyle(Barva.slabsi).padding(.top, 14).padding(.bottom, 24)
             }
-            .background(Pozadi()).navigationTitle("Víc").navigationBarTitleDisplayMode(.large)
+            .mekkyDole().background(Pozadi()).navigationTitle("Víc").toolbar(.hidden, for: .navigationBar)
             .cile()
         }
         .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.vic.count)

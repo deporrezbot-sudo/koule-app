@@ -34,7 +34,7 @@ struct PrehledView: View {
                     .padding(.horizontal, 16).padding(.bottom, 20)
                 }
             }
-            .background(Pozadi())
+            .mekkyDole().background(Pozadi())
             .navigationTitle("Dnes").toolbar(.hidden, for: .navigationBar)
             .refreshable { await v.obnovPrehled() }
             .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
@@ -114,7 +114,7 @@ struct PrehledView: View {
             ForEach(v.dilyDnes.filter { DilDnes.jeCo($0, v) }) { d in
                 Group {
                     if d.id == "vec:ceka", d.velikost == .velka { DilDnes(d: d) }
-                    else { Button { otevri(d) } label: { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 26 : 22) }.buttonStyle(Stisk()) }
+                    else { Button { otevri(d) } label: { if d.velikost == .mala { DilDnes(d: d) } else { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 26 : 22) } }.buttonStyle(Stisk()) }
                 }.layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
                     .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }

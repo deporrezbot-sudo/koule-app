@@ -24,7 +24,7 @@ struct PraceView: View {
                 }
                 .onAppear { cil(p) }.onChange(of: v.cil) { cil(p) }
             }
-            .background(Pozadi()).navigationTitle("Práce agentů").navigationBarTitleDisplayMode(.inline)
+            .mekkyDole().background(Pozadi()).navigationTitle("Práce agentů").navigationBarTitleDisplayMode(.inline)
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
         }
@@ -236,7 +236,7 @@ struct PotvrzeniUtraty: View {
                 Button { posila = true; Task { await v.schval(o); posila = false; if !zOkna { zavri() } } } label: { Label("Schválit \(o.castka ?? "")", systemImage: "faceid").frame(maxWidth: .infinity) }
                     .buttonStyle(Tlacitko(hlavni: true, vyska: 52)).disabled(posila || (zOkna && !jde) || !v.spojeno || o.vyprsela(v.ted()))
                 if zOkna { Button("Zamítnout") { posila = true; Task { await v.zamitni(o, ""); posila = false } }.buttonStyle(Tlacitko(siroke: true)).disabled(posila || !jde || !v.spojeno) }
-                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.background(.ultraThinMaterial)
+                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.background(.white.opacity(0.7))
             }
             .background(Pozadi()).navigationTitle("Schválit útratu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(zOkna ? "Později" : "Zpět") { if zOkna { v.odlozenaPotvrzeni[o.id] = o.cekaNaTelefon } else { zavri() } }.disabled(posila) } }

@@ -55,6 +55,11 @@ struct Sklo: ViewModifier {
 }
 extension View { func sklo(_ roh: CGFloat = 26) -> some View { modifier(Sklo(roh: roh)) } }
 
+extension View {
+    func mekkyDole() -> some View { mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) }.ignoresSafeArea(edges: [.top, .horizontal]) } }
+    func mekkyNahore() -> some View { mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14); Color.black } } }
+}
+
 struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.95 : 1).opacity(c.isPressed ? 0.88 : 1).animation(.snappy(duration: 0.2), value: c.isPressed) } }
 
 extension Barva {
