@@ -80,7 +80,7 @@ struct Souhrn: Equatable {
         if slysitelne.isEmpty { return Souhrn(jede: false, nadpis: z.domeny.isEmpty ? "Zatím nic nevím" : "Všechno je ztišené", problemy: [], ztisenych: ztisenych, celkem: .nevim) }
         if zastaveno, hor != .chyba { return Souhrn(jede: false, nadpis: "Všechno je zastavené", problemy: zle.map(\.id), ztisenych: ztisenych, celkem: .pozor) }
         if zle.isEmpty, z.nehlidane?.isEmpty != true { return Souhrn(jede: false, nadpis: "Hlídané věci jedou", problemy: [], ztisenych: ztisenych, celkem: .ok) }
-        if zle.isEmpty { return Souhrn(jede: true, nadpis: "VŠE JEDE", problemy: [], ztisenych: ztisenych, celkem: .ok) }
+        if zle.isEmpty { return Souhrn(jede: true, nadpis: "Vše jede", problemy: [], ztisenych: ztisenych, celkem: .ok) }
         let n: String
         switch hor {
         case .chyba: let k = zle.filter { $0.skutecny(ted) == .chyba }.count; n = Cesky.pocet(k, "chyba", "chyby", "chyb")

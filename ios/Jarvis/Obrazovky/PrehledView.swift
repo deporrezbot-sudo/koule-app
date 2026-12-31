@@ -72,7 +72,7 @@ struct PrehledView: View {
                 HStack(spacing: 10) { ProgressView(); if let k = v.zdravi.kdy ?? v.prehledKdy { drobne("Zatím vidíš stav \(Cas.stari(k, v.ted())).") } }
             } else if let c = v.chybaServeru { veta(c, "exclamationmark.triangle.fill", Barva.pozor) }
             else {
-                if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem)) }
+                if v.spojeno { veta(s.nadpis, s.celkem.znak, Barva.stavu(s.celkem), s.celkem == .ok ? Barva.stavu(.ok) : Barva.text) }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
                     NavigationLink(value: d.id) { Text("\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
@@ -85,7 +85,7 @@ struct PrehledView: View {
         let u = v[kalendar: Mrizka.klic(v.ted())].data?.dne(v.ted(), .ugc).filter { $0.vydani != nil } ?? []
         return u.isEmpty ? nil : (u.filter { $0.vydani == .vyslo }.count, u.count)
     }
-    private func veta(_ t: String, _ znak: String, _ b: Color) -> some View { Label { Text(t).foregroundStyle(Barva.text) } icon: { Image(systemName: znak).foregroundStyle(b) }.font(.title3.weight(.medium)) }
+    private func veta(_ t: String, _ znak: String, _ b: Color, _ pismo: Color = Barva.text) -> some View { Label { Text(t).foregroundStyle(pismo) } icon: { Image(systemName: znak).foregroundStyle(b) }.font(.title3.weight(.medium)) }
     private func drobne(_ t: String) -> some View { Text(t).font(.subheadline).foregroundStyle(Barva.slabsi) }
     private func pod(_ s: Souhrn) -> String? {
         var c: [String] = []
@@ -157,6 +157,7 @@ struct UpravaDnes: View {
         .onDrop(of: [.text], isTargeted: nil) { _ in tazeny = nil; return true }
         .confirmationDialog("Vrátit výchozí rozložení?", isPresented: $ptaSe, titleVisibility: .visible) { Button("Vrátit výchozí", role: .destructive, action: vychozi); Button("Zpět", role: .cancel) {} }
         .sensoryFeedback(.selection, trigger: dily)
+        .onAppear { v.bezListy = true }.onDisappear { v.bezListy = false }
     }
     private func dil(_ d: Dil) -> some View {
         vzhled(d)
@@ -204,7 +205,7 @@ struct UpravaDnes: View {
             }.frame(height: 200)
         }
         .padding(.horizontal, 16).padding(.top, 16)
-        .background { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(.white).shadow(color: .black.opacity(0.1), radius: 16, y: -4) }
+        .background { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(.white).shadow(color: .black.opacity(0.1), radius: 16, y: -4).ignoresSafeArea(edges: .bottom) }
     }
     private var nabidka: [String] {
         let ma = Set(dily.map(\.id)), stranky = Set(DilDnes.udalosti(v).compactMap(\.stranka)).sorted()

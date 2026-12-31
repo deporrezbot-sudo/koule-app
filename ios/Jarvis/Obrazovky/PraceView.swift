@@ -29,7 +29,7 @@ struct PraceView: View {
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
             .navigationDestination(item: $agent) { a in
                 ChatView(chat: a.jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
-                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(.ultraThinMaterial) }
+                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6) }
             }
         }
         .task { await v.obnovPracovniky() }

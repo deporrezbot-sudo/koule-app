@@ -277,6 +277,7 @@ final class Velin: ObservableObject {
     @Published var pozdeji: [Int] = []
     var hlasHned = false
     @Published var tmavaLista = false
+    @Published var bezListy = false
     @Published var vicNahoru = 0
     private var odesilaRozhodnuti = false
     var keSchvaleni: [Otazka] { Zasobnik.poradi(otazky, rozhodnuto: Set(rozhodnuti.map(\.otazka)), pozdeji: pozdeji) }

@@ -37,6 +37,7 @@ struct Koren: View {
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
             .tint(Barva.akcent).preferredColorScheme(.light)
+            .statusBarHidden(!zamek.zamceno && v.zalozka == .schvalit && v.tmavaLista)
             .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }
     @State private var klavesnice = false
@@ -49,7 +50,7 @@ struct Koren: View {
                 NavigationStack { KalendarView() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
                 VicView().toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
             }
-            if !klavesnice { Lista().background(v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole) }
+            if !klavesnice, !v.bezListy { Lista().background(v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole) }
         }
         .background { (v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole).ignoresSafeArea() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
@@ -70,7 +71,9 @@ struct Lista: View {
             jarvis
             polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "ellipsis")
         }
-        .padding(.vertical, 3).padding(.horizontal, 6).sklo(29).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
+        .padding(.vertical, 3).padding(.horizontal, 6)
+        .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 29, style: .continuous).fill(.white) } }
+        .sklo(29).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: v.zalozka)
     }
     private func polozka(_ z: Zalozka, _ t: String, _ znak: String, odznak: Int = 0) -> some View {

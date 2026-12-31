@@ -108,9 +108,15 @@ struct DilDnes: View {
                     Text(Cesky.nelamat(x.titulek)).lineLimit(1)
                     Spacer(minLength: 0)
                     if x.neovereno { Text("neověřeno").font(.caption).foregroundStyle(Barva.pozor) }
+                    else if let k = zaKolik(x) { Text(k).font(.caption).foregroundStyle(Barva.slabsi) }
                 }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             }
         }.font(.subheadline).foregroundStyle(Barva.text).padding(15).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle())
+    }
+    private func zaKolik(_ x: Udalost) -> String? {
+        let s = x.od.timeIntervalSince(v.ted())
+        guard !x.celyDen, s > 0, Cas.dnu(od: v.ted(), do: x.od) == 0 else { return nil }
+        return s < 7200 ? "za \(max(1, Int(s / 60))) min" : "za \(Int(s / 3600)) h"
     }
     private func cas(_ x: Udalost) -> String { (Cas.dnu(od: v.ted(), do: x.od) == 1 ? "zítra " : "") + (x.celyDen ? "celý den" : Cas.hodiny(x.od)) }
     static func udalosti(_ v: Velin) -> [Udalost] {
@@ -132,7 +138,7 @@ struct DilDnes: View {
                     Text("\(n)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 48, minHeight: 48).background(LinearGradient(colors: [Color(red: 0.96, green: 0.6, blue: 0.15), Barva.pozorPlna], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) { Text((2...4).contains(n) ? "Čekají na tebe" : "Čeká na tebe").font(.body.weight(.semibold)); Text(co).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
                     if !pismo.isAccessibilitySize { Spacer(minLength: 4) }
-                    Text("Vyřídit").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
+                    Text("Vyřídit").font(.callout.weight(.semibold)).lineLimit(1).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
                 }.frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Barva.text).padding(13).sklo(26).contentShape(Rectangle())
             } else {
                 VStack(spacing: 5) { Text("\(n)").font(.title2.weight(.bold)).foregroundStyle(Barva.pozorPlna).frame(height: 40); Text("Čeká").font(.caption2.weight(.semibold)) }.foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19)

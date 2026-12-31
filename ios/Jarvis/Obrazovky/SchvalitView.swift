@@ -11,6 +11,9 @@ struct SchvalitView: View {
     @Environment(\.scenePhase) private var faze
     struct Uprava: Identifiable { let o: Otazka, x: Vystup, cas: Double, md5: String?; var id: Int { o.id } }
     @State private var zamceno = false
+    @State private var zahlavi: CGFloat = 110
+    @State private var mereno: CGFloat = 110
+    @State private var rozbalena: String?
     @State private var zamek: Task<Void, Never>?
     @State private var zamcenoDo = Date.distantPast
 
@@ -29,7 +32,7 @@ struct SchvalitView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if tmave { Color.black.ignoresSafeArea() } else { Pozadi() }
-            if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani } }
+            if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; zahlavi = max(zahlavi, $0) } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
         .environment(\.colorScheme, tmave ? .dark : .light)
@@ -39,7 +42,7 @@ struct SchvalitView: View {
         .onAppear { cil(); kino.zapni() }.onChange(of: tmave, initial: true) { _, t in v.tmavaLista = t }.onDisappear { kino.vypni() }
         .onChange(of: v.cil) { cil() }
         .onChange(of: smiHrat, initial: true) { _, s in kino.smi = s }
-        .onChange(of: ted?.id) { a, _ in if a != nil { zamkni(0.6) } }
+        .onChange(of: ted?.id) { a, _ in if a != nil { zamkni(0.6) }; zahlavi = mereno }
         .onChange(of: v.zavriListy) { vystup = nil; uprava = nil }
         .task { if let c = Self.otevriUpravu { try? await Task.sleep(for: .seconds(2)); if let o = ted, let x = kino.vystupy[o.vystupId ?? ""] { uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) } } }
     }
@@ -63,7 +66,7 @@ struct SchvalitView: View {
                     Group {
                         if o.oVideu { StrankaVidea(o: o, kino: kino, jeNaRade: o.id == ted?.id, zamceno: zamceno, upravit: { x, c in uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) }, dal: { dal(po: o) }) }
                         else {
-                            ScrollView { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).padding(.horizontal, 16).padding(.top, 60).padding(.bottom, 90)
+                            ScrollView { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).padding(.horizontal, 16).padding(.top, zahlavi + 10).padding(.bottom, 90)
                                 Button("Později") { pozdeji(o) }.buttonStyle(Textove()).opacity(veci.count > 1 ? 1 : 0).disabled(veci.count < 2) }
                                 .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, .light)
                         }
@@ -94,10 +97,15 @@ struct SchvalitView: View {
         if let c = v.cekajiRozhodnuti { Label(c, systemImage: "clock.arrow.circlepath").font(.footnote.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 8).background(.ultraThinMaterial, in: Capsule()).padding(.horizontal, 16) }
         ForEach(v.zadosti.filter { $0.chyba != nil }) { z in
             VStack(alignment: .leading, spacing: 8) {
-                Label("\(Soukrome.komu) se neposlalo: \(z.popis)", systemImage: "exclamationmark.triangle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor).lineLimit(2)
-                Text(z.chyba ?? "").font(.footnote).foregroundStyle(Barva.slabsi)
-                HStack(spacing: 8) { Button("Zkusit znovu") { v.predej(z) }.buttonStyle(Tlacitko(hlavni: true)); Button("Zahodit") { v.zadosti.removeAll { $0.vystup == z.vystup } }.buttonStyle(Tlacitko()) }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(14).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, .light)
+                Button { withAnimation(.snappy) { rozbalena = rozbalena == z.vystup ? nil : z.vystup } } label: {
+                    HStack { Label("\(Soukrome.komu) se neposlalo: \(z.popis)", systemImage: "exclamationmark.triangle.fill").multilineTextAlignment(.leading).lineLimit(rozbalena == z.vystup ? nil : 1); Spacer(minLength: 4); Image(systemName: rozbalena == z.vystup ? "chevron.up" : "chevron.down") }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor).frame(minHeight: 28).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if rozbalena == z.vystup {
+                    Text(z.chyba ?? "").font(.footnote).foregroundStyle(Barva.slabsi)
+                    HStack(spacing: 8) { Button("Zkusit znovu") { v.predej(z) }.buttonStyle(Tlacitko()); Button("Zahodit") { v.zadosti.removeAll { $0.vystup == z.vystup } }.buttonStyle(Tlacitko()) }
+                }
+            }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, .light)
         }
     }
     @ViewBuilder private var prazdno: some View {
@@ -131,7 +139,7 @@ private struct PruhVraceni: View {
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
         .background(alignment: .bottomLeading) { GeometryReader { g in Barva.akcent.frame(width: g.size.width * zbyva, height: 3).frame(maxHeight: .infinity, alignment: .bottom) } }
         .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).shadow(color: .black.opacity(0.25), radius: 14, y: 4)
-        .padding(.horizontal, 16).environment(\.colorScheme, .light)
+        .padding(.horizontal, 16).environment(\.colorScheme, .light).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear { withAnimation(.linear(duration: max(0, r.odejde.timeIntervalSinceNow))) { zbyva = 0 } }
         .sensoryFeedback(.success, trigger: r.klic)
     }
@@ -243,6 +251,7 @@ private struct StrankaVidea: View {
             if film != nil, !kino.hraje, minule == nil, !tahne { Image(systemName: "play.fill").font(.system(size: 60)).foregroundStyle(.white.opacity(0.75)).shadow(radius: 8).frame(maxHeight: .infinity).allowsHitTesting(false) }
             if pomalu { stitek("Zpomaleno") } else if minule != nil { stitek("PŘED, klepni pro novou verzi") }
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom).frame(height: 260).allowsHitTesting(false)
+            LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .leading, endPoint: .trailing).frame(width: 120, height: 460).frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
             HStack(alignment: .bottom, spacing: 12) { popis; tlacitka.overlay { if zamceno { Pohlti() } } }.padding(.horizontal, 14).padding(.bottom, 40)
             posuvnik
         }
@@ -263,7 +272,7 @@ private struct StrankaVidea: View {
     private var popis: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 2)
-            Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.75))
+            Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
             if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 2) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange) }
             if x?.nahrazuje != nil, minule == nil, film != nil { Button { Task { await porovnej() } } label: { Label(nacitaMinule ? "Načítám…" : "Před a po", systemImage: "square.split.2x1").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36).background(.white.opacity(0.18), in: Capsule()) }.disabled(nacitaMinule) }
@@ -277,13 +286,14 @@ private struct StrankaVidea: View {
     private var tlacitka: some View {
         VStack(spacing: 14) {
             kulate("checkmark", "Schválit", Color(red: 0.1, green: 0.6, blue: 0.3)) { schval(predat: false) }.disabled(film == nil)
-            kulate("pencil", (v.poznamky[id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[id]!.count))", .black.opacity(0.55)) { if let x { konecPorovnani(); upravit(x, cas) } }.disabled(film == nil)
-            kulate("paperplane.fill", Soukrome.komu, .black.opacity(0.55)) { ptaSe = true }.disabled(film == nil)
-            kulate("clock", "Později", .black.opacity(0.55)) { dal(); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }.disabled(v.keSchvaleni.count < 2)
+            kulate("pencil", (v.poznamky[id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[id]!.count))", Self.tmave) { if let x { konecPorovnani(); upravit(x, cas) } }.disabled(film == nil)
+            kulate("paperplane.fill", Soukrome.komu, Self.tmave) { ptaSe = true }.disabled(film == nil)
+            kulate("clock", "Později", Self.tmave) { dal(); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }.disabled(v.keSchvaleni.count < 2)
         }.dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
+    private static let tmave = Color(white: 0.2).opacity(0.75)
     private func kulate(_ znak: String, _ t: String, _ b: Color, _ akce: @escaping () -> Void) -> some View {
-        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .bold)).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.caption2.weight(.semibold)).shadow(radius: 2) } }
+        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .bold)).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.caption2.weight(.semibold)).shadow(color: .black.opacity(0.9), radius: 1).shadow(color: .black.opacity(0.7), radius: 4) } }
             .buttonStyle(Kulate())
     }
     private struct Kulate: ButtonStyle { @Environment(\.isEnabled) private var jde; func makeBody(configuration c: Configuration) -> some View { c.label.opacity(!jde ? 0.4 : c.isPressed ? 0.6 : 1).scaleEffect(c.isPressed ? 0.94 : 1) } }
@@ -375,7 +385,7 @@ struct UpravaVidea: View {
             HStack(spacing: 20) {
                 Button { pridej { _ in } } label: { Label("Psát", systemImage: "keyboard") }.buttonStyle(Tlacitko()).disabled(h.nahrava)
                 Mikrofon(nahrava: h.nahrava, sila: h.sila, zacni: zacni, dost: dost)
-                Text(h.nahrava ? PoznamkaVidea.cas(h.trva) : "podrž").font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(h.nahrava ? Barva.chyba : Barva.slabsi).frame(width: 74)
+                Text(h.nahrava ? PoznamkaVidea.cas(h.trva) : "podrž").font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(h.nahrava ? Barva.chyba : Barva.slabsi).frame(width: 74)
             }
             Button("Odeslat úpravy" + (hotove.count > 1 ? " (\(hotove.count))" : "")) { odesli() }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 52)).disabled(hotove.isEmpty || h.nahrava || prepisujeSe || chybiText)
             if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.caption).foregroundStyle(Barva.pozor) }

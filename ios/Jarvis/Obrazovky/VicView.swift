@@ -35,7 +35,7 @@ struct VicView: View {
                             }
                     }
                 }.padding(.horizontal, 16).padding(.top, 8)
-                Label("Podrž dlaždici a přidej ji na Dnes", systemImage: "hand.tap").font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).padding(.vertical, 18)
+                Label("Podrž dlaždici a přidej ji na Dnes", systemImage: "hand.tap").font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).padding(.horizontal, 16).padding(.vertical, 12).sklo(18).padding(.vertical, 14)
             }
             .background(Pozadi()).navigationTitle("Víc").navigationBarTitleDisplayMode(.large)
             .cile()
