@@ -78,7 +78,11 @@ final class Velin: ObservableObject {
     @Published var vyrizeno: [Int: String] = [:]
     @Published var faceIdZmena = false
     private(set) var galerieUlozena = false
-    @Published var vOkne = 0
+    @Published var vOkne = 0 {
+        didSet { if odlozene?.isEmpty == false, (oldValue > 0) != (vOkne > 0) { zamkniOdlozene() } }
+    }
+    @Published var vyuziti: [Vyuziti] = []
+    private var pustene: [Int: (ukol: Ukol, kdy: Date)] = [:]
     @Published var vOkneZname = false
     @Published var smiKredity = false
     @Published var duvodOdhlaseni: String?
@@ -193,10 +197,16 @@ final class Velin: ObservableObject {
         nejiste = nejiste.filter { n in otazky.contains { $0.id == n.key } }
         agenti = j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
         psatelni = Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") })
-        ukoly = j.pole("ukoly").compactMap(Ukol.init)
-        let o = j.ma("odlozene") ? j.pole("odlozene").compactMap(Ukol.init) : nil
+        var u = j.pole("ukoly").compactMap(Ukol.init), o = j.ma("odlozene") ? j.pole("odlozene").compactMap(Ukol.init) : nil
+        pustene = pustene.filter { ted().timeIntervalSince($0.value.kdy) < 10 }
+        for (i, p) in pustene where o?.contains(where: { $0.id == i }) == true {
+            o?.removeAll { $0.id == i }
+            if !u.contains(where: { $0.id == i }) { u.append(p.ukol) }
+        }
+        ukoly = u
         if o != odlozene { odlozene = o }
         prevezmiPokyny(j)
+        vyuziti = j.pole("ucty").compactMap(Vyuziti.init)
         prubehyVse = Dictionary(j.o("prubehy").d.keys.map { ($0.lowercased(), j.o("prubehy").pole($0).compactMap(Prubeh.init)) }, uniquingKeysWith: { a, _ in a })
         umi = Set(j.texty("umi"))
         jarvisStav = j.o("jarvis").s("stav") ?? ""
@@ -304,6 +314,7 @@ final class Velin: ObservableObject {
         case "zdravi", "otazky", "agent", "ukoly", "prehled", "v_okne": brzy("prehled", za: j.s("typ") == "otazky" ? 0.4 : 5) { [weak self] in await self?.obnovPrehled() }
         case "prubehy": if let a = j.s("agent")?.lowercased() { prubehyVse[a] = j.pole("prubehy").compactMap(Prubeh.init) }
         case "pokyny" where j.ma("pokyny"): prevezmiPokyny(j)
+        case "ucty" where j.ma("ucty"): vyuziti = j.pole("ucty").compactMap(Vyuziti.init)
         case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
         case "oblast": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         default: break
@@ -492,8 +503,9 @@ final class Velin: ObservableObject {
             else if n.s("ted") ?? "bezi" != "bezi" { hlaska = "Agent dostal zprávu, úkol zatím čeká" + ((n.s("ceka_na") ?? n.s("proc")).map { ": \($0)" } ?? ".") }
             else {
                 hlaska = "Puštěno: \(u.text.count > 60 ? u.text.prefix(60) + "…" : u.text)"
-                if let novy = Ukol(n) { odlozene?.removeAll { $0.id == u.id }; if !ukoly.contains(where: { $0.id == u.id }) { ukoly.append(novy) } }
+                if let novy = Ukol(n) { pustene[u.id] = (novy, ted()); odlozene?.removeAll { $0.id == u.id }; if !ukoly.contains(where: { $0.id == u.id }) { ukoly.append(novy) } }
                 brzy("prehled", za: 5) { [weak self] in await self?.obnovPrehled() }
+                brzy("pustene", za: 11) { [weak self] in await self?.obnovPrehled() }
                 return
             }
         }
@@ -558,7 +570,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil

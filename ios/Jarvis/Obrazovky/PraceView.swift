@@ -66,7 +66,7 @@ struct PraceView: View {
             }.buttonStyle(Textove()).font(.footnote).accessibilityHint(odlozene ? "Skrýt" : "Ukázat").id("odlozene")
             if odlozene { Karta { VStack(spacing: 12) { ForEach(o) { u in
                 (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-                    radek(u)
+                    radek(u, odlozeny: true)
                     Button("Pustit") { pousti.insert(u.id); Task { await v.pustUkol(u); pousti.remove(u.id) } }
                         .buttonStyle(Tlacitko(vyska: 44)).fixedSize().disabled(pousti.contains(u.id) || !v.spojeno || v.odlozeneSePosunuly).accessibilityLabel("Pustit úkol č. \(u.id)")
                 }.id("u\(u.id)")
@@ -81,14 +81,14 @@ struct PraceView: View {
     private func seznam(_ l: [Ukol]) -> some View {
         Karta { VStack(spacing: 12) { ForEach(l) { u in radek(u).id("u\(u.id)"); if u.id != l.last?.id { Divider() } } } }
     }
-    private func radek(_ u: Ukol) -> some View {
+    private func radek(_ u: Ukol, odlozeny: Bool = false) -> some View {
         Button { if v.umi.contains("ukoly") { uprava = u } else { v.hlaska = "Měnit úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Cesky.nelamat(u.text)).font(.body.weight(.medium)).multilineTextAlignment(.leading)
                     Text(["č. \(u.id)", u.agent.isEmpty ? nil : Cesky.jmeno(u.agent), u.hotovy ? nil : u.odhad.map { "hotovo asi \(Cas.stejnyDen($0, v.ted()) ? "" : Cas.den($0, v.ted()).lowercased() + " ")\(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading)
                     if u.hotovy { Label(u.zruseny ? "zrušeno" : "hotovo", systemImage: u.zruseny ? "xmark" : "checkmark").font(.footnote).foregroundStyle(u.zruseny ? Barva.slabsi : Barva.ok) }
-                    else if u.stav == "stoji" { Label("stojí" + (u.cekaNa.map { ": " + Cesky.nelamat($0) } ?? ""), systemImage: "pause.circle.fill").font(.footnote).foregroundStyle(Barva.chyba).multilineTextAlignment(.leading) }
+                    else if u.stav == "stoji" { Label("stojí" + (u.cekaNa.map { ": " + Cesky.nelamat($0) } ?? ""), systemImage: "pause.circle.fill").font(.footnote).foregroundStyle(odlozeny ? Barva.slabsi : Barva.chyba).multilineTextAlignment(.leading) }
                     else if u.stav == "ceka" { Label(Cesky.nelamat(u.proc ?? "čeká"), systemImage: "hourglass").font(.footnote).foregroundStyle(Barva.pozor).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 0)

@@ -18,6 +18,7 @@ struct PrehledView: View {
                         cekaNaTebe
                         platby
                         karty
+                        vyuziti
                         dalsi
                     }
                     .padding(.horizontal, 16).padding(.bottom, 24)
@@ -123,6 +124,23 @@ struct PrehledView: View {
                         if d.id != serazene.last?.id { Cara() }
                     }
                 }
+            }
+        }
+    }
+    @ViewBuilder private var vyuziti: some View {
+        if !v.vyuziti.isEmpty {
+            Karta {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Využití Claude").font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(v.vyuziti) { u in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Účet \(u.id.uppercased())").font(.body.weight(.medium))
+                            Text("Týden: \(u.tydenText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
+                            Text("5 hodin: \(u.petihodText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
+                        }.multilineTextAlignment(.leading).accessibilityElement(children: .combine)
+                        if u.id != v.vyuziti.last?.id { Cara() }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

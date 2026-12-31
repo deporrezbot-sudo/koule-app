@@ -167,7 +167,12 @@ struct Prubeh: Identifiable, Equatable {
         let ma = bajty(h)
         guard let c else { return ma.0 + " " + ma.1 }
         let z = bajty(c)
+        if h < 1000 { return "0 z " + z.0 + " " + z.1 }
         return ma.0 + (ma.1 == z.1 ? "" : " " + ma.1) + " z " + z.0 + " " + z.1
+    }
+    static func dalsi(_ s: [Prubeh]) -> (text: String, chyba: Bool) {
+        let n = s.filter { $0.stav == "chyba" }.count
+        return ("a další \(s.count)" + (n > 0 ? ", z toho " + Cesky.pocet(n, "chyba", "chyby", "chyb") : ""), n > 0)
     }
     static func hodinyMinuty(_ s: Double) -> String {
         guard s >= 60, s < 1e8 else { return "méně než minutu" }
@@ -218,7 +223,7 @@ struct Pokyn: Identifiable, Equatable {
         case "vzato": return "Jarvis četl, bez odpovědi" + ceka
         case "na_tebe": return "Čeká na tebe" + (cekaNa.map { ": \($0)" } ?? "")
         case "resi": return (kdo.isEmpty ? "Řeší se" : "Řeší " + kdo.map(Cesky.jmeno).joined(separator: ", ")) + (procent.map { ", \($0) %" } ?? "")
-        case "slibeno": return kdyz("Odpověděl, výsledek dodá", odpovedCas)
+        case "slibeno": return kdyz("Odpověděl", odpovedCas) + ", výsledek ještě dodá"
         case "odpovezeno": return kdyz("Odpovězeno", odpovedCas ?? kdy)
         case "hotovo": return kdyz("Hotovo", kdy)
         default: return stav.isEmpty ? "Neznámý stav" : stav
@@ -314,6 +319,20 @@ struct Ucet: Identifiable, Equatable {
         sluzba = s; email = j.s("email"); platba = j.cas("dalsi_platba")
     }
     static func serad(_ u: [Ucet]) -> [Ucet] { u.sorted { ($0.platba ?? .distantFuture, $0.sluzba) < ($1.platba ?? .distantFuture, $1.sluzba) } }
+}
+
+struct Vyuziti: Identifiable, Equatable {
+    var id: String, tyden: Int?, tydenObnova: Date?, petihod: Int?, petihodObnova: Date?, zjisteno: Date?
+    init?(_ j: J) {
+        guard let u = j.s("ucet") else { return nil }
+        id = u; tyden = j.i("tyden"); tydenObnova = j.cas("tyden_obnova"); petihod = j.i("petihod"); petihodObnova = j.cas("petihod_obnova"); zjisteno = j.cas("zjisteno")
+    }
+    func tydenText(_ ted: Date) -> String { veta(tyden, tydenObnova, ted) }
+    func petihodText(_ ted: Date) -> String { veta(petihod, petihodObnova, ted) }
+    private func veta(_ p: Int?, _ obnova: Date?, _ ted: Date) -> String {
+        guard let p, let z = zjisteno, ted.timeIntervalSince(z) <= 900, obnova.map({ $0 > ted }) ?? true else { return "nezjištěno" }
+        return "\(p) %" + (obnova.map { ", obnoví se \(Cas.den($0, ted).lowercased()) \(Cas.hodiny($0))" } ?? "")
+    }
 }
 
 struct NastaveniPush: Equatable {

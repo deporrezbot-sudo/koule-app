@@ -319,7 +319,7 @@ struct ChatZalozka: View {
                         } else {
                             if v.zastaveno { Button("START") { Task { await v.stop(false) } }.fontWeight(.bold).tint(Barva.ok) }
                             else { Button("STOP VŠE", role: .destructive) { stop = true }.fontWeight(.bold).tint(Barva.chyba).accessibilityLabel("Zastavit všechny agenty")
-                                .confirmationDialog("Zastavit všechno?", isPresented: $stop, titleVisibility: .visible) {
+                                .alert("Zastavit všechno?", isPresented: $stop) {
                                     Button("STOP VŠE", role: .destructive) { Task { await v.stop(true) } }
                                     Button("Zpět", role: .cancel) {}
                                 } message: { Text("Všichni agenti Kanceláře se hned zastaví a zůstanou stát, dokud nedáš START. Samostatné automaty mimo Kancelář poběží dál.") } }

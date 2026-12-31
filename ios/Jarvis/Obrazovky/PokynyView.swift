@@ -4,6 +4,8 @@ struct PruhPokynu: View {
     let pokyny: [Pokyn]
     let otevri: () -> Void
     @EnvironmentObject var v: Velin
+    @Environment(\.dynamicTypeSize) private var pismo
+    private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
         let s = Pokyn.souhrn(pokyny, v.pokynyTed)
         Button(action: otevri) {
@@ -11,15 +13,16 @@ struct PruhPokynu: View {
                 Image(systemName: s.stav == .nevim ? "clock.fill" : s.stav.znak).foregroundStyle(barva(s.stav)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
-                    Text(v.pokynyZive ? s.text : s.text + v.pokynyStari).font(.footnote).foregroundStyle(barva(s.stav))
+                    if !velke { Text(v.pokynyZive ? s.text : s.text + v.pokynyStari).font(.footnote).foregroundStyle(barva(s.stav)) }
                 }.multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
+                Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(velke ? barva(s.stav) : Barva.slabsi).accessibilityHidden(true)
                 Sipka()
             }
             .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 44)
             .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
         }
+        .accessibilityLabel("Moje pokyny, \(v.pokynyZive ? s.text : s.text + v.pokynyStari)")
         .buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 4)
     }
     private func barva(_ s: StavKarty) -> Color { v.pokynyZive ? Barva.stavu(s) : Barva.slabsi }
@@ -34,6 +37,7 @@ struct PokynyList: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
     @State private var rozbaleny: Int?
+    @Environment(\.dynamicTypeSize) private var pismo
     @State private var posila: Set<Int> = []
     var body: some View {
         NavigationStack {
@@ -66,7 +70,7 @@ struct PokynyList: View {
                     Button { withAnimation(.snappy) { rozbaleny = otevreny ? nil : p.id } } label: {
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(Cesky.nelamat(p.nazev)).font(.body.weight(.semibold)).foregroundStyle(p.vyrizeny ? Barva.slabsi : Barva.text).lineLimit(otevreny ? nil : 2)
+                                Text(Cesky.nelamat(p.nazev)).font(.body.weight(.semibold)).foregroundStyle(p.vyrizeny ? Barva.slabsi : Barva.text).lineLimit(otevreny ? nil : pismo.isAccessibilitySize ? 3 : 2)
                                 Label(Cesky.nelamat(p.popis(v.pokynyTed)), systemImage: znak(p)).font(.subheadline.weight(p.dlouho(v.pokynyTed) ? .semibold : .regular)).foregroundStyle(barva(p))
                                 if let u = udaje(p) { Text(u).font(.caption).foregroundStyle(Barva.slabsi) }
                             }.multilineTextAlignment(.leading)
