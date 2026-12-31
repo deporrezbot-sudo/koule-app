@@ -73,7 +73,7 @@ struct DilDnes: View {
         switch d.druh {
         case "domena": return domena.map { duvod($0, v.stav($0), v.ted()) }
         case "vic": return Vic(rawValue: k)?.hodnota(v)
-        case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? "\($0.neprectene) nové" : "nic nového" }
+        case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? Cesky.pocet($0.neprectene, "nová", "nové", "nových") : "nic nového" }
         case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in v.dnes(p).map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? "dnešek nevím" }
         case "stranka": return kalendar(k).first.map { "další " + cas($0) } ?? "dnes ani zítra nic"
         default:

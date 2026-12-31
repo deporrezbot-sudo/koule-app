@@ -38,7 +38,7 @@ struct StavWidgetu: Codable, Equatable {
     static func zadosti(_ n: Int) -> String { Cesky.pocet(n, "žádost", "žádosti", "žádostí") }
     func rozpis(_ ted: Date) -> String {
         guard pocet(ted) != nil else { return "" }
-        return [otazky > 0 ? Self.otazek(otazky) : nil, videa > 0 ? Self.videi(videa) : nil, kredity > 0 ? Self.zadosti(kredity) : nil, jenPC > 0 ? "\(jenPC) jen na PC" : nil].compactMap { $0 }.joined(separator: " · ")
+        return [otazky > 0 ? Self.otazek(otazky) : nil, videa > 0 ? Self.videi(videa) : nil, kredity > 0 ? Self.zadosti(kredity) : nil, jenPC > 0 ? "\(jenPC) na PC" : nil].compactMap { $0 }.joined(separator: " · ")
     }
     func cil(_ ted: Date) -> URL { (pocet(ted) ?? 0) > 0 ? Self.schvalit : Self.dnes }
     static let schvalit = URL(string: "jarvis://schvalit")!, dnes = URL(string: "jarvis://vec")!, hlas = URL(string: "jarvis://hlas")!

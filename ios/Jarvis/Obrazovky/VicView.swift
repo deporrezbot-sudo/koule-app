@@ -19,7 +19,7 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
     @MainActor func hodnota(_ v: Velin) -> String? {
         switch self {
         case .prace: let n = v.ukoly.filter { !$0.hotovy }.count; return n > 0 ? Cesky.pocet(n, "úkol", "úkoly", "úkolů") : v.nacteno ? "nic rozdělaného" : nil
-        case .oblasti: let n = v.oblasti.data?.reduce(0) { $0 + $1.neprectene } ?? 0; return n > 0 ? "\(n) nové" : nil
+        case .oblasti: let n = v.oblasti.data?.reduce(0) { $0 + $1.neprectene } ?? 0; return n > 0 ? Cesky.pocet(n, "nová", "nové", "nových") : nil
         case .souhrn: return SouhrnDne.podleHodiny(v.ted()) == "rano" ? "co dnes čeká" : "jak to dopadlo"
         case .vysledky: return v.vysledky.kdy.map { v.ted().timeIntervalSince($0) < 86400 } == true ? v.vysledky.data.map { Cesky.pocet($0.videa.count, "video", "videa", "videí") + " za týden" } : nil
         case .email: return v.emaily.data.map { $0.isEmpty ? "nic nečeká" : "\(Cesky.pocet($0.count, "čeká", "čekají", "čeká"))" }

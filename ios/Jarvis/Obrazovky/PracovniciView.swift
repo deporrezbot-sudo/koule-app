@@ -19,8 +19,8 @@ struct SeznamPracovniku: View {
         Karta {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) { ObrazDilu(id: "clovek:" + p.jmeno); Text(p.jmeno).font(.headline) }
-                let udaje: [(String, Int)] = [("odevzdáno dnes", dnesni ? p.dnes : nil), ("za týden", p.tyden)].compactMap { n, h in h.map { (n, $0) } }
-                if !udaje.isEmpty { HStack(alignment: .top, spacing: 28) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading, spacing: 1) { Text("\(u.1)").font(.title2.weight(.bold)).monospacedDigit(); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) }.accessibilityElement(children: .combine) } } }
+                let udaje: [(String, Int?)] = [("odevzdáno dnes", dnesni ? p.dnes : nil), ("za týden", p.tyden)]
+                HStack(alignment: .top, spacing: 28) { ForEach(udaje, id: \.0) { u in VStack(alignment: .leading, spacing: 1) { Text(u.1.map(String.init) ?? "nevím").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(u.1 == nil ? Barva.nevim : Barva.text); Text(u.0).font(.caption).foregroundStyle(Barva.slabsi) }.accessibilityElement(children: .combine) } }
                 ForEach(Array(p.radky.enumerated()), id: \.offset) { _, r in Text(Cesky.nelamat(r)).font(.subheadline).foregroundStyle(Barva.slabsi).fixedSize(horizontal: false, vertical: true) }
                 if let s = p.splneno, let c = p.celkem { Label("postup splněn \(s) z \(c)", systemImage: s == c ? "checkmark.circle" : "exclamationmark.triangle").font(.footnote).foregroundStyle(s == c ? Barva.ok : Barva.pozor) }
             }.frame(maxWidth: .infinity, alignment: .leading)

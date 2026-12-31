@@ -205,7 +205,7 @@ struct ChatView: View {
                     } label: { Image(systemName: "plus").font(.system(size: 20)).frame(width: 40, height: 44) }.accessibilityLabel("Přidat přílohu")
                 }
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : "Napiš: " + (chat.kontext == "jarvis" ? "Jarvis" : Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
+                    TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : (chat.kontext == "jarvis" ? "Napiš Jarvisovi" : "Napiš: " + Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 11)
                     Button { diktat.prepni(text) { text = $0 } } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }
                         .accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
                 }

@@ -39,14 +39,14 @@ final class SdileniModel: ObservableObject {
     var jdeZrusit: Bool { !posila || krok != Self.posilam }
     private static let posilam = "Posílám"
     func spust() { prace = Task { await posli() } }
-    func zastav() { if posila, jdeZrusit { prace?.cancel() } }
+    func zastav() { if krok != Self.posilam { prace?.cancel() } }
     func konec(_ p: Bool) { zavreno = true; prace?.cancel(); zavri(p) }
 
     func overPrihlaseni() { prihlasen = Klicenka.nacti("token") != nil && Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) != nil }
     func odeber(_ p: Priloha) { guard !zamceno else { return }; if let u = p.soubor { try? FileManager.default.removeItem(at: u) }; prilohy.removeAll { $0.id == p.id } }
 
     func posli() async {
-        guard jdePoslat else { return }
+        guard jdePoslat, !Task.isCancelled else { return }
         overPrihlaseni()
         guard prihlasen, let t = Klicenka.nacti("token"), let a = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) else { hlaska = "Neodesláno. Otevři Jarvise, přihlas se a pak tu klepni na Poslat."; return }
         if let token, token != t {
@@ -68,7 +68,10 @@ final class SdileniModel: ObservableObject {
                 prilohy[i].idServeru = id
             }
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                if nejiste { hlaska = Sdileni.hlaska(.nejiste, nejiste: true, znaKlic: znaKlic, chyba: "") }
+                return
+            }
             hlaska = Sdileni.hlaska(.neodeslo, nejiste: nejiste, znaKlic: znaKlic, chyba: (error as? Chyba ?? .sit).localizedDescription)
             return
         }

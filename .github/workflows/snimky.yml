@@ -6,6 +6,9 @@ on:
         type: choice
         options: [macos-15, macos-26]
         default: macos-15
+      dily:
+        type: string
+        default: '["svetle1","svetle2","velke"]'
 permissions:
   contents: read
 jobs:
@@ -15,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dil: [svetle1, svetle2, velke]
+        dil: ${{ fromJSON(inputs.dily) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: Xcode
@@ -54,6 +57,7 @@ jobs:
           ZAR=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
           [ -n "$ZAR" ] || ZAR=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
+          xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl install "$ZAR" build/Build/Products/Debug-iphonesimulator/Jarvis.app
           xcrun simctl status_bar "$ZAR" override --time 12:10 --batteryState charged --batteryLevel 100 || true
           mkdir -p snimky
@@ -62,7 +66,8 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
           case "$DIL" in   # tři díly běží najednou
-            svetle1) VSE="widget sdileni prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
+            oprava) VSE="sdileni sdileninejiste pracovnici chat widget vic";;   # jen to, co se měnilo
+            svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
               VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
