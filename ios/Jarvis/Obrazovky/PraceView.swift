@@ -9,21 +9,13 @@ struct PraceView: View {
     @State private var odlozene = false
     @State private var pousti: Set<Int> = []
     @Environment(\.dynamicTypeSize) private var pismo
-    @State private var vystup: Vystup?
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollViewReader { p in
                 ScrollView {
                     VStack(spacing: 12) {
                         if let k = v.prehledKdy { if v.zkuseno && !v.spojeno { StaraData(kdy: k) } else if v.pcSpi { StaraData(kdy: k, pcSpi: true) } }
-                        Nadpis("Čeká na tebe")
-                        if !v.nacteno && !v.zkuseno { ProgressView().padding() }
-                        else if v.cekaNaTebe == 0, !v.zkuseno { Karta { Text("Připojuji se…").font(.subheadline).foregroundStyle(Barva.slabsi) } }
-                        else if v.cekaNaTebe == 0, !v.spojeno || !v.vOkneZname { Karta { Text(v.spojeno ? "Žádná otázka. Kolik věcí čeká v okně na PC, teď nevím." : "Bez spojení nevím, jestli něco čeká.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
-                        else if v.nacteno && v.cekaNaTebe == 0 { Karta { Label("Nic, všechno je zodpovězené", systemImage: "checkmark").foregroundStyle(Barva.slabsi).font(.subheadline) } }
-                        ForEach(v.otazky) { KartaOtazky(o: $0, otevri: { let z = v.zavriListy, x = await v.vystup($0); if z == v.zavriListy { vystup = x } }).id("o\($0.id)") }
-                        if v.vOkne > 0 { Karta { Label("Jen v okně na PC \(v.vOkne < 5 && v.vOkne > 1 ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "rozhodnutí", "rozhodnutí", "rozhodnutí")).", systemImage: "desktopcomputer").font(.subheadline) } }
                         ukoly
                         lide
                         agenti
@@ -32,26 +24,24 @@ struct PraceView: View {
                 }
                 .onAppear { cil(p) }.onChange(of: v.cil) { cil(p) }
             }
-            .background(Barva.pozadi).navigationTitle("Práce").navigationBarTitleDisplayMode(.large)
+            .background(Pozadi()).navigationTitle("Práce agentů").navigationBarTitleDisplayMode(.inline)
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
             .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
             .navigationDestination(item: $agent) { a in
                 ChatView(chat: a.jmeno.lowercased() == "jarvis" ? v.jarvis : v.chat("agent:" + a.jmeno), nazev: a.jmeno).navigationTitle(Cesky.jmeno(a.jmeno)).navigationBarTitleDisplayMode(.inline)
-                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(Barva.pozadi) }
+                    .safeAreaInset(edge: .top) { Text("Píšeš přímo: \(Cesky.jmeno(a.jmeno)) (\(a.slovo))").font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(6).background(.ultraThinMaterial) }
             }
         }
         .task { await v.obnovPracovniky() }
-        .onChange(of: v.zavriListy) { vystup = nil; uprava = nil; novy = false }
+        .onChange(of: v.zavriListy) { uprava = nil; novy = false }
         .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt(list: true) }
-        .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { UpravaUkolu(ukol: $0).zakryt(list: true) }
     }
     private func cil(_ p: ScrollViewProxy) {
-        let kam: String
-        switch v.cil { case .otazka(let i)?: kam = "o\(i)"; if !v.otazky.contains(where: { $0.id == i }), true { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
-        case .ukol(let i)?: kam = "u\(i)"; hotove = true; if v.odlozene?.contains(where: { $0.id == i }) == true { odlozene = true } else if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
-        default: return }
-        v.cil = nil; agent = nil; uprava = nil; vystup = nil; novy = false
+        guard case .ukol(let i)? = v.cil else { return }
+        let kam = "u\(i)"; hotove = true
+        if v.odlozene?.contains(where: { $0.id == i }) == true { odlozene = true } else if !v.ukoly.contains(where: { $0.id == i }) { v.hlaska = v.spojeno ? "Úkol č. \(i) už v tabulce není." : "Bez spojení úkol nejde ukázat." }
+        v.cil = nil; agent = nil; uprava = nil; novy = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { withAnimation { p.scrollTo(kam, anchor: .top) } }
     }
 

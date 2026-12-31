@@ -1,6 +1,11 @@
 import Foundation
 
 enum Cas {
+    static func denDatum(_ d: Date) -> String {
+        let c = kalendar.dateComponents([.weekday, .day, .month], from: d)
+        let dny = ["Neděle", "Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota"], m = ["ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince"]
+        return "\(dny[c.weekday! - 1]) \(c.day!). \(m[c.month! - 1])"
+    }
     static func cti(_ t: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
@@ -87,7 +92,7 @@ struct Souhrn: Equatable {
 }
 
 enum Odkaz: Equatable {
-    case prehled, otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), prihlas(adresa: String, kod: String)
+    case prehled, otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), video(String), prihlas(adresa: String, kod: String)
 
     static func cti(_ u: URL) -> Odkaz? {
         guard u.scheme?.lowercased() == "jarvis" else { return nil }
@@ -106,6 +111,7 @@ enum Odkaz: Equatable {
         case "zprava": return .zprava(c[1])
         case "domena": return .domena(c[1])
         case "vystup": return .vystup(c[1])
+        case "video": return .video(c[1])
         default: return .prehled
         }
     }

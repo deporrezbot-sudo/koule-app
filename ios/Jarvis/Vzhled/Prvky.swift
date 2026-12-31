@@ -45,29 +45,21 @@ extension StavKarty {
 struct Karta<O: View>: View {
     @ViewBuilder var obsah: O
     var body: some View {
-        obsah.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        obsah.padding(16).frame(maxWidth: .infinity, alignment: .leading).sklo()
     }
 }
 
 struct Ikona: View {
     let znak: String
     var barva: Color = Barva.akcent
+    var strana: CGFloat = 36
     var body: some View {
-        Image(systemName: znak).font(.system(size: 17, weight: .semibold)).foregroundStyle(Barva.naBarve)
-            .frame(width: 36, height: 36).background(barva, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityHidden(true)
+        Image(systemName: znak).font(.system(size: strana * 0.47, weight: .semibold)).symbolRenderingMode(.hierarchical).foregroundStyle(barva)
+            .frame(width: strana, height: strana).background(barva.opacity(0.12), in: RoundedRectangle(cornerRadius: strana * 0.32, style: .continuous)).accessibilityHidden(true)
     }
 }
 struct Sipka: View { var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).accessibilityHidden(true) } }
 struct Cara: View { var odsad: CGFloat = 48; var body: some View { Divider().padding(.leading, odsad) } }
-
-enum Vzhled: String, CaseIterable, Identifiable {
-    case svetly, tmavy, telefon
-    var id: String { rawValue }
-    var nazev: String { switch self { case .svetly: return "Světlý"; case .tmavy: return "Tmavý"; case .telefon: return "Podle iPhonu" } }
-    var schema: ColorScheme? { switch self { case .svetly: return .light; case .tmavy: return .dark; case .telefon: return nil } }
-    static let vychozi = Vzhled.svetly
-}
 
 struct Moznosti: Layout {
     var mezera: CGFloat = 8
@@ -113,7 +105,7 @@ struct Obrazovka<T, O: View>: View {
     let zdroj: Zdroj<T>
     let prazdne: (T) -> Bool
     let znak: String, nic: String
-    var velky = false
+    var nahore: AnyView? = nil
     let obnov: () async -> Void
     @ViewBuilder var obsah: (T) -> O
     @EnvironmentObject var v: Velin
@@ -121,6 +113,7 @@ struct Obrazovka<T, O: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                if let nahore { nahore }
                 if zdroj.neumi { Prazdno(znak: "hourglass", text: "Server tohle zatím neumí", pod: "Přibude s novější verzí serveru.") }
                 else if let d = zdroj.data {
                     if let k = zdroj.kdy {
@@ -132,8 +125,8 @@ struct Obrazovka<T, O: View>: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
-        .background(Barva.pozadi)
-        .navigationTitle(nazev).navigationBarTitleDisplayMode(velky ? .large : .inline)
+        .background(Pozadi())
+        .navigationTitle(nazev).navigationBarTitleDisplayMode(.inline)
         .refreshable { await obnov() }
         .task { await obnov() }
     }

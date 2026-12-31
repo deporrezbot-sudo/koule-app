@@ -12,7 +12,7 @@ struct PrihlaseniView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Znacka().scaleEffect(2.2).frame(maxWidth: .infinity).padding(.vertical, 28)
+                    Znacka(velikost: 64).frame(maxWidth: .infinity).padding(.vertical, 28)
                     Text("Připojit Jarvise").font(.title.weight(.bold))
                     if let d = v.duvodOdhlaseni { Label(d, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.pozor) }
                     Text("Zapni v iPhonu Tailscale. V okně Kanceláře na PC klikni dole na Mobil a pak na Ukázat kód.").foregroundStyle(Barva.slabsi)
@@ -23,7 +23,7 @@ struct PrihlaseniView: View {
                     Button { Task { await prihlas() } } label: { Text(pracuje ? "Připojuji…" : "Připojit").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(hlavni: true)).disabled(pracuje || kod.isEmpty || adresa.isEmpty)
                 }.padding(20)
             }
-            .background(Barva.pozadi)
+            .background(Pozadi())
             .toolbar { if v.spojeni != nil { Button("Zavřít") { v.prihlasit = false; v.predvyplneno = nil } } }
         }
         .interactiveDismissDisabled(v.spojeni == nil)

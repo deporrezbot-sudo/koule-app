@@ -8,7 +8,7 @@ struct Zdroj<T> {
     var chyba: String?
 }
 
-enum Zalozka: Hashable { case prehled, chat, oblasti, prace, nastaveni }
+enum Zalozka: Hashable { case dnes, schvalit, jarvis, kalendar, vic }
 
 @MainActor
 final class Velin: ObservableObject {
@@ -100,7 +100,7 @@ final class Velin: ObservableObject {
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
     @Published var push = Zdroj<NastaveniPush>()
-    @Published var zalozka: Zalozka = .prehled
+    @Published var zalozka: Zalozka = .dnes
     @Published var prihlasit = false
     @Published var predvyplneno: (adresa: String, kod: String)?
     @Published var hlaska: String? {
@@ -141,7 +141,7 @@ final class Velin: ObservableObject {
         return c
     }
     var souhrn: Souhrn { .spocitej(zdravi.data ?? Zdravi(), spojeno: spojeno, zastaveno: zastaveno, ted: ted()) }
-    var cekaNaTebe: Int { otazky.count + vOkne }
+    var cekaNaTebe: Int { keSchvaleni.count + vOkne }
     var kPotvrzeni: Otazka? {
         guard smiKredity else { return nil }
         return otazky.first { o in o.cekaNaTelefon != nil && o.jdeVyridit(ted()) && odlozenaPotvrzeni[o.id] != o.cekaNaTelefon }
@@ -187,7 +187,7 @@ final class Velin: ObservableObject {
     func obnovPrehled() async {
         do {
             let j = try await nacti("api/prehled")
-            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; zkuseno = true; selhani = 0
+            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; umiZive = true; zkuseno = true; selhani = 0
         } catch is CancellationError { return }
         catch {
             spojeno = false; zkuseno = true; selhani += 1
@@ -241,6 +241,157 @@ final class Velin: ObservableObject {
         await napln(\.[kalendar: m], "api/velin/kalendar?od=\(t(dny[0]))&do=\(t(dny[dny.count - 1]))", klic: klic, ObsahKalendare.init)
         if self[kalendar: m].chyba == nil { zapisy.removeAll { hotove.contains($0.klic) } }
     }
+    @Published var dnes = UlozeneDnes() { didSet { if dnes != oldValue, let d = try? JSONEncoder().encode(dnes) { Uloziste.uloz("dnes", d) } } }
+    private var dnesSrovnano = false
+    func ulozDnes(_ r: Rozlozeni?) {
+        guard r != dnes.rozlozeni else { return }
+        dnes = UlozeneDnes(rozlozeni: r, zmeneno: Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded()), odeslano: false)
+        Task { await srovnejDnes() }
+    }
+    var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
+    var dilyDnes: [Dil] { Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) }
+    func pridejNaDnes(_ id: String, _ v: Velikost = .mala) {
+        var d = dnes.rozlozeni?.dily ?? Rozlozeni.vychozi(domeny)
+        guard !d.contains(where: { $0.id == id }) else { return }
+        d.append(Dil(id: id, velikost: v)); ulozDnes(Rozlozeni(dily: d, zname: Array(Set((dnes.rozlozeni?.zname ?? []) + domeny)).sorted()))
+    }
+    func srovnejDnes() async {
+        guard umi.contains("rozlozeni"), !dnesSrovnano || !dnes.odeslano, let j = try? await nacti("api/telefon/rozlozeni", uloz: false) else { return }
+        let ze = j.cas("zmeneno")
+        switch dnes.krok(server: ze) {
+        case .nic: break
+        case .prevzit:
+            let r = j.ma("rozlozeni") ? (try? JSONSerialization.data(withJSONObject: j.o("rozlozeni").d)).flatMap { try? JSONDecoder().decode(Rozlozeni.self, from: $0) } : nil
+            if j.ma("rozlozeni"), r == nil { break }
+            dnes = UlozeneDnes(rozlozeni: r, zmeneno: ze)
+        case .poslat:
+            let posilam = dnes
+            let telo: Any = posilam.rozlozeni.flatMap { try? JSONEncoder().encode($0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) } ?? NSNull()
+            guard (try? await posli("PUT", "api/telefon/rozlozeni", ["rozlozeni": telo, "zmeneno": Cas.iso(posilam.zmeneno ?? Date())])) != nil else { return }
+            if dnes == posilam { dnes.odeslano = true }
+        }
+        dnesSrovnano = true
+    }
+    @Published var rozhodnuti: [Rozhodnuti] = [] { didSet { if rozhodnuti != oldValue, let d = try? JSONEncoder().encode(rozhodnuti) { Uloziste.uloz("rozhodnuti", d) } } }
+    @Published var poznamky: [String: [PoznamkaVidea]] = [:] { didSet { if poznamky != oldValue, let d = try? JSONEncoder().encode(poznamky) { Uloziste.uloz("poznamky", d) } } }
+    @Published var pozdeji: [Int] = []
+    var hlasHned = false
+    @Published var tmavaLista = false
+    @Published var vicNahoru = 0
+    private var odesilaRozhodnuti = false
+    var keSchvaleni: [Otazka] { Zasobnik.poradi(otazky, rozhodnuto: Set(rozhodnuti.map(\.otazka)), pozdeji: pozdeji) }
+    var jdouVratit: [Rozhodnuti] { rozhodnuti.filter { $0.odejde > Date() } }
+    var umiSchvalovani: Bool { umi.contains("schvalovani_videi") }
+    @Published var zadosti: [ZadostPredani] = [] { didSet { if zadosti != oldValue, let d = try? JSONEncoder().encode(zadosti) { Uloziste.uloz("zadosti", d) } } }
+    @Published private(set) var predano: [String: ZadostPredani] = [:]
+    @Published var prepisuji: Set<String> = []
+    @Published private var procCeka: String?
+    private var umiZive = false
+    var cekajiRozhodnuti: String? {
+        let n = rozhodnuti.filter { $0.odejde <= Date() }.count + zadosti.filter { $0.chyba == nil }.count
+        return Cekani.veta(n, proc: procCeka ?? (zkuseno && !spojeno ? "bez spojení" : nil))
+    }
+    func jdePoslat(_ p: PoznamkaVidea) -> Bool { !p.prazdna || (p.hlasovka && umiSchvalovani && umi.contains("prilohy")) }
+
+    @discardableResult func rozhodni(_ r: Rozhodnuti) -> Bool {
+        guard !rozhodnuti.contains(where: { $0.otazka == r.otazka }) else { return false }
+        nejiste[r.otazka] = nil
+        rozhodnuti.append(r)
+        if !r.schvaleno { let jde = Set(r.poznamky.map(\.id)), z = (poznamky[r.vystup] ?? []).filter { !jde.contains($0.id) }; poznamky[r.vystup] = z.isEmpty ? nil : z }
+        Task { try? await Task.sleep(for: .seconds(Rozhodnuti.vraceni + 0.1)); objectWillChange.send(); await odesliRozhodnuti() }
+        return true
+    }
+    func vrat(_ r: Rozhodnuti) {
+        guard let i = rozhodnuti.firstIndex(where: { $0.klic == r.klic }), rozhodnuti[i].odejde > Date() else { hlaska = "Už odešlo. Napiš připomínku u videa v Galerii."; return }
+        rozhodnuti.remove(at: i)
+        if !r.schvaleno { vratPoznamky(r.poznamky, r.vystup) }
+        pozdeji.removeAll { $0 == r.otazka }
+    }
+    private func vratPoznamky(_ p: [PoznamkaVidea], _ vystup: String) { let ma = poznamky[vystup] ?? []; poznamky[vystup] = p + ma.filter { x in !p.contains { $0.id == x.id } } }
+    private func odesliRozhodnutiHned() {
+        guard rozhodnuti.contains(where: { $0.odejde > Date() }), spojeni != nil else { return }
+        for i in rozhodnuti.indices { rozhodnuti[i].odejde = .distantPast }
+        Task { await odesliRozhodnuti() }
+    }
+    private func uvazlo(_ proc: String) { if procCeka == nil { hlaska = "Rozhodnutí čeká v telefonu: \(proc). Odejde samo." }; procCeka = proc }
+    func odesliRozhodnuti() async {
+        guard !odesilaRozhodnuti, spojeni != nil, umiZive, rozhodnuti.contains(where: { $0.odejde <= Date() }) || zadosti.contains(where: { $0.chyba == nil }) else { return }
+        odesilaRozhodnuti = true; defer { odesilaRozhodnuti = false }
+        var pozadi = UIBackgroundTaskIdentifier.invalid
+        pozadi = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(pozadi); pozadi = .invalid }
+        defer { if pozadi != .invalid { UIApplication.shared.endBackgroundTask(pozadi) } }
+        let g = generace
+        while let r = rozhodnuti.first(where: { $0.odejde <= Date() }) {
+            do {
+                if umiSchvalovani { try await posli("POST", "api/vystupy/\(cast(r.vystup))/rozhodnuti", try await sPrilohami(r).telo) }
+                else { try await posli("POST", "api/otazky/\(r.otazka)/odpoved", ["text": r.text]) }
+                hotovo(r)
+            }
+            catch Chyba.odhlaseno { return }
+            catch Chyba.pcSpi { uvazlo("PC spí"); return }
+            catch Chyba.klid(let t) { uvazlo(t?.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) ?? "server chce chvíli klid"); return }
+            catch Chyba.sit, Chyba.neodeslo { uvazlo("server se neozývá"); return }
+            catch is CancellationError { return }
+            catch Chyba.konflikt(let t) where !umiSchvalovani { hlaska = t; hotovo(r) }
+            catch {
+                guard g == generace else { return }
+                rozhodnuti.removeAll { $0.klic == r.klic }
+                if !r.schvaleno { vratPoznamky(r.poznamky.map { var p = $0; p.hlasovkaId = nil; p.snimekId = nil; return p }, r.vystup) }
+                nejiste[r.otazka] = "Neuloženo: " + error.localizedDescription; hlaska = nejiste[r.otazka]
+            }
+        }
+        guard g == generace else { return }
+        await odesliZadosti(g)
+        if g == generace, procCeka == nil, rozhodnuti.contains(where: { $0.odejde <= Date() }) { Task { await odesliRozhodnuti() } }
+    }
+    private func hotovo(_ r: Rozhodnuti) {
+        if r.predat { zadej(ZadostPredani(vystup: r.vystup, popis: r.popis, md5: r.md5)) }
+        rozhodnuti.removeAll { $0.klic == r.klic }; otazky.removeAll { $0.id == r.otazka }; vyrizeno[r.otazka] = r.hlaska
+        for p in r.poznamky { Uloziste.smazPoznamku(p.id) }
+    }
+    private func sPrilohami(_ r: Rozhodnuti) async throws -> Rozhodnuti {
+        guard umi.contains("prilohy"), let s = spojeni else { return r }
+        var n = r
+        func cti(_ u: URL) throws -> Data? {
+            guard FileManager.default.fileExists(atPath: u.path) else { return nil }
+            guard let d = try? Data(contentsOf: u) else { throw Chyba.sit }
+            return d
+        }
+        for i in n.poznamky.indices {
+            let p = n.poznamky[i]
+            if p.hlasovka, p.hlasovkaId == nil, let d = try cti(Uloziste.hlasovka(p.id)) { n.poznamky[i].hlasovkaId = J(data: try await s.nahraj("api/prilohy?nazev=poznamka-\(p.id).m4a", d, mime: "audio/mp4")).s("id") }
+            if p.snimek, p.snimekId == nil, let d = try cti(Uloziste.snimek(p.id)) { n.poznamky[i].snimekId = J(data: try await s.nahraj("api/prilohy?nazev=poznamka-\(p.id).jpg", d, mime: "image/jpeg")).s("id") }
+            if let k = rozhodnuti.firstIndex(where: { $0.klic == r.klic }) { rozhodnuti[k].poznamky = n.poznamky }
+        }
+        return n
+    }
+    private func zadej(_ z: ZadostPredani) { zadosti.removeAll { $0.vystup == z.vystup }; zadosti.append(z) }
+    func predej(_ z: ZadostPredani) { var n = z; n.chyba = nil; zadej(n); hlaska = "Žádost odchází."; Task { await odesliRozhodnuti() } }
+    private func odesliZadosti(_ g: Int) async {
+        while let z = zadosti.first(where: { $0.chyba == nil }) {
+            guard umi.contains(Soukrome.predat) else {
+                zadosti.removeAll { $0.vystup == z.vystup }
+                _ = zarad("Pošli prosím \(Soukrome.komu) \(Soukrome.kam) schválené video „\(z.popis)“ (výstup č. \(z.vystup)\(z.md5.map { ", md5 " + $0 } ?? "")). Čisté video bez textu. Až odejde, napiš mi to.", kontext: "jarvis"); continue
+            }
+            do {
+                try await posli("POST", "api/vystupy/\(cast(z.vystup))/\(Soukrome.predat)", ["klic": z.klic, "md5": z.md5 ?? NSNull()])
+                predano[z.vystup] = z; zadosti.removeAll { $0 == z }; hlaska = "Jarvis to pošle \(Soukrome.komu)."
+            }
+            catch Chyba.odhlaseno { return }
+            catch Chyba.pcSpi { uvazlo("PC spí"); return }
+            catch Chyba.klid(let t) { uvazlo(t?.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) ?? "server chce chvíli klid"); return }
+            catch Chyba.sit, Chyba.neodeslo { uvazlo("server se neozývá"); return }
+            catch is CancellationError { return }
+            catch { guard g == generace else { return }; if let i = zadosti.firstIndex(of: z) { zadosti[i].chyba = error.localizedDescription } }
+        }
+        procCeka = nil
+    }
+    func prepis(_ p: PoznamkaVidea) async -> String? {
+        guard umi.contains("prepis"), let s = spojeni, let d = try? Data(contentsOf: Uloziste.hlasovka(p.id)),
+              let id = (try? await s.nahraj("api/prilohy?nazev=poznamka-\(p.id).m4a", d, mime: "audio/mp4")).flatMap({ J(data: $0).s("id") }) else { return nil }
+        return (try? await posli("POST", "api/prepis", ["priloha": id]))?.s("text")
+    }
+
     @Published var zapisy: [ZapisKalendare] = [] { didSet { if zapisy != oldValue, let d = try? JSONEncoder().encode(zapisy) { Uloziste.uloz("kalendar-zapisy", d) } } }
     var jdeZapsatKalendar: Bool { umi.contains("kalendar_zapis") }
     private var zapisuje = false
@@ -306,6 +457,10 @@ final class Velin: ObservableObject {
     }
     private func nactiFrontu() {
         zapisy = Self.ctiZapisy()
+        dnes = Uloziste.nacti("dnes").flatMap { try? JSONDecoder().decode(UlozeneDnes.self, from: $0.data) } ?? UlozeneDnes()
+        rozhodnuti = Uloziste.nacti("rozhodnuti").flatMap { try? JSONDecoder().decode([Rozhodnuti].self, from: $0.data) } ?? []
+        zadosti = Uloziste.nacti("zadosti").flatMap { try? JSONDecoder().decode([ZadostPredani].self, from: $0.data) } ?? []
+        poznamky = Uloziste.nacti("poznamky").flatMap { try? JSONDecoder().decode([String: [PoznamkaVidea]].self, from: $0.data) } ?? [:]
         guard let u = Uloziste.nacti("fronta"), var f = try? JSONDecoder().decode([KOdeslani].self, from: u.data) else { return }
         let znaKlic = Uloziste.nacti("api/prehled").map { J(data: $0.data).texty("umi").contains("klic") } ?? false
         if !znaKlic { for i in f.indices where f[i].stav == .ceka && f[i].pokusu > 0 { f[i].stav = .nejiste } }
@@ -315,7 +470,7 @@ final class Velin: ObservableObject {
 
     func spust() {
         guard beh == nil, spojeni != nil else { return }
-        Uloziste.uklid()
+        if UIApplication.shared.isProtectedDataAvailable { Uloziste.uklid(poznamky: idPoznamek) }
         beh = Task { [weak self] in
             await withTaskGroup(of: Void.self) { g in
                 g.addTask { [weak self] in
@@ -323,6 +478,8 @@ final class Velin: ObservableObject {
                         await self?.obnovPrehled()
                         await self?.odesli()
                         await self?.odesliKalendar()
+                        await self?.odesliRozhodnuti()
+                        await self?.srovnejDnes()
                         try? await Task.sleep(nanoseconds: 15_000_000_000)
                     }
                 }
@@ -330,7 +487,7 @@ final class Velin: ObservableObject {
             }
         }
     }
-    func zastavBeh() { beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
+    func zastavBeh() { odesliRozhodnutiHned(); beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
 
     private func poslouchejZive() async {
         var pauza: UInt64 = 1
@@ -513,7 +670,7 @@ final class Velin: ObservableObject {
     func predejJarvisovi(_ d: Domena) {
         let s = d.skutecny(ted())
         _ = zarad("Koukni na oblast „\(d.nazev)“: \(s.slovo.lowercased())\(d.duvod.isEmpty ? "" : ", \(d.duvod)"). Zjisti příčinu a napiš mi, co s tím.", kontext: "jarvis")
-        zalozka = .chat
+        zalozka = .jarvis
     }
     func zastavOdpoved(_ chat: Chat) async {
         let telo = chat.kontext.hasPrefix("agent:") ? ["agent": String(chat.kontext.dropFirst(6))] : nil
@@ -594,6 +751,16 @@ final class Velin: ObservableObject {
         }
         return cil
     }
+    func video(_ x: Vystup) async throws -> (URL, Bool) {
+        let cil = Uloziste.misto(x)
+        if !FileManager.default.fileExists(atPath: cil.path), umi.contains("lehke_video"), x.md5 != nil, Sit.draha || pcSpi, let s = spojeni {
+            let l = Uloziste.lehke(x)
+            if FileManager.default.fileExists(atPath: l.path) { return (l, false) }
+            do { try await s.stahni("api/vystupy/\(cast(x.id))/lehky", do: l); return (l, false) }
+            catch is CancellationError { throw CancellationError() } catch {}
+        }
+        return (try await soubor(x), true)
+    }
     func cast(_ t: String) -> String { t.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))) ?? "" }
 
     func pripoj(_ s: Spojeni, stejny: Bool) {
@@ -602,17 +769,18 @@ final class Velin: ObservableObject {
         if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo } }
         var k = zapisy
         if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
-        vycisti(); fronta = f; zapisy = k; spojeni = s; prihlasit = false; predvyplneno = nil
+        let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : []
+        vycisti(nechat: stejny ? idPoznamek : []); fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
-        let s = spojeni, f = frontaBezJistoty(), k = zapisy
+        let s = spojeni, f = frontaBezJistoty(), k = zapisy, r = rozhodnuti, p = poznamky, u = dnes, y = zadosti
         if volat, let s {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
-        vycisti(); ukazPrihlaseni(po: 0.7)
-        if !volat { fronta = f; zapisy = k }
+        vycisti(nechat: volat ? [] : idPoznamek); ukazPrihlaseni(po: 0.7)
+        if !volat { fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y }
     }
     func ukazPrihlaseni(po: Double = 0) {
         let cekej = prihlasit ? max(po, 0.3) : po, g = generace
@@ -623,15 +791,16 @@ final class Velin: ObservableObject {
     private func frontaBezJistoty() -> [KOdeslani] {
         fronta.map { var z = $0; if z.klic == posilaSe, !umi.contains("klic") { z.stav = .nejiste }; return z }
     }
-    private func vycisti() {
+    private var idPoznamek: Set<String> { Set((rozhodnuti.flatMap(\.poznamky) + poznamky.values.flatMap { $0 }).map(\.id)) }
+    private func vycisti(nechat: Set<String> = []) {
         generace += 1
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
-        Uloziste.smazVse()
+        Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     func otevri(_ u: URL) {
@@ -640,10 +809,10 @@ final class Velin: ObservableObject {
         guard spojeni != nil else { return }
         hlasOtevren = false; zavriListy += 1
         switch o {
-        case .otazka, .ukol: zalozka = .prace
-        case .zprava: zalozka = .chat
-        case .vystup: zalozka = .oblasti
-        default: zalozka = .prehled
+        case .otazka, .video: zalozka = .schvalit
+        case .zprava: zalozka = .jarvis
+        case .vystup, .ukol: zalozka = .vic
+        default: zalozka = .dnes
         }
         let g = generace, zacatek = Date()
         Task {

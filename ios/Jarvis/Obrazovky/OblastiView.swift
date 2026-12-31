@@ -2,29 +2,34 @@ import SwiftUI
 import AVKit
 import PDFKit
 
+struct Slozka: Hashable { let id: String? }
+extension View {
+    func cile() -> some View {
+        navigationDestination(for: Vic.self) { $0.obrazovka }
+            .navigationDestination(for: Slozka.self) { if let i = $0.id { OblastView(id: i) } else { Galerie(oblast: nil, vnorena: true) } }
+    }
+}
+
 struct OblastiView: View {
     @EnvironmentObject var v: Velin
     @State private var vystup: Vystup?
-    @State private var cesta: [String] = []
-    private static let vsechno = "\u{0}vsechno"
     var body: some View {
-        NavigationStack(path: $cesta) {
+        Group {
             Group {
             if v.oblasti.data?.isEmpty ?? true, v.umi.contains("vystupy") || (!v.spojeno && v.galerieUlozena) { Galerie(oblast: nil) } else {
-            Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", velky: true, obnov: { await v.obnovOblasti() }) { o in
+            Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", obnov: { await v.obnovOblasti() }) { o in
                 Karta {
                     VStack(spacing: 10) {
                         ForEach(o) { x in
-                            NavigationLink(value: x.id) { radek(x) }.buttonStyle(.plain)
+                            NavigationLink(value: Slozka(id: x.id)) { radek(x) }.buttonStyle(.plain)
                             if x.id != o.last?.id { Cara() }
                         }
                     }
                 }
-                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Self.vsechno) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle", barva: Barva.akcent); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
+                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Slozka(id: nil)) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle", barva: Barva.akcent); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
             }
             .safeAreaInset(edge: .top) { if v.oblasti.data == nil { DnesniUkazky() } }
             } }
-            .navigationDestination(for: String.self) { if $0 == Self.vsechno { Galerie(oblast: nil, vnorena: true) } else { OblastView(id: $0) } }
         }
         .onChange(of: v.zavriListy) { vystup = nil }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
@@ -66,7 +71,7 @@ private struct DnesniUkazky: View {
                 ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 10) { ForEach(u) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).frame(width: 150) }.buttonStyle(.plain) } } }
             }
         }
-        .padding(.horizontal, 16).background(Barva.pozadi)
+        .padding(.horizontal, 16)
         .task(id: v.spojeno) {
             if u.isEmpty, let s = Uloziste.nacti("api/ukazky") { u = Self.cti(J(data: s.data)); kdy = s.kdy }
             if let j = try? await v.nacti("api/ukazky") { u = Self.cti(j); cerstve = true; kdy = v.ted() } else { cerstve = false }
@@ -87,7 +92,7 @@ struct OblastView: View {
             Picker("Zobrazit", selection: $galerie) { Text("Rozhovor").tag(false); Text("Hotové věci").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
             if galerie { Galerie(oblast: id) } else { ChatView(chat: v.chat("oblast:" + id), nazev: o?.nazev ?? id, vlozeny: true) }
         }
-        .background(Barva.pozadi).navigationTitle(o?.nazev ?? id).navigationBarTitleDisplayMode(.inline)
+        .background(Pozadi()).navigationTitle(o?.nazev ?? id).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu {
                 if o?.ztisenoDo.map({ $0 > v.ted() }) ?? false { Button("Zrušit ztišení", systemImage: "bell") { ztis(nil) } }
@@ -114,7 +119,7 @@ struct Galerie: View {
     @State private var otevreny: Vystup?
     private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
     var body: some View {
-        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", velky: oblast == nil && !vnorena, obnov: { await nacti() }) { nactene in
+        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
             if oblast == nil, agenti.count > 1 || !agent.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a, naPozadi: true, vyska: 44)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
@@ -191,10 +196,13 @@ struct Prohlizec: View {
     @State private var prehravac: AVPlayer?
     @State private var pripominka = ""
     @State private var pisePripominku = false
+    @State private var ptaSePredat = false
     @State private var cela = false
     @State private var celyPopis = false
     @State private var vyska: CGFloat = 200
-    private var ceka: Otazka? { v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } }
+    private var ceka: Otazka? { rozhodnuto == nil ? v.otazky.first { $0.vystupId == vystup.id || $0.id == vystup.otazkaId } : nil }
+    private var prevzato: Bool { v.predano[vystup.id]?.platiPro(vystup) ?? false }
+    private var rozhodnuto: Rozhodnuti? { v.rozhodnuti.first { $0.vystup == vystup.id } }
     var body: some View {
         NavigationStack {
             GeometryReader { okno in
@@ -246,6 +254,7 @@ struct Prohlizec: View {
                 if let a = vystup.agent, !a.isEmpty { Text("Dělal: \(Cesky.jmeno(a))").font(.footnote).foregroundStyle(Barva.slabsi) }
                 if let i = otazka ?? vystup.otazkaId, let t = v.vyrizeno[i] { Label(Cesky.nelamat(t), systemImage: "info.circle").font(.subheadline.weight(.medium)) }
             }
+            if ceka == nil { predani }
             if ceka != nil, !pisePripominku, pripominka.isEmpty { Button("Napsat připomínku") { pisePripominku = true }.buttonStyle(Textove()).font(.footnote) }
             else {
                 HStack {
@@ -257,6 +266,21 @@ struct Prohlizec: View {
             }
             if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko(naPozadi: true)) }
         }.padding(.horizontal, 16).padding(.vertical, 10)
+    }
+    @ViewBuilder private var predani: some View {
+        let z = v.zadosti.first { $0.vystup == vystup.id }
+        if let r = rozhodnuto { Label(r.hlaska + ", čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.slabsi) }
+        if let c = z?.chyba { Label("\(Soukrome.komu) se to neposlalo: \(c)", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Barva.pozor) }
+        else if z != nil { Label("Čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.slabsi) }
+        else if prevzato { Label("Jarvis posílá \(Soukrome.komu)", systemImage: "paperplane").font(.footnote).foregroundStyle(Barva.slabsi) }
+        else if let p = vystup.predani { Label(Cesky.nelamat(p), systemImage: vystup.predaniChyba ? "exclamationmark.triangle" : "paperplane").font(.footnote).foregroundStyle(vystup.predaniChyba ? Barva.pozor : Barva.slabsi) }
+        if vystup.jdePredat, !prevzato, z == nil || z?.chyba != nil {
+            Button { ptaSePredat = true } label: { Label("Poslat \(Soukrome.komu)", systemImage: "paperplane") }.buttonStyle(Tlacitko())
+                .confirmationDialog("Poslat \(Soukrome.komu)?", isPresented: $ptaSePredat, titleVisibility: .visible) {
+                    Button("Poslat") { v.predej(ZadostPredani(vystup: vystup.id, popis: vystup.popis, md5: vystup.md5, znala: vystup.predaniCas)) }
+                    Button("Zpět", role: .cancel) {}
+                } message: { Text("Jarvis pošle čisté video \(Soukrome.kam).") }
+        }
     }
     private func stahni() async {
         if let p = vystup.souborPryc { chyba = p; return }

@@ -28,12 +28,33 @@ struct RutinyView: View {
         }
     }
 }
+struct VyuzitiUctu: View {
+    @EnvironmentObject var v: Velin
+    var body: some View {
+        if !v.vyuziti.isEmpty {
+            Karta {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Využití Claude").font(.headline).accessibilityAddTraits(.isHeader)
+                    ForEach(v.vyuziti) { u in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Účet \(u.id.uppercased())").font(.body.weight(.medium))
+                            Text("Týden: \(u.tydenText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
+                            Text("5 hodin: \(u.petihodText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
+                        }.multilineTextAlignment(.leading).accessibilityElement(children: .combine)
+                        if u.id != v.vyuziti.last?.id { Cara(odsad: 0) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
 struct UctyView: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
-        Obrazovka(nazev: "Účty", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", obnov: { await v.obnovUcty() }) { u in
+        Obrazovka(nazev: "Účty a využití", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", nahore: AnyView(VyuzitiUctu()), obnov: { await v.obnovUcty() }) { u in
             ForEach(u) { x in
                 let dnu = x.platba.map { Cas.dnu(od: v.ted(), do: $0) }
                 Karta {
@@ -60,10 +81,9 @@ struct NastaveniView: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
     @AppStorage("nahlas") private var nahlas = true
-    @AppStorage("vzhled") private var vzhled = Vzhled.vychozi
     @State private var odhlasit = false
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 Section {
                     if let p = v.push.data {
@@ -75,10 +95,8 @@ struct NastaveniView: View {
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
                 } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy, když na tebe něco čeká nebo něco přestane běžet. V době ticha počkají na ráno, výpadky jen když je nechceš hlásit i v noci. Dokud jsou vypnutá, nepřijde nic, ani výpadek.") }
-                Section { Picker("Vzhled", selection: $vzhled) { ForEach(Vzhled.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") }
-                Section { Toggle("Číst odpovědi nahlas u koule", isOn: $nahlas) } header: { hl("Hlas") }
+                Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas) } header: { hl("Hlas") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
-                Section { NavigationLink { UctyView() } label: { Label("Účty", systemImage: "creditcard") } }
                 Section {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }
                     if let d = PlatnostPodpisu.datum { LabeledContent("Appka platí do", value: "\(Cas.datum(d)) \(Cas.hodiny(d))") }
@@ -91,8 +109,8 @@ struct NastaveniView: View {
                 } header: { hl("Připojení") }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
             }
-            .scrollContentBackground(.hidden).background(Barva.pozadi)
-            .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.large)
+            .scrollContentBackground(.hidden).background(Pozadi())
+            .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
         }
         .task { await v.obnovPush() }
         .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy.") }
@@ -105,5 +123,5 @@ struct NastaveniView: View {
     }
 }
 enum Licence {
-    static var text: String { ["LICENSE-Enchanted", "LICENSE-adewaskar-jarvis"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n\n———\n\n") }
+    static var text: String { ["LICENSE-Enchanted"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n\n———\n\n") }
 }

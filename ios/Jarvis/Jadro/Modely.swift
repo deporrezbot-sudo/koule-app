@@ -60,7 +60,7 @@ struct Zdravi {
 }
 
 struct Otazka: Identifiable, Equatable {
-    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?, vystupId: String?, cekaNaTelefon: Date?, zkouska: Bool
+    var id: Int, agent: String, text: String, moznosti: [String], cas: Date?, kredity: Double?, ucel: String?, vOkne: Bool, platiDo: Date?, oKreditech: Bool, kPodpisu: String?, proAgenta: String?, vystupId: String?, cekaNaTelefon: Date?, zkouska: Bool, oVideu: Bool
     init?(_ j: J) {
         guard let i = j.i("id"), let t = j.s("text") else { return nil }
         id = i; text = t; agent = j.s("agent") ?? ""; moznosti = j.texty("moznosti"); cas = j.cas("cas"); kredity = (j.d["kredity"] as? NSNumber)?.doubleValue ?? j.s("kredity").flatMap(Double.init); ucel = j.s("ucel")
@@ -68,6 +68,7 @@ struct Otazka: Identifiable, Equatable {
         proAgenta = j.s("pro_agenta").flatMap { $0.isEmpty ? nil : $0 }
         platiDo = j.cas("plati_do"); vystupId = j.s("vystup_id")
         oKreditech = j.ma("kredity")
+        oVideu = vystupId != nil && !oKreditech && (j.b("video") ?? (moznosti.count == 1 && moznosti[0].lowercased().hasPrefix("schválit") && text.hasPrefix("Schválit video")))
         cekaNaTelefon = j.cas("ceka_na_telefon"); zkouska = j.b("zkouska") ?? false
         vOkne = (j.b("jen_v_okne") ?? false) || oKreditech
         kPodpisu = nil
@@ -253,6 +254,7 @@ struct Oblast: Identifiable, Equatable {
 struct Vystup: Identifiable, Equatable {
     var id: String, oblast: String?, projekt: String?, popis: String, nazev: String, mime: String, nahled: String?, disk: URL?, cas: Date?, agent: String?
     var sirka: Int?, vyska: Int?, delka: Int?, otazkaId: Int?, stavSouboru: String?, rozhodnuti: String?, cekaNaTebe: Bool, soubor: String?, velikost: Int?
+    var md5: String?, nahrazuje: String?, minule: [String], predani: String?, predaniChyba = false, predaniCas: Date?
     init?(_ j: J) {
         guard let i = j.s("id") else { return nil }
         id = i; oblast = j.s("oblast"); projekt = j.s("projekt"); nazev = j.s("nazev") ?? ""; popis = j.s("popis") ?? nazev
@@ -261,6 +263,11 @@ struct Vystup: Identifiable, Equatable {
         otazkaId = j.i("otazka_id"); stavSouboru = j.s("stav_souboru"); soubor = j.s("soubor"); velikost = j.i("velikost")
         let druhStavu = j.o("stav").s("druh") ?? j.s("stav")
         cekaNaTebe = druhStavu == "ceka"; rozhodnuti = druhStavu == "rozhodnuto" ? j.o("stav").s("odpoved") ?? "rozhodnuto" : nil
+        md5 = j.s("md5"); nahrazuje = j.s("nahrazuje")
+        minule = j.pole("poznamky_minule").compactMap { p in p.s("text").map { t in (p.cislo("cas_s").map { PoznamkaVidea.cas($0) + " " } ?? "") + t } }
+        let k = j.o(Soukrome.prijemce)
+        predaniCas = k.cas("cas")
+        switch k.s("stav") { case "zadano": predani = "Jarvis posílá \(Soukrome.komu)"; case "odeslano": predani = "\(Soukrome.kdo) to má"; case "odpovedel": predani = "\(Soukrome.kdo): " + (k.s("text") ?? "odpověděl"); case "chyba": predani = "\(Soukrome.komu) se to neposlalo" + (k.s("text").map { ": " + $0 } ?? ""); predaniChyba = true; default: predani = nil }
         disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
     static func sluc(_ mame: [Vystup], melo: Bool, prvni: [Vystup], ma: Bool) -> (data: [Vystup], starsi: Bool) {
@@ -268,6 +275,7 @@ struct Vystup: Identifiable, Equatable {
         let zbytek = mame[(i + 1)...]
         return (prvni + zbytek, zbytek.isEmpty ? ma : melo)
     }
+    var jdePredat: Bool { druh == "video" && md5 != nil && !cekaNaTebe && rozhodnuti?.hasPrefix("Schváleno") == true && souborPryc == nil && (predani == nil || predaniChyba) }
     var mega: String? { velikost.flatMap { $0 >= 1_000_000 ? "\($0 / 1_000_000) MB" : nil } }
     var stopaz: String? { druh == "video" ? delka.map { "\($0 / 60):" + String(format: "%02d", $0 % 60) } : nil }
     var souborPryc: String? { stavSouboru == "chybi" ? "Soubor už na PC není." : stavSouboru == "zmenen" ? "Soubor agent mezitím přepsal novou verzí." : nil }

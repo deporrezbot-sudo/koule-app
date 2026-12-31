@@ -31,7 +31,7 @@ struct ChatView: View {
             PruhPrubehu(prubehy: v.prubehy(chat.kontext), nejvys: pise ? 1 : 4)
             vstup
         }
-        .background(Barva.pozadi)
+        .background(Pozadi())
         .task(id: chat.kontext) {
             while !Task.isCancelled {
                 await chat.obnov()
@@ -207,7 +207,7 @@ struct ChatView: View {
             }
             if !diktat.chyba.isEmpty { Text(diktat.chyba).font(.footnote).foregroundStyle(Barva.pozor) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8).background(Barva.pozadi)
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
     private var prazdny: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prilohy.isEmpty }
     private func kolecko(_ i: String, _ popis: String, _ a: @escaping () -> Void) -> some View {
@@ -254,14 +254,6 @@ private struct Kolecko: View {
     }
 }
 
-struct Znacka: View {
-    var body: some View {
-        ZStack {
-            Circle().strokeBorder(Color(red: 0.88, green: 0.08, blue: 0.12), lineWidth: 2.5)
-            Circle().fill(Color(red: 0.88, green: 0.08, blue: 0.12)).padding(7)
-        }.frame(width: 24, height: 24).accessibilityHidden(true)
-    }
-}
 struct Autor: View {
     let jmeno: String
     var body: some View {

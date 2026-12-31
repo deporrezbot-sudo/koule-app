@@ -1,0 +1,57 @@
+import SwiftUI
+
+enum Vic: String, CaseIterable, Identifiable, Hashable {
+    case prace, oblasti, email, rutiny, ucty, nastaveni
+    var id: String { rawValue }
+    var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Účty a využití"; case .nastaveni: return "Nastavení" } }
+    var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "photo.on.rectangle.angled"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .nastaveni: return "gearshape.fill" } }
+    var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .ucty: return "Účty"; default: return nazev } }
+    @MainActor func hodnota(_ v: Velin) -> String? {
+        switch self {
+        case .prace: let n = v.ukoly.filter { !$0.hotovy }.count; return n > 0 ? Cesky.pocet(n, "úkol", "úkoly", "úkolů") : v.nacteno ? "nic rozdělaného" : nil
+        case .oblasti: let n = v.oblasti.data?.reduce(0) { $0 + $1.neprectene } ?? 0; return n > 0 ? "\(n) nové" : nil
+        case .email: return v.emaily.data.map { $0.isEmpty ? "nic nečeká" : "\(Cesky.pocet($0.count, "čeká", "čekají", "čeká"))" }
+        case .rutiny: return v.rutiny.data.map { r in let z = r.filter { $0.stav == .chyba || $0.stav == .pozor }.count; return z > 0 ? Cesky.pocet(z, "problém", "problémy", "problémů") : Cesky.pocet(r.count, "rutina", "rutiny", "rutin") }
+        case .ucty: return v.ucty.data?.compactMap(\.platba).filter { $0 >= Cas.kalendar.startOfDay(for: v.ted()) }.min().map { "platba " + Cas.datum($0) }
+        case .nastaveni: return nil
+        }
+    }
+    @MainActor @ViewBuilder var obrazovka: some View { switch self { case .prace: PraceView(); case .oblasti: OblastiView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView(); case .nastaveni: NastaveniView() } }
+}
+
+struct VicView: View {
+    @EnvironmentObject var v: Velin
+    @State private var cesta = NavigationPath()
+    @Environment(\.dynamicTypeSize) private var pismo
+    var body: some View {
+        NavigationStack(path: $cesta) {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 11) {
+                    ForEach(Vic.allCases) { x in
+                        NavigationLink(value: x) { dlazdice(x) }.buttonStyle(Stisk())
+                            .contextMenu {
+                                if naDnes(x) { Label("Už je na Dnes", systemImage: "checkmark") }
+                                else { Button { v.pridejNaDnes("vic:" + x.rawValue); v.hlaska = "\(x.kratce) je na Dnes." } label: { Label("Přidat na Dnes", systemImage: "plus.square.on.square") } }
+                            }
+                    }
+                }.padding(.horizontal, 16).padding(.top, 8)
+                Label("Podrž dlaždici a přidej ji na Dnes", systemImage: "hand.tap").font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).padding(.vertical, 18)
+            }
+            .background(Pozadi()).navigationTitle("Víc").navigationBarTitleDisplayMode(.large)
+            .cile()
+        }
+        .onAppear(perform: cil).onChange(of: v.cil) { cil() }
+        .task { await v.obnovRutiny(); await v.obnovUcty(); await v.obnovEmaily() }
+        .onChange(of: v.vicNahoru) { cesta = NavigationPath() }
+    }
+    private func cil() {
+        switch v.cil { case .ukol?: cesta = NavigationPath([Vic.prace]); case .vystup?: cesta = NavigationPath([Vic.oblasti]); default: break }
+    }
+    private func naDnes(_ x: Vic) -> Bool { v.dnes.rozlozeni?.dily.contains { $0.id == "vic:" + x.rawValue } ?? false }
+    private func dlazdice(_ x: Vic) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Ikona(znak: x.znak, barva: Barva.veci(x.rawValue), strana: 46)
+            VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
+    }
+}

@@ -11,6 +11,7 @@ struct JarvisApp: App {
         let s: Spojeni? = v != nil ? nil : Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu).flatMap { a in Klicenka.nacti("token").map { ServerSpojeni(adresa: a, token: $0) } }
         let hotovy = v ?? Velin(spojeni: s)
         _velin = StateObject(wrappedValue: hotovy)
+        Sit.zacni()
         _zamek = StateObject(wrappedValue: Zamek(vypnuto: bezZamku || hotovy.spojeni == nil))
     }
 
@@ -33,20 +34,26 @@ struct JarvisApp: App {
 struct Koren: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
-    @AppStorage("vzhled") private var vzhled = Vzhled.vychozi
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
-            .tint(Barva.akcent).preferredColorScheme(vzhled.schema)
-            .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v, vzhled) }
+            .tint(Barva.akcent).preferredColorScheme(.light)
+            .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }
+    @State private var klavesnice = false
     private var zalozky: some View {
-        TabView(selection: $v.zalozka) {
-            PrehledView().tabItem { Label("Přehled", systemImage: "house") }.tag(Zalozka.prehled)
-            ChatZalozka().tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Zalozka.chat)
-            OblastiView().tabItem { Label("Oblasti", systemImage: "square.grid.2x2") }.tag(Zalozka.oblasti).badge(v.oblasti.data?.filter { $0.ceka > 0 }.count ?? 0)
-            PraceView().tabItem { Label("Práce", systemImage: "checklist") }.tag(Zalozka.prace).badge(v.cekaNaTebe)
-            NastaveniView().tabItem { Label("Nastavení", systemImage: "gearshape") }.tag(Zalozka.nastaveni)
+        VStack(spacing: 0) {
+            TabView(selection: $v.zalozka) {
+                PrehledView().toolbar(.hidden, for: .tabBar).tag(Zalozka.dnes)
+                SchvalitView().toolbar(.hidden, for: .tabBar).tag(Zalozka.schvalit)
+                ChatZalozka().toolbar(.hidden, for: .tabBar).tag(Zalozka.jarvis)
+                NavigationStack { KalendarView() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
+                VicView().toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
+            }
+            if !klavesnice { Lista().background(v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole) }
         }
+        .background { (v.zalozka == .schvalit && v.tmavaLista ? Color.black : Pozadi.dole).ignoresSafeArea() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
         .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt(list: true).environmentObject(v) }
     }
@@ -55,17 +62,49 @@ struct Koren: View {
     }
 }
 
+struct Lista: View {
+    @EnvironmentObject var v: Velin
+    var body: some View {
+        HStack(spacing: 0) {
+            polozka(.dnes, "Dnes", "house"); polozka(.schvalit, "Schválit", "checkmark.circle", odznak: v.cekaNaTebe)
+            jarvis
+            polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "ellipsis")
+        }
+        .padding(.vertical, 3).padding(.horizontal, 6).sklo(29).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: v.zalozka)
+    }
+    private func polozka(_ z: Zalozka, _ t: String, _ znak: String, odznak: Int = 0) -> some View {
+        let je = v.zalozka == z
+        return Button { if je { v.cil = z == .dnes ? .prehled : nil; if z == .vic { v.vicNahoru += 1 } } else { v.zalozka = z } } label: {
+            VStack(spacing: 3) {
+                Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).frame(height: 26)
+                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Barva.chyba, in: Capsule()).offset(x: 12, y: -5) } }
+                Text(t).font(.system(size: 11, weight: je ? .semibold : .medium)).lineLimit(1)
+            }.foregroundStyle(je ? Barva.akcent : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
+    }
+    private var jarvis: some View {
+        Emko(velikost: 42, pohyb: v.jarvisPracuje && v.spojeno ? .dycha : .klid).shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+            .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-3) } }
+            .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+            .onTapGesture { v.zalozka = .jarvis }
+            .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.hlasHned = true; v.hlasOtevren = true }
+            .accessibilityElement().accessibilityLabel("Jarvis").accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { v.zalozka = .jarvis }.accessibilityAction(named: "Mluvit") { v.hlasHned = true; v.hlasOtevren = true }
+    }
+}
+
 @MainActor
 enum OknoPotvrzeni {
     private static var okno: UIWindow?
     private static weak var predtim: UIWindow?
-    static func ukaz(_ o: Otazka?, _ v: Velin, _ vzhled: Vzhled) {
+    static func ukaz(_ o: Otazka?, _ v: Velin) {
         guard let o else { okno?.isHidden = true; okno = nil; predtim?.makeKey(); return }
         guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         if okno == nil { predtim = s.keyWindow; predtim?.endEditing(true) }
         let w = okno ?? UIWindow(windowScene: s)
         w.windowLevel = .alert
-        w.overrideUserInterfaceStyle = vzhled == .svetly ? .light : vzhled == .tmavy ? .dark : .unspecified
+        w.overrideUserInterfaceStyle = .light
         w.rootViewController = UIHostingController(rootView: PotvrzeniUtraty(o: o, zOkna: true).zakryt(list: true).environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent))
         okno = w; w.makeKeyAndVisible()
     }
@@ -75,7 +114,7 @@ struct Zamceno: View {
     @EnvironmentObject var zamek: Zamek
     var body: some View {
         VStack(spacing: 22) {
-            Znacka().scaleEffect(2.5).padding(.bottom, 16)
+            Znacka(velikost: 68).padding(.bottom, 16)
             Text("Jarvis je zamčený").font(.title3.weight(.semibold))
             if !zamek.chyba.isEmpty { Text(zamek.chyba).font(.subheadline).foregroundStyle(Barva.slabsi) }
             Button { Task { await zamek.odemkni() } } label: { Label("Odemknout", systemImage: "faceid") }.buttonStyle(Tlacitko(hlavni: true))
@@ -83,10 +122,21 @@ struct Zamceno: View {
     }
 }
 
+@MainActor
+final class Popredi: ObservableObject {
+    static let spolecne = Popredi()
+    @Published private(set) var aktivni = UIApplication.shared.applicationState == .active
+    private var cekaji: [NSObjectProtocol] = []
+    private init() {
+        for (n, a) in [(UIApplication.didBecomeActiveNotification, true), (UIApplication.willResignActiveNotification, false)] {
+            cekaji.append(NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.aktivni = a } })
+        }
+    }
+}
 private struct Zakryti: ViewModifier {
-    @Environment(\.scenePhase) private var faze
+    @ObservedObject private var p = Popredi.spolecne
     func body(content: Content) -> some View {
-        content.overlay { if faze != .active { Barva.pozadi.ignoresSafeArea().overlay { Znacka().scaleEffect(2.5) } } }
+        content.overlay { if !p.aktivni { Barva.pozadi.ignoresSafeArea().overlay { Znacka(velikost: 68) } } }
     }
 }
 private struct Hlaska: ViewModifier {

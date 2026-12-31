@@ -12,6 +12,10 @@ jobs:
   snimky:
     runs-on: ${{ inputs.mac }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dil: [svetle1, svetle2, velke]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: Xcode
@@ -20,11 +24,13 @@ jobs:
         env:
           SOUKROME_SWIFT: ${{ secrets.SOUKROME_SWIFT }}
           LOGA_TXZ: ${{ secrets.LOGA_TXZ }}
+          IKONA_PNG: ${{ secrets.IKONA_PNG }}
           SNIMKY_TGZ: ${{ secrets.SNIMKY_TGZ }}
         run: |
           [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
           [ -z "$LOGA_TXZ" ] || printf '%s' "$LOGA_TXZ" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
+          [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           printf '%s' "$SNIMKY_TGZ" | base64 --decode | tar -x -f - -C ios/Jarvis
       - run: brew install xcodegen >/dev/null
       - name: Build pro simulátor
@@ -39,6 +45,7 @@ jobs:
         working-directory: ios
         env:
           IPA_KLIC: ${{ secrets.IPA_KLIC }}
+          DIL: ${{ matrix.dil }}
         run: |
           [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí IPA_KLIC"; exit 1; }
           A=cz.example.jarvis
@@ -50,20 +57,22 @@ jobs:
           mkdir -p snimky
           xcrun simctl launch "$ZAR" $A -ukazka prehled >/dev/null; sleep 12; xcrun simctl terminate "$ZAR" $A || true
           xcrun simctl launch "$ZAR" $A -ukazka hlas >/dev/null; sleep 15; xcrun simctl terminate "$ZAR" $A || true
-          for REZIM in light dark velke; do
-            VSE="prihlaseni prehled jede vypadek domena chat fronta oblasti oblast galerie neumi prace nastaveni kalendar kaltyden kalhokej kaldetail kaluprava kalnova potvrzeni email rutiny ucty hlas vypadekdata spi castecne zastaveno stop stara prace2 ukol agent vystup vystupdlouhy hotove zamceno schvaleni pokyny pokyn pokyn2 odlozene prubeh prubeh2 vyuziti"
-            if [ "$REZIM" = velke ]; then xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="kalendar kaltyden kalnova potvrzeni prehled jede chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol schvaleni pokyny pokyn pokyn2 odlozene prubeh prubeh2 vyuziti"
-            else xcrun simctl ui "$ZAR" appearance "$REZIM"; fi
-            for co in $VSE; do
-              xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null; sleep 5
-              xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
-              xcrun simctl terminate "$ZAR" $A || echo "spadla: $co"
-            done
+          REZIM=light; xcrun simctl ui "$ZAR" appearance light
+          case "$DIL" in   # tři díly běží najednou
+            svetle1) VSE="prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena schvalit upravavidea vratit neposlano schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
+            svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty vypadekdata spi castecne zastaveno stop stara ukol agent vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+            velke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
+              VSE="prehled dnesuprava dnesvlastni jede schvalit upravavidea vratit neposlano schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+          esac
+          for co in $VSE; do
+            xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null; sleep 5
+            xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
+            xcrun simctl terminate "$ZAR" $A || echo "spadla: $co"
           done
           tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
           rm -rf snimky build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: snimky-vse
+          name: snimky-${{ matrix.dil }}
           path: ios/snimky.enc
           retention-days: 1

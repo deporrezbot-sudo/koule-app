@@ -4,12 +4,12 @@ enum Faze: Equatable { case klid, posloucha, premysli, mluvi, chyba }
 
 @MainActor
 final class HlasovyRezim: ObservableObject {
-    @Published var faze: Faze = .klid { didSet { obarvi() } }
+    @Published var faze: Faze = .klid { didSet { if faze != oldValue { sila.ted = 0 } } }
     @Published var prepis = ""
     @Published var odpoved = ""
     @Published var chyba = ""
     @Published var bezSpojeni = false
-    let koule = KouleOvladac()
+    let sila = Sila()
     let hlas = Hlas()
     private var cekani: Task<Void, Never>?
     private weak var velin: Velin?
@@ -17,28 +17,9 @@ final class HlasovyRezim: ObservableObject {
     init(_ velin: Velin) {
         self.velin = velin
         hlas.naPrepis = { [weak self] t in self?.prepis = t }
-        hlas.naHlasitost = { [weak self] v in self?.koule.hlasitost(v) }
+        hlas.naHlasitost = { [weak self] v in self?.sila.ted = v }
         hlas.naKonecPoslechu = { [weak self] t in self?.doposlouchano(t) }
         hlas.naKonecMluveni = { [weak self] in if self?.faze == .mluvi { self?.faze = .klid } }
-        obarvi()
-    }
-
-    func obarvi() {
-        switch faze {
-        case .klid where velin?.otazky.isEmpty == false: koule.nastav("#ffb547", 0.5)
-        case .klid:
-            switch velin?.jarvisStav {
-            case "pracuje": koule.nastav("#e0141e", 0.85)
-            case "potrebuje_te": koule.nastav("#ffb547", 0.5)
-            case "stoji": koule.nastav("#b46bff", 0.3)
-            case "zastaven": koule.nastav("#3b5866", 0)
-            default: koule.nastav("#9e1b22", 0.15)
-            }
-        case .posloucha: koule.nastav("#ff3d5a", 0.5)
-        case .premysli: koule.nastav("#e0141e", 0.85, rychle: true)
-        case .mluvi: koule.nastav("#ff5a36", 0.65)
-        case .chyba: koule.nastav("#b46bff", 0.3)
-        }
     }
 
     func klepnuti() {

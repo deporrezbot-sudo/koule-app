@@ -22,13 +22,20 @@ enum Uloziste {
         return (d, k ?? .distantPast)
     }
     static func misto(_ v: Vystup) -> URL { slozka.appendingPathComponent("vystup-" + v.id.filter { $0.isLetter || $0.isNumber || $0 == "-" } + "." + v.pripona) }
-    static func smazVse() {
-        for f in (try? FileManager.default.contentsOfDirectory(at: slozka, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+    static func lehke(_ v: Vystup) -> URL { slozka.appendingPathComponent("vystup-lehky-" + v.id.filter { $0.isLetter || $0.isNumber || $0 == "-" } + ".mp4") }
+    static func jeLehke(_ u: URL) -> Bool { u.lastPathComponent.hasPrefix("vystup-lehky-") }
+    static func ulozeneVideo(_ v: Vystup) -> URL? { [misto(v), lehke(v)].first { FileManager.default.fileExists(atPath: $0.path) } }
+    static func hlasovka(_ id: String) -> URL { slozka.appendingPathComponent("poznamka-\(id).m4a") }
+    static func snimek(_ id: String) -> URL { slozka.appendingPathComponent("poznamka-\(id).jpg") }
+    static func smazPoznamku(_ id: String) { for u in [hlasovka(id), snimek(id)] { try? FileManager.default.removeItem(at: u) } }
+    private static func jeZ(_ u: URL, _ poznamky: Set<String>) -> Bool { u.lastPathComponent.hasPrefix("poznamka-") && poznamky.contains(String(u.deletingPathExtension().lastPathComponent.dropFirst(9))) }
+    static func smazVse(nechat: Set<String> = []) {
+        for f in (try? FileManager.default.contentsOfDirectory(at: slozka, includingPropertiesForKeys: nil)) ?? [] where !jeZ(f, nechat) { try? FileManager.default.removeItem(at: f) }
         let t = FileManager.default.temporaryDirectory
         for f in (try? FileManager.default.contentsOfDirectory(at: t, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
     }
-    static func uklid() {
-        for f in (try? FileManager.default.contentsOfDirectory(at: slozka, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where f.lastPathComponent.hasPrefix("vystup-") {
+    static func uklid(poznamky: Set<String>) {
+        for f in (try? FileManager.default.contentsOfDirectory(at: slozka, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] where f.lastPathComponent.hasPrefix("vystup-") || (f.lastPathComponent.hasPrefix("poznamka-") && !jeZ(f, poznamky)) {
             if let d = try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d < Date().addingTimeInterval(-3 * 86400) { try? FileManager.default.removeItem(at: f) }
         }
     }

@@ -1,0 +1,165 @@
+import SwiftUI
+
+struct DilDnes: View {
+    let d: Dil
+    @EnvironmentObject var v: Velin
+    var body: some View {
+        switch d.id {
+        case "vec:ceka": ceka
+        case "vec:kalendar" where d.velikost == .velka: seznam(kalendar(nil), prazdne: "Dnes ani zítra nic")
+        case "vec:platby" where d.velikost == .velka: VStack(spacing: 9) { ForEach(platby) { u in Radek(znak: "creditcard.fill", barva: Barva.oranzova, nazev: u.sluzba, pod: u.platba.map { "Platba \(Cas.den($0, v.ted()).lowercased())" }) } }
+        default: if d.velikost == .velka { velka } else { mala }
+        }
+    }
+    static func jeCo(_ d: Dil, _ v: Velin) -> Bool {
+        switch d.id {
+        case "vec:ceka": return v.cekaNaTebe > 0
+        case "vec:platby": return !Self.blizke(v).isEmpty
+        case "vec:kalendar": return d.velikost != .velka || !DilDnes.udalosti(v).isEmpty
+        case _ where d.druh == "vic": return Vic(rawValue: d.klic) != nil
+        default: return ["domena", "vec", "clovek", "stranka", "oblast"].contains(d.druh)
+        }
+    }
+    static func nazev(_ id: String, _ v: Velin) -> String {
+        let d = Dil(id: id, velikost: .mala), k = d.klic
+        switch d.druh {
+        case "domena": return Soukrome.kratce[k] ?? v.zdravi.data?.domeny.first { $0.id == k }?.nazev ?? k
+        case "vic": return Vic(rawValue: k)?.kratce ?? k
+        case "oblast": return v.oblasti.data?.first { $0.id == k }?.nazev ?? k
+        case "vec": return ["ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití"][k] ?? k
+        default: return k
+        }
+    }
+
+    private var domena: Domena? { d.druh == "domena" ? v.zdravi.data?.domeny.first { $0.id == d.klic } : nil }
+    private var mala: some View {
+        let sir = d.velikost == .siroka
+        return Group {
+            if sir {
+                HStack(spacing: 9) {
+                    ObrazDilu(id: d.id)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Self.nazev(d.id, v)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        if let h = hodnota { Text(h).font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.horizontal, 10)
+            } else {
+                VStack(spacing: 5) { ObrazDilu(id: d.id); Text(Self.nazev(d.id, v)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.72) }.padding(.horizontal, 3)
+            }
+        }
+        .foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19).overlay { stav }
+        .contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(Self.nazev(d.id, v)).accessibilityValue(popis)
+    }
+    private var popis: String {
+        guard let x = domena else { return hodnota ?? "" }
+        let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
+    }
+    @ViewBuilder private var stav: some View {
+        if let x = domena {
+            let s = v.stav(x), t = x.ztisena(v.ted()), zle = v.spojeno && !t && s != .ok
+            ZStack(alignment: .topTrailing) {
+                if zle { RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(Barva.plna(s), lineWidth: 2.5) } else { Color.clear }
+                Image(systemName: t ? "bell.slash.fill" : s.znak).font(.system(size: 15, weight: .bold)).foregroundStyle(t ? Barva.nevim : Barva.stavu(s)).background(.white, in: Circle()).padding(4)
+            }.allowsHitTesting(false)
+        }
+    }
+    private var hodnota: String? {
+        let k = d.klic
+        switch d.druh {
+        case "domena": return domena.map { duvod($0, v.stav($0), v.ted()) }
+        case "vic": return Vic(rawValue: k)?.hodnota(v)
+        case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? "\($0.neprectene) nové" : "nic nového" }
+        case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in p.dnes.map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? p.veta ?? "bez čísel" }
+        case "stranka": return kalendar(k).first.map { "další " + cas($0) } ?? "dnes ani zítra nic"
+        default:
+            switch k { case "kalendar": return kalendar(nil).first.map { cas($0) + " " + $0.titulek } ?? "dnes ani zítra nic"
+            case "platby": return platby.first.map { "\($0.sluzba) \($0.platba.map { Cas.den($0, v.ted()).lowercased() } ?? "")" } ?? "do 3 dnů žádná"
+            case "vyuziti": return v.vyuziti.isEmpty ? "nezjištěno" : v.vyuziti.map { "\($0.id.uppercased()): \($0.tyden.map { "\($0) %" } ?? "?")" }.joined(separator: ", ")
+            default: return nil }
+        }
+    }
+
+    @ViewBuilder private var velka: some View {
+        switch d.id {
+        case "vic:prace":
+            let u = v.ukoly.filter { !$0.hotovy }.prefix(3)
+            karta { ForEach(Array(u)) { x in HStack { Text(Cesky.nelamat(x.text)).lineLimit(1); Spacer(minLength: 8); if let p = x.procent { Text("\(p) %").monospacedDigit().foregroundStyle(Barva.slabsi) } } } ; if u.isEmpty { Text("Žádný rozdělaný úkol").foregroundStyle(Barva.slabsi) } }
+        case "vec:vyuziti": VyuzitiUctu().allowsHitTesting(false)
+        case _ where d.druh == "stranka": seznam(kalendar(d.klic), prazdne: "Dnes ani zítra nic")
+        default: karta { if let h = hodnota { Text(h).foregroundStyle(domena.map { v.stav($0) == .ok } ?? true ? Barva.slabsi : Barva.text).lineLimit(4).multilineTextAlignment(.leading) } }.overlay { stav.opacity(domena == nil ? 0 : 1) }
+        }
+    }
+    private func karta<O: View>(@ViewBuilder _ o: () -> O) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            ObrazDilu(id: d.id)
+            VStack(alignment: .leading, spacing: 7) { Text(Self.nazev(d.id, v)).font(.body.weight(.semibold)); o().font(.subheadline) }.frame(maxWidth: .infinity, alignment: .leading)
+        }.foregroundStyle(Barva.text).padding(14).sklo().contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+    private func seznam(_ u: [Udalost], prazdne: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if d.id != "vec:kalendar" { Text(Self.nazev(d.id, v)).font(.body.weight(.semibold)) }
+            if u.isEmpty { Text(prazdne).foregroundStyle(Barva.slabsi) }
+            ForEach(u.prefix(3)) { x in
+                HStack(spacing: 10) {
+                    Capsule().fill(Barva.kalendare(x.druh)).frame(width: 4)
+                    Text(cas(x)).monospacedDigit().fontWeight(.semibold)
+                    Text(Cesky.nelamat(x.titulek)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if x.neovereno { Text("neověřeno").font(.caption).foregroundStyle(Barva.pozor) }
+                }.fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+            }
+        }.font(.subheadline).foregroundStyle(Barva.text).padding(15).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle())
+    }
+    private func cas(_ x: Udalost) -> String { (Cas.dnu(od: v.ted(), do: x.od) == 1 ? "zítra " : "") + (x.celyDen ? "celý den" : Cas.hodiny(x.od)) }
+    static func udalosti(_ v: Velin) -> [Udalost] {
+        let ted = v.ted(), zitra = Cas.kalendar.date(byAdding: .day, value: 1, to: ted) ?? ted
+        var ids = Set<String>()
+        let vse = Set([Mrizka.klic(ted), Mrizka.klic(zitra)]).flatMap { v[kalendar: $0].data?.sFrontou(v.zapisy).udalosti ?? [] }.filter { ids.insert($0.id).inserted }.sorted { $0.od < $1.od }
+        return vse.filter { !$0.probehla(ted) && $0.vydani != .vyslo && ($0.patri(ted) || $0.patri(zitra)) }
+    }
+    private func kalendar(_ stranka: String?) -> [Udalost] { Self.udalosti(v).filter { stranka == nil || $0.stranka == stranka } }
+    static func blizke(_ v: Velin) -> [Ucet] { v.ucty.data?.filter { $0.platba.map { (0...3).contains(Cas.dnu(od: v.ted(), do: $0)) } ?? false } ?? [] }
+    private var platby: [Ucet] { Self.blizke(v) }
+
+    private var ceka: some View {
+        let n = v.cekaNaTebe, o = v.keSchvaleni, vi = o.filter(\.oVideu).count, k = o.filter(\.oKreditech).count, j = o.count - vi - k
+        let co = [vi > 0 ? Cesky.pocet(vi, "video", "videa", "videí") : nil, j > 0 ? Cesky.pocet(j, "otázka", "otázky", "otázek") : nil, k > 0 ? Cesky.pocet(k, "žádost o kredity", "žádosti o kredity", "žádostí o kredity") : nil, v.vOkne > 0 ? "\(v.vOkne) jen na PC" : nil].compactMap { $0 }.joined(separator: " · ")
+        return Group {
+            if d.velikost == .velka {
+                HStack(spacing: 13) {
+                    Text("\(n)").font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(.white).frame(minWidth: 48, minHeight: 48).background(LinearGradient(colors: [Color(red: 0.96, green: 0.6, blue: 0.15), Barva.pozorPlna], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) { Text((2...4).contains(n) ? "Čekají na tebe" : "Čeká na tebe").font(.body.weight(.semibold)); Text(co).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
+                    Spacer(minLength: 4)
+                    Text("Vyřídit").font(.callout.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Barva.akcent, in: RoundedRectangle(cornerRadius: 16, style: .continuous)).shadow(color: Barva.akcent.opacity(0.3), radius: 6, y: 3)
+                }.foregroundStyle(Barva.text).padding(13).sklo(26).contentShape(Rectangle())
+            } else {
+                VStack(spacing: 5) { Text("\(n)").font(.title2.weight(.bold)).foregroundStyle(Barva.pozorPlna).frame(height: 40); Text("Čeká").font(.caption2.weight(.semibold)) }.foregroundStyle(Barva.text).padding(.vertical, 9).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(19)
+            }
+        }.accessibilityElement(children: .ignore).accessibilityLabel("Čeká na tebe \(n)").accessibilityValue(co)
+    }
+}
+private struct Radek: View {
+    let znak: String, barva: Color, nazev: String, pod: String?
+    var body: some View {
+        HStack(spacing: 12) {
+            Ikona(znak: znak, barva: barva)
+            VStack(alignment: .leading, spacing: 2) { Text(nazev).font(.body.weight(.medium)); if let pod { Text(pod).font(.footnote).foregroundStyle(Barva.slabsi) } }
+            Spacer(minLength: 0); Sipka()
+        }.foregroundStyle(Barva.text).padding(13).sklo().contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+}
+struct ObrazDilu: View {
+    let id: String
+    @EnvironmentObject var v: Velin
+    var body: some View {
+        let d = Dil(id: id, velikost: .mala), k = d.klic
+        switch d.druh {
+        case "domena": LogoDomeny(id: k, znak: Soukrome.znaky[k] ?? "square.grid.2x2.fill")
+        case "vic": Ikona(znak: Vic(rawValue: k)?.znak ?? "questionmark", barva: Barva.veci(k), strana: 40)
+        case "oblast": Ikona(znak: "photo.on.rectangle.angled", barva: Barva.veci("oblasti"), strana: 40)
+        case "clovek", "stranka": Text(k.prefix(1).uppercased()).font(.system(size: 18, weight: .bold)).foregroundStyle(d.druh == "clovek" ? Barva.fialova : Barva.ruzova).frame(width: 40, height: 40).background((d.druh == "clovek" ? Barva.fialova : Barva.ruzova).opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityHidden(true)
+        default: Ikona(znak: ["ceka": "hand.raised.fill", "kalendar": "calendar", "platby": "creditcard.fill", "vyuziti": "gauge.with.needle"][k] ?? "square", barva: Barva.veci(k), strana: 40)
+        }
+    }
+}

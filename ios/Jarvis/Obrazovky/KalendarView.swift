@@ -31,7 +31,7 @@ struct KalendarView: View {
             }
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
-        .background(Barva.pozadi)
+        .background(Pozadi())
         .navigationTitle("Kalendář").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
