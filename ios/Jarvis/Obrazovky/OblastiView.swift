@@ -138,7 +138,7 @@ struct Galerie: View {
             let projekty = vse.map(skupina).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             ForEach(projekty, id: \.self) { p in
                 Nadpis(Cesky.nelamat(p))
-                LazyVGrid(columns: sloupce, spacing: 10) { ForEach(vse.filter { skupina($0) == p }) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x).rozvin(x.id, 18) }.buttonStyle(Stisk()) } }
+                LazyVGrid(columns: sloupce, spacing: 10) { ForEach(vse.filter { skupina($0) == p }) { x in Button { otevreny = x } label: { DlazdiceVystupu(v: x) }.buttonStyle(Stisk()) } }
             }
             if dal { Button("Načíst starší") { Task { await nacti(pred: nactene.last?.id) } }.disabled(cte).padding() }
         }
@@ -181,6 +181,7 @@ struct DlazdiceVystupu: View {
                 if v.druh == "video", nahled != nil { Image(systemName: "play.circle.fill").font(.largeTitle).foregroundStyle(.white).shadow(radius: 4) }
             }
             .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .rozvin(v.id, 18)
             .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
             Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
             if v.cekaNaTebe { Label("čeká na tebe", systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(Barva.pozor) }

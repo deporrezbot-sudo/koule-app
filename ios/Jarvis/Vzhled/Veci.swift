@@ -78,7 +78,7 @@ struct HlavickaVeci: View {
                 if let pod { HStack(spacing: 5) { if let tecka { Circle().fill(tecka).frame(width: 7, height: 7) }; Text(pod).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             Spacer(minLength: 0)
-        }.frame(maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }.frame(idealWidth: 270, maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityElement(children: .ignore).accessibilityLabel(nazev).accessibilityValue(pod ?? "").accessibilityAddTraits(.isHeader)
     }
 }
