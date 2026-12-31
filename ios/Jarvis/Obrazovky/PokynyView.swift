@@ -14,6 +14,7 @@ struct PruhPokynu: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
                     if !velke { Text(v.pokynyZive ? s.text : s.text + v.pokynyStari).font(.footnote).foregroundStyle(barva(s.stav)) }
+                    else if !v.pokynyZive { Text(v.spojeno ? "PC spí" : "bez spojení").font(.footnote).foregroundStyle(Barva.slabsi) }
                 }.multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
                 Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(velke ? barva(s.stav) : Barva.slabsi).accessibilityHidden(true)
@@ -70,7 +71,7 @@ struct PokynyList: View {
                     Button { withAnimation(.snappy) { rozbaleny = otevreny ? nil : p.id } } label: {
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(Cesky.nelamat(p.nazev)).font(.body.weight(.semibold)).foregroundStyle(p.vyrizeny ? Barva.slabsi : Barva.text).lineLimit(otevreny ? nil : pismo.isAccessibilitySize ? 3 : 2)
+                                Text(Cesky.nelamat(p.nazev)).font(.body.weight(.semibold)).foregroundStyle(p.vyrizeny ? Barva.slabsi : Barva.text).lineLimit(otevreny ? nil : pismo.isAccessibilitySize ? 4 : 2)
                                 Label(Cesky.nelamat(p.popis(v.pokynyTed)), systemImage: znak(p)).font(.subheadline.weight(p.dlouho(v.pokynyTed) ? .semibold : .regular)).foregroundStyle(barva(p))
                                 if let u = udaje(p) { Text(u).font(.caption).foregroundStyle(Barva.slabsi) }
                             }.multilineTextAlignment(.leading)

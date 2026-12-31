@@ -6,10 +6,11 @@ struct OblastiView: View {
     @EnvironmentObject var v: Velin
     @State private var vystup: Vystup?
     @State private var cesta: [String] = []
+    private static let vsechno = "\u{0}vsechno"
     var body: some View {
         NavigationStack(path: $cesta) {
             Group {
-            if v.oblasti.data == nil, v.umi.contains("vystupy") || (!v.spojeno && v.galerieUlozena) { Galerie(oblast: nil) } else {
+            if v.oblasti.data?.isEmpty ?? true, v.umi.contains("vystupy") || (!v.spojeno && v.galerieUlozena) { Galerie(oblast: nil) } else {
             Obrazovka(nazev: "Oblasti", zdroj: v.oblasti, prazdne: { $0.isEmpty }, znak: "square.grid.2x2", nic: "Zatím žádné oblasti", velky: true, obnov: { await v.obnovOblasti() }) { o in
                 Karta {
                     VStack(spacing: 10) {
@@ -19,10 +20,11 @@ struct OblastiView: View {
                         }
                     }
                 }
+                if v.umi.contains("vystupy") || v.galerieUlozena { NavigationLink(value: Self.vsechno) { Karta { HStack(spacing: 12) { Ikona(znak: "photo.on.rectangle", barva: Barva.akcent); Text("Všechny hotové věci").font(.body.weight(.medium)).multilineTextAlignment(.leading); Spacer(minLength: 0); Sipka() }.frame(minHeight: 44).contentShape(Rectangle()) } }.buttonStyle(.plain) }
             }
             .safeAreaInset(edge: .top) { if v.oblasti.data == nil { DnesniUkazky() } }
             } }
-            .navigationDestination(for: String.self) { OblastView(id: $0) }
+            .navigationDestination(for: String.self) { if $0 == Self.vsechno { Galerie(oblast: nil, vnorena: true) } else { OblastView(id: $0) } }
         }
         .onChange(of: v.zavriListy) { vystup = nil }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
@@ -102,6 +104,7 @@ struct OblastView: View {
 
 struct Galerie: View {
     let oblast: String?
+    var vnorena = false
     @State private var agent = ""
     @EnvironmentObject var v: Velin
     @State private var z = Zdroj<[Vystup]>()
@@ -111,7 +114,7 @@ struct Galerie: View {
     @State private var otevreny: Vystup?
     private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
     var body: some View {
-        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", velky: oblast == nil, obnov: { await nacti() }) { nactene in
+        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", velky: oblast == nil && !vnorena, obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
             if oblast == nil, agenti.count > 1 || !agent.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a, naPozadi: true, vyska: 44)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }

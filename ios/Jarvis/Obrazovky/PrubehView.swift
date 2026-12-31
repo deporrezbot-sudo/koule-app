@@ -7,7 +7,7 @@ struct PruhPrubehu: View {
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
-        let n = min(nejvys, velke ? 2 : 4)
+        let n = min(nejvys, velke ? 1 : 4)
         if !prubehy.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(prubehy.prefix(n)) { radek($0) }
@@ -22,7 +22,7 @@ struct PruhPrubehu: View {
         let barva = p.karta.map(Barva.stavu)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(Cesky.nelamat(p.popis)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(velke ? 3 : 1)
+                Text(Cesky.nelamat(p.popis)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(velke ? 3 : 1).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Text(p.slovo).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(barva ?? (p.bezi ? Barva.text : Barva.slabsi)).fixedSize()
             }
@@ -32,7 +32,7 @@ struct PruhPrubehu: View {
                 }.frame(height: 5).accessibilityHidden(true)
             }
             let u = p.udaje(v.ted())
-            if !u.isEmpty { Text(Cesky.nelamat(u.joined(separator: ", "))).font(.caption).monospacedDigit().foregroundStyle(barva ?? Barva.slabsi).lineLimit(velke ? 4 : 2) }
+            if !u.isEmpty { Text(Cesky.nelamat(u.joined(separator: ", "))).font(.caption).monospacedDigit().foregroundStyle(barva ?? Barva.slabsi).lineLimit(velke ? 4 : 2).fixedSize(horizontal: false, vertical: true) }
         }.accessibilityElement(children: .combine)
     }
 }

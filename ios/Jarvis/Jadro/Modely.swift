@@ -167,6 +167,7 @@ struct Prubeh: Identifiable, Equatable {
         let ma = bajty(h)
         guard let c else { return ma.0 + " " + ma.1 }
         let z = bajty(c)
+        if c < 1000 { return "\(Int(h)) z \(Int(c)) B" }
         if h < 1000 { return "0 z " + z.0 + " " + z.1 }
         return ma.0 + (ma.1 == z.1 ? "" : " " + ma.1) + " z " + z.0 + " " + z.1
     }
@@ -287,11 +288,12 @@ struct Pracovnik: Identifiable, Equatable {
 }
 
 struct Udalost: Identifiable, Equatable {
-    var id: String, nazev: String, od: Date, `do`: Date?, domena: String?
+    var id: String, nazev: String, od: Date, `do`: Date?, domena: String?, celyDen: Bool
     init?(_ j: J) {
         guard let n = j.s("nazev"), let o = j.cas("od") else { return nil }
-        nazev = n; od = o; `do` = j.cas("do"); domena = j.s("domena"); id = j.s("id") ?? "\(n)-\(o.timeIntervalSince1970)"
+        nazev = n; od = o; `do` = j.cas("do"); domena = j.s("domena"); celyDen = j.b("cely_den") ?? false; id = j.s("id") ?? "\(n)-\(o.timeIntervalSince1970)"
     }
+    func probehla(_ ted: Date) -> Bool { celyDen ? max(od, `do` ?? od) < Cas.kalendar.startOfDay(for: ted) : (`do` ?? od) < ted }
 }
 
 struct CekajiciEmail: Identifiable, Equatable {
@@ -331,7 +333,7 @@ struct Vyuziti: Identifiable, Equatable {
     func petihodText(_ ted: Date) -> String { veta(petihod, petihodObnova, ted) }
     private func veta(_ p: Int?, _ obnova: Date?, _ ted: Date) -> String {
         guard let p, let z = zjisteno, ted.timeIntervalSince(z) <= 900, obnova.map({ $0 > ted }) ?? true else { return "nezjištěno" }
-        return "\(p) %" + (obnova.map { ", obnoví se \(Cas.den($0, ted).lowercased()) \(Cas.hodiny($0))" } ?? "")
+        return "\(p) %" + (obnova.map { ", obnova \(Cas.den($0, ted).lowercased()) \(Cas.hodiny($0))" } ?? "")
     }
 }
 

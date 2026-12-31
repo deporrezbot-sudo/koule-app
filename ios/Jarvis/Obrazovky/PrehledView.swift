@@ -25,7 +25,7 @@ struct PrehledView: View {
                 }
             }
             .background(Barva.pozadi)
-            .navigationTitle(nadpis).navigationBarTitleDisplayMode(.large)
+            .navigationTitle(cesta.isEmpty ? nadpis : "Přehled").navigationBarTitleDisplayMode(.large)
             .refreshable { await v.obnovPrehled() }
             .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0) }
             .navigationDestination(for: Sekce.self) { $0.obrazovka }
@@ -138,7 +138,7 @@ struct PrehledView: View {
                             Text("Týden: \(u.tydenText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
                             Text("5 hodin: \(u.petihodText(v.ted()))").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
                         }.multilineTextAlignment(.leading).accessibilityElement(children: .combine)
-                        if u.id != v.vyuziti.last?.id { Cara() }
+                        if u.id != v.vyuziti.last?.id { Cara(odsad: 0) }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }

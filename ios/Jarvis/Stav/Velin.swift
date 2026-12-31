@@ -51,8 +51,9 @@ final class Velin: ObservableObject {
     @Published private(set) var odlozeneSePosunuly = false
     private var uklidOdlozenych: Task<Void, Never>?
     @Published private var prubehyVse: [String: [Prubeh]] = [:]
+    @Published private var selhani = 2
     func prubehy(_ kontext: String) -> [Prubeh] {
-        guard spojeno, !pcSpi else { return [] }
+        guard selhani < 2, !pcSpi else { return [] }
         return prubehyVse[kontext.hasPrefix("agent:") ? String(kontext.dropFirst(6)).lowercased() : kontext] ?? []
     }
     @Published var pokyny: [Pokyn]? {
@@ -180,10 +181,10 @@ final class Velin: ObservableObject {
     func obnovPrehled() async {
         do {
             let j = try await nacti("api/prehled")
-            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; zkuseno = true
+            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; zkuseno = true; selhani = 0
         } catch is CancellationError { return }
         catch {
-            spojeno = false; zkuseno = true
+            spojeno = false; zkuseno = true; selhani += 1
             switch error as? Chyba { case .sit?, .neodeslo?, .odhlaseno?, nil: chybaServeru = nil; default: chybaServeru = error.localizedDescription }
             return
         }
@@ -570,7 +571,7 @@ final class Velin: ObservableObject {
         zastavBeh(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; idZprav = [:]
         Uloziste.smazVse()
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendar = Zdroj(); emaily = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         zavriListy += 1; zalozka = .prehled; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
