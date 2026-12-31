@@ -251,7 +251,9 @@ private struct StrankaVidea: View {
             if film != nil, !kino.hraje, minule == nil, !tahne { Image(systemName: "play.fill").font(.system(size: 60)).foregroundStyle(.white.opacity(0.75)).shadow(radius: 8).frame(maxHeight: .infinity).allowsHitTesting(false) }
             if pomalu { stitek("Zpomaleno") } else if minule != nil { stitek("PŘED, klepni pro novou verzi") }
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom).frame(height: 260).allowsHitTesting(false)
-            LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .leading, endPoint: .trailing).frame(width: 120, height: 460).frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
+            LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .leading, endPoint: .trailing).frame(width: 120, height: 460)
+                .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
+                .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
             HStack(alignment: .bottom, spacing: 12) { popis; tlacitka.overlay { if zamceno { Pohlti() } } }.padding(.horizontal, 14).padding(.bottom, 40)
             posuvnik
         }

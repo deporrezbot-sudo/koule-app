@@ -41,7 +41,7 @@ struct DilDnes: View {
                     ObrazDilu(id: d.id)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.nazev(d.id, v)).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        if let h = hodnota { Text(h).font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading) }
+                        if let h = hodnota { Text(h).font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading) }
                     }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 10)

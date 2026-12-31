@@ -264,10 +264,13 @@ struct Autor: View {
 struct Pracuje: View {
     var kdo = "Jarvis"
     var pise = false
-    @State private var t = false
     var body: some View {
-        HStack(spacing: 10) { Autor(jmeno: kdo).opacity(t ? 0.35 : 1); Text(pise ? "\(kdo) píše…" : "\(kdo) pracuje…").foregroundStyle(Barva.slabsi) }
-            .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever()) { t = true } }
+        HStack(spacing: 10) {
+            TimelineView(.animation(minimumInterval: 1 / 20)) { c in
+                Autor(jmeno: kdo).opacity(0.675 + 0.325 * cos(c.date.timeIntervalSinceReferenceDate * .pi / 0.9))
+            }
+            Text(pise ? "\(kdo) píše…" : "\(kdo) pracuje…").foregroundStyle(Barva.slabsi)
+        }
     }
 }
 

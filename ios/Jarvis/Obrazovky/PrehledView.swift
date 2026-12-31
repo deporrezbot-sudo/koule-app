@@ -147,7 +147,7 @@ struct UpravaDnes: View {
                 Button { ptaSe = true } label: { Label("Výchozí", systemImage: "arrow.uturn.backward") }.buttonStyle(Textove())
                 Spacer()
                 Button("Hotovo", action: hotovo).buttonStyle(Tlacitko(hlavni: true, vyska: 44))
-            }.padding(.horizontal, 16).padding(.top, 6)
+            }.padding(.horizontal, 16).padding(.top, 6).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) { Text("Uprav si Dnes").font(.largeTitle.weight(.bold)); Text("Podrž a přetáhni. Klepnutím vybereš velikost.").font(.subheadline).foregroundStyle(Barva.slabsi) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 Mozaika(sloupcu: sloupcu, mezera: 11) {
