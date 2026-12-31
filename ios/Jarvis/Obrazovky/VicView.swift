@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum Vic: String, CaseIterable, Identifiable, Hashable {
-    case prace, oblasti, email, rutiny, ucty, nastaveni
+    case prace, oblasti, email, rutiny, ucty, doplnek, nastaveni
+    static var vse: [Vic] { allCases.filter { $0 != .doplnek || !Doplnek.nazev.isEmpty } }
     var id: String { rawValue }
-    var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Účty a využití"; case .nastaveni: return "Nastavení" } }
-    var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "photo.on.rectangle.angled"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .nastaveni: return "gearshape.fill" } }
-    var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .ucty: return "Účty"; default: return nazev } }
+    var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Účty a využití"; case .doplnek: return Doplnek.nazev; case .nastaveni: return "Nastavení" } }
+    var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "photo.on.rectangle.angled"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .doplnek: return Doplnek.znak; case .nastaveni: return "gearshape.fill" } }
+    var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .ucty: return "Účty"; case .doplnek: return Doplnek.kratce; default: return nazev } }
     @MainActor func hodnota(_ v: Velin) -> String? {
         switch self {
         case .prace: let n = v.ukoly.filter { !$0.hotovy }.count; return n > 0 ? Cesky.pocet(n, "úkol", "úkoly", "úkolů") : v.nacteno ? "nic rozdělaného" : nil
@@ -13,10 +14,11 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
         case .email: return v.emaily.data.map { $0.isEmpty ? "nic nečeká" : "\(Cesky.pocet($0.count, "čeká", "čekají", "čeká"))" }
         case .rutiny: return v.rutiny.data.map { r in let z = r.filter { $0.stav == .chyba || $0.stav == .pozor }.count; return z > 0 ? Cesky.pocet(z, "problém", "problémy", "problémů") : Cesky.pocet(r.count, "rutina", "rutiny", "rutin") }
         case .ucty: return v.ucty.data?.compactMap(\.platba).filter { $0 >= Cas.kalendar.startOfDay(for: v.ted()) }.min().map { "platba " + Cas.datum($0) }
+        case .doplnek: return Doplnek.hodnota()
         case .nastaveni: return nil
         }
     }
-    @MainActor @ViewBuilder var obrazovka: some View { switch self { case .prace: PraceView(); case .oblasti: OblastiView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView(); case .nastaveni: NastaveniView() } }
+    @MainActor @ViewBuilder var obrazovka: some View { switch self { case .prace: PraceView(); case .oblasti: OblastiView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView(); case .doplnek: Doplnek.obrazovka(); case .nastaveni: NastaveniView() } }
 }
 
 struct VicView: View {
@@ -28,7 +30,7 @@ struct VicView: View {
         NavigationStack(path: $cesty.vic) {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 11) {
-                    ForEach(Vic.allCases) { x in
+                    ForEach(Vic.vse) { x in
                         NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
                             .contextMenu {
                                 if naDnes(x) { Label("Už je na Dnes", systemImage: "checkmark") }
