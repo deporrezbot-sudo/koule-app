@@ -11,26 +11,29 @@ struct DlazdiceLoga: View {
         let t = RoundedRectangle(cornerRadius: strana * Self.roh, style: .continuous)
         ZStack {
             podklad(t)
-            switch obsah {
-            case .logo(let n): if let l = Loga.obrazek(n) { Image(uiImage: l).resizable().interpolation(.high).scaledToFill().shadow(color: .black.opacity(0.18), radius: strana * 0.02, y: strana * 0.012) }
-            case .znak(let z): Image(systemName: z.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.45, weight: .semibold)).symbolRenderingMode(.monochrome).foregroundStyle(.white).shadow(color: .black.opacity(0.18), radius: strana * 0.02, y: strana * 0.012)
-            case .prazdno: EmptyView()
-            }
+            Group {
+                switch obsah {
+                case .logo(let n): if let l = Loga.obrazek(n) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: strana * (Loga.meritka[n] ?? 0.74), height: strana * (Loga.meritka[n] ?? 0.74)) }
+                case .znak(let z): Image(systemName: z).symbolVariant(.fill).font(.system(size: strana * 0.48, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(.white)
+                case .prazdno: EmptyView()
+                }
+            }.shadow(color: .black.opacity(strana < 30 ? 0 : 0.14), radius: strana * 0.03, y: strana * 0.018)
         }
         .frame(width: strana, height: strana).clipShape(t)
-        .overlay { t.fill(LinearGradient(stops: [.init(color: .white.opacity(0.14), location: 0), .init(color: .white.opacity(0), location: 0.4)], startPoint: .top, endPoint: .bottom)) }
-        .overlay { t.strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.18), .white.opacity(0.26)], startPoint: .top, endPoint: .bottom), lineWidth: strana < 30 ? 0.5 : 0.8) }
+        .overlay { if strana >= 30 { t.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.34), location: 0), .init(color: .white.opacity(0), location: 0.3), .init(color: .white.opacity(0), location: 0.8), .init(color: .white.opacity(0.14), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6) } }
         .accessibilityHidden(true)
     }
     @ViewBuilder private func podklad(_ t: RoundedRectangle) -> some View {
         if case .logo(let n) = obsah, let b = Loga.barvy[n] { t.fill(LinearGradient(colors: b, startPoint: .top, endPoint: .bottom)) }
-        else { t.fill(barva).overlay { t.fill(LinearGradient(colors: [.white.opacity(0.2), .clear, .black.opacity(0.3)], startPoint: .top, endPoint: .bottom)) } }
+        else { t.fill(barva).overlay { t.fill(LinearGradient(colors: [.white.opacity(0.26), .white.opacity(0.04), .black.opacity(0.14)], startPoint: .top, endPoint: .bottom)) } }
     }
 }
 
 extension Loga {
-    static let barvy: [String: [Color]] = {
-        guard let u = Bundle.main.url(forResource: "barvy", withExtension: "json"), let d = try? Data(contentsOf: u), let x = try? JSONDecoder().decode([String: [String]].self, from: d) else { return [:] }
-        return x.mapValues { $0.compactMap(Barva.hex) }.filter { $0.value.count == 2 }
+    private static let vzhled: [String: [String]] = {
+        guard let u = Bundle.main.url(forResource: "barvy", withExtension: "json"), let d = try? Data(contentsOf: u) else { return [:] }
+        return (try? JSONDecoder().decode([String: [String]].self, from: d)) ?? [:]
     }()
+    static let barvy = vzhled.mapValues { $0.prefix(2).compactMap(Barva.hex) }.filter { $0.value.count == 2 }
+    static let meritka = vzhled.compactMapValues { $0.count > 2 ? Double($0[2]).map { CGFloat($0) } : nil }
 }

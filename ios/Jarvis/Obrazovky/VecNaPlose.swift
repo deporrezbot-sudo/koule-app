@@ -14,7 +14,7 @@ struct VecNaPlose: View {
                 obraz.frame(width: ikona, height: ikona)
                     .background { if cil { RoundedRectangle(cornerRadius: ikona * 0.3, style: .continuous).fill(Barva.text.opacity(0.28)).padding(-9) } }
                     .overlay(alignment: .topTrailing) { if !uprava, let o = OdznakPlochy.pro(p, v) { Odznacek(o: o).offset(x: 9, y: -9) } }
-                Text(Self.nazev(p, v)).font(.plocha(13, .semibold)).foregroundStyle(Barva.text).lineLimit(1).truncationMode(.tail).shadow(color: .black.opacity(0.5), radius: 2, y: 1).padding(.horizontal, 2)
+                Text(Self.nazev(p, v)).font(.plocha(13, .medium)).foregroundStyle(Barva.text).lineLimit(1).truncationMode(.tail).shadow(color: .black.opacity(0.35), radius: 2, y: 1).padding(.horizontal, 2)
                 Spacer(minLength: 0)
             }.padding(.top, Self.nad).frame(width: velikost.width, height: velikost.height)
         }
@@ -22,9 +22,9 @@ struct VecNaPlose: View {
     @ViewBuilder private var obraz: some View {
         if let o = p.obsah {
             let m = ikona * 0.25, mezera = ikona * 0.06
-            RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).fill(Color(white: 0.34).opacity(0.75)).overlay { RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
+            RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).fill(Color(white: 0.34).opacity(0.75))
                 .overlay { VStack(alignment: .leading, spacing: mezera) { ForEach(0..<3, id: \.self) { r in HStack(spacing: mezera) { ForEach(0..<3, id: \.self) { s in if o.indices.contains(r * 3 + s) { IkonaPlochy(id: o[r * 3 + s], strana: m) } else { Color.clear.frame(width: m, height: m) } } } } } }
-        } else { IkonaPlochy(id: p.id, strana: ikona).shadow(color: .black.opacity(0.4), radius: 5, y: 3).rozvin(p.id, ikona * IkonaPlochy.roh) }
+        } else { IkonaPlochy(id: p.id, strana: ikona).rozvin(p.id, ikona * IkonaPlochy.roh) }
     }
 }
 
@@ -32,13 +32,13 @@ struct IkonaPlochy: View {
     let id: String, strana: CGFloat
     static let roh = DlazdiceLoga.roh
     @EnvironmentObject var v: Velin
-    private static let barvy: [String: String] = ["vic:prace": "5b5fe0", "vic:oblasti": "8560ea", "vic:souhrn": "e08a1e", "vic:vysledky": "1296a8", "vic:email": "1e9bd6", "vic:rutiny": "7d951c", "vic:ucty": "2c9f63", "vic:doplnek": "96694a", "vec:platby": "2c9f63", "vec:schvalit": "e5383b",
-        "domena:vyroba": "dd4a8e", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
+    static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "76767c", "vec:schvalit": "ff453a",
+        "domena:vyroba": "d12d8a", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
     private static let znaky = ["vic:oblasti": "photo.stack.fill", "vic:souhrn": "sun.horizon.fill", "vic:prace": "checklist", "domena:vyroba": "film.fill", "vec:schvalit": "checkmark.circle.fill", "vec:hledat": "magnifyingglass", "vec:vyuziti": "gauge.with.needle.fill"]
     var body: some View {
         if id == "vec:kalendar" {
-            DlazdiceLoga(obsah: .prazdno, strana: strana, barva: Color(red: 0.88, green: 0.2, blue: 0.19))
-                .overlay { VStack(spacing: -strana * 0.05) { Text(Self.den(v.ted())).font(.system(size: strana * 0.2, weight: .bold)).foregroundStyle(.white.opacity(0.92)); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.6, weight: .medium)).foregroundStyle(.white) } }
+            DlazdiceLoga(obsah: .prazdno, strana: strana, barva: .white)
+                .overlay { VStack(spacing: -strana * 0.05) { Text(Self.den(v.ted())).font(.system(size: strana * 0.2, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.23, blue: 0.19)); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.6, weight: .regular)).foregroundStyle(.black) } }
                 .environment(\.colorScheme, .dark).accessibilityHidden(true)
         } else {
             let x = ObrazDilu.vec(id, v)
@@ -91,6 +91,7 @@ private struct Odznacek: View {
 struct WidgetPlochy: View {
     let druh: String, siroky: Bool
     static let vse = ["hodiny", "pocasi", "dnes", "vydani", "ceka", "hokej"]
+    static func ikona(_ k: String) -> (String, String) { ["ceka": ("checkmark.circle.fill", "ff453a"), "hodiny": ("clock.fill", "1c1c1e"), "pocasi": ("cloud.sun.fill", "2f8ff0"), "dnes": ("calendar", "ff3b30"), "vydani": ("play.fill", "a067f5"), "hokej": ("figure.hockey", "2367c9")][k] ?? ("square.grid.2x2.fill", "76767c") }
     static func nazev(_ k: String) -> String { ["ceka": "Čeká na tebe", "hodiny": "Hodiny", "pocasi": "Počasí", "dnes": "Kalendář", "vydani": "Další vydání", "hokej": "Hokej"][k] ?? k }
     @EnvironmentObject var v: Velin
     @ObservedObject private var pocasi = PocasiStav.spolecny
@@ -251,8 +252,6 @@ struct Knihovna: View {
     @Environment(\.dismiss) private var zavri
     @State private var hledam = ""
     @State private var ptaSe = false
-    @State private var ikony = false
-    @State private var siroke = false
     private struct Skupina: Identifiable { var nazev: String, ids: [String]; var id: String { nazev } }
     private var skupiny: [Skupina] {
         let ted = v.ted(), zKalendare = (v[kalendar: Mrizka.klic(ted)].data?.udalosti ?? []).compactMap(\.stranka)
@@ -266,62 +265,46 @@ struct Knihovna: View {
     private static func prosty(_ t: String) -> String { t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ")).trimmingCharacters(in: .whitespaces) }
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack(spacing: 10) { Image(systemName: "magnifyingglass").foregroundStyle(Barva.slabsi); TextField("Hledat ikonu", text: $hledam).autocorrectionDisabled().submitLabel(.search) }.padding(.horizontal, 15).frame(height: 46).background(Barva.plocha2, in: Capsule()).padding(.horizontal, 18)
-                    if hledam.isEmpty {
-                        volba("Co přidat", $ikony, "Widgety", "Ikony")
-                        if !ikony { widgetyKPridani }
-                    }
-                    if ikony || !hledam.isEmpty { ForEach(skupiny) { s in
-                        VStack(alignment: .leading, spacing: 10) {
-                            nadpis(s.nazev)
-                            radky(s.ids, po: 4, mezera: 12) { ikona($0) }.padding(.horizontal, 10)
-                        }
-                    }
-                    }
-                    if !hledam.isEmpty, skupiny.isEmpty { Text("Nic takového tu není.").foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity).padding(.vertical, 30) }
-                    if hledam.isEmpty { Button("Vrátit výchozí plochu") { ptaSe = true }.buttonStyle(Textove()).frame(maxWidth: .infinity).padding(.bottom, 30) }
-                }.padding(.top, 8)
+            List {
+                if hledam.isEmpty {
+                    Section { ForEach(WidgetPlochy.vse, id: \.self) { widget($0) } } header: { nadpis("Widgety") } footer: { Text("Každý widget je na ploše jednou. Druhá velikost ho vymění.").font(.footnote).foregroundStyle(Barva.slabsi) }
+                }
+                ForEach(skupiny) { s in Section { ForEach(s.ids, id: \.self) { ikona($0) } } header: { nadpis(s.nazev) } }
+                if !hledam.isEmpty, skupiny.isEmpty { Text("Nic takového tu není.").foregroundStyle(Barva.slabsi).listRowBackground(Barva.plocha2) }
+                if hledam.isEmpty { Section { Button("Vrátit výchozí plochu") { ptaSe = true }.foregroundStyle(Barva.text).listRowBackground(Barva.plocha2) } }
             }
-            .scrollDismissesKeyboard(.immediately).background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
+            .searchable(text: $hledam, placement: .navigationBarDrawer(displayMode: .always), prompt: "Hledat ikonu").autocorrectionDisabled()
             .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { zavri() } } }
             .confirmationDialog("Vrátit výchozí plochu? Tvoje rozložení a složky zmizí.", isPresented: $ptaSe, titleVisibility: .visible) { Button("Vrátit výchozí", role: .destructive, action: vychozi); Button("Zpět", role: .cancel) {} }
         }.dynamicTypeSize(...DynamicTypeSize.xxLarge).task { await v.obnovPracovniky() }
     }
-    private func nadpis(_ t: String) -> some View { Text(t).font(.headline).padding(.horizontal, 20).accessibilityAddTraits(.isHeader) }
-    private func volba(_ nazev: String, _ co: Binding<Bool>, _ ne: String, _ ano: String) -> some View {
-        Picker(nazev, selection: co) { Text(ne).tag(false); Text(ano).tag(true) }.pickerStyle(.segmented).padding(.horizontal, 18)
-    }
-    private func radky<O: View>(_ x: [String], po n: Int, mezera: CGFloat, @ViewBuilder _ o: @escaping (String) -> O) -> some View {
-        VStack(spacing: mezera) {
-            ForEach(Array(stride(from: 0, to: x.count, by: n)), id: \.self) { i in
-                HStack(alignment: .top, spacing: 0) { ForEach(0..<n, id: \.self) { j in Group { if x.indices.contains(i + j) { o(x[i + j]) } else { Color.clear.frame(height: 1) } }.frame(maxWidth: .infinity) } }
+    private func nadpis(_ t: String) -> some View { Text(t).font(.headline).textCase(nil).foregroundStyle(Barva.text) }
+    private func widget(_ k: String) -> some View {
+        let n = WidgetPlochy.nazev(k), (znak, barva) = WidgetPlochy.ikona(k)
+        return HStack(spacing: 12) {
+            DlazdiceLoga(obsah: .znak(znak), strana: 40, barva: Barva.hex(barva) ?? .gray)
+            Text(n).font(.body.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
+            ForEach([false, true], id: \.self) { s in
+                let je = widgety.contains { $0.klic == k && ($0.siroky == true) == s }
+                tlacitko(je ? "✓" : s ? "Široký" : "Malý", je: je) { pridej(NaPlose(id: "widget:" + k, siroky: s)) }
+                    .accessibilityLabel("Přidat widget \(n), \(s ? "široký" : "malý")").accessibilityValue(je ? "už na ploše" : "")
             }
-        }
-    }
-    private var widgetyKPridani: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            volba("Velikost", $siroke, "Malé", "Široké")
-            radky(WidgetPlochy.vse, po: siroke ? 1 : 2, mezera: 18) { k in
-                    let s = siroke, je = widgety.contains { $0.klic == k && ($0.siroky == true) == s }
-                    Button { pridej(NaPlose(id: "widget:" + k, siroky: s)) } label: {
-                        VStack(spacing: 8) {
-                            WidgetPlochy(druh: k, siroky: s).frame(width: s ? 330 : 156, height: 152).allowsHitTesting(false).overlay(alignment: .topTrailing) { znacka(je).offset(x: 6, y: -6) }
-                            Text(WidgetPlochy.nazev(k)).font(.footnote.weight(.medium))
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(Stisk()).disabled(je).accessibilityElement(children: .ignore).accessibilityLabel("Přidat widget \(WidgetPlochy.nazev(k)), \(s ? "široký" : "malý")").accessibilityValue(je ? "už na ploše" : "").accessibilityAddTraits(.isButton)
-            }.padding(.horizontal, 10)
-            Text("Klepnutím se přidá na plochu. Jinou velikost stejného widgetu jen vymění.").font(.footnote).foregroundStyle(Barva.slabsi).padding(.horizontal, 20)
-        }
+        }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
     private func ikona(_ id: String) -> some View {
-        let je = ma.contains(id)
-        return Button { pridej(NaPlose(id: id)) } label: {
-            VStack(spacing: 6) { IkonaPlochy(id: id, strana: 60).opacity(je ? 0.5 : 1).overlay(alignment: .topTrailing) { znacka(je).offset(x: 8, y: -8) }; Text(DilDnes.nazev(id, v)).font(.plocha(13, .medium)).lineLimit(1).minimumScaleFactor(0.8) }
-                .padding(.top, 8).frame(maxWidth: .infinity).contentShape(Rectangle())
-        }.buttonStyle(Stisk()).disabled(je).accessibilityElement(children: .ignore).accessibilityLabel("Přidat \(DilDnes.nazev(id, v))").accessibilityValue(je ? "už na ploše" : "").accessibilityAddTraits(.isButton)
+        let je = ma.contains(id), n = DilDnes.nazev(id, v)
+        return HStack(spacing: 12) {
+            IkonaPlochy(id: id, strana: 40)
+            Text(n).font(.body.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 4)
+            tlacitko(je ? "✓" : "Přidat", je: je) { pridej(NaPlose(id: id)) }.accessibilityLabel("Přidat \(n)").accessibilityValue(je ? "už na ploše" : "")
+        }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
-    private func znacka(_ je: Bool) -> some View { Image(systemName: je ? "checkmark" : "plus").font(.plocha(12, .heavy)).foregroundStyle(je ? Barva.text : Barva.naBarve).frame(width: 24, height: 24).background(je ? Barva.plocha2 : Barva.akcent, in: Circle()) }
+    private func tlacitko(_ t: String, je: Bool, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) { Text(t).font(.subheadline.weight(.semibold)).frame(minWidth: 44, minHeight: 30) }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(je ? Barva.slabsi : Barva.text).disabled(je)
+    }
 }

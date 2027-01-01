@@ -27,7 +27,7 @@ struct Vec: Equatable {
     }
     static func stranka(_ n: String) -> Vec { podle([n], znak: "play.rectangle.fill", barva: Barva.ruzova) }
     static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent.flatMap { Soukrome.bezLoga.contains($0) ? nil : $0 }], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
-    static func vic(_ x: Vic) -> Vec { Vec(znak: x == .prace ? "checkmark.circle.fill" : x.znak, barva: Barva.veci(x.rawValue)) }
+    static func vic(_ x: Vic) -> Vec { Vec(znak: x == .prace ? "checkmark.circle.fill" : x.znak, barva: Barva.hex(IkonaPlochy.barvy["vic:" + x.rawValue]) ?? Barva.veci(x.rawValue)) }
 }
 
 enum Loga {
