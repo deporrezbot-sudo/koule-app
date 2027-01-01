@@ -24,7 +24,7 @@ struct SchvalitView: View {
     private var ted: Otazka? { veci.first { $0.id == naRade } ?? veci.first }
     private var poradi: Int { (veci.firstIndex { $0.id == ted?.id } ?? 0) + 1 }
     private var tmave: Bool { ted?.oVideu == true }
-    private var smiHrat: Bool { uprava == nil && vystup == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
+    private var smiHrat: Bool { v.zalozka == .schvalit && uprava == nil && vystup == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
     private func zamkni(_ s: Double) {
         zamcenoDo = max(zamcenoDo, Date().addingTimeInterval(s)); zamceno = true; zamek?.cancel()
         let k = zamcenoDo
@@ -339,7 +339,7 @@ private struct StrankaVidea: View {
             }
             .frame(maxHeight: .infinity).contentShape(Rectangle())
             .overlay(alignment: .top) { if tahne { Text("\(PoznamkaVidea.cas(cas)) / \(PoznamkaVidea.cas(delka))").font(.title3.weight(.semibold)).monospacedDigit().offset(y: -30) } }
-            .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { p in tahne = true; cas = d * min(1, max(0, p.location.x / g.size.width)); skoc(cas) }.onEnded { _ in tahne = false })
+            .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { p in tahne = true; ZalozkyVC.zakazDo = Date().addingTimeInterval(0.4); cas = d * min(1, max(0, p.location.x / g.size.width)); skoc(cas) }.onEnded { _ in tahne = false })
         }
         .frame(height: 30).padding(.horizontal, 14).padding(.bottom, 4).animation(.easeOut(duration: 0.15), value: tahne)
         .accessibilityElement().accessibilityLabel("Čas videa").accessibilityValue("\(PoznamkaVidea.cas(cas)) z \(PoznamkaVidea.cas(delka))")

@@ -286,6 +286,8 @@ final class Velin: ObservableObject {
     @Published var plocha: Plocha? { didSet { if plocha != oldValue, let d = try? JSONEncoder().encode(plocha) { Uloziste.uloz("plocha", d) } } }
     @Published var bezPlochy = UserDefaults.standard.bool(forKey: "bezPlochy") { didSet { UserDefaults.standard.set(bezPlochy, forKey: "bezPlochy") } }
     @Published var domuNahoru = 0
+    @Published var plochaNaPosledni = 0
+    var plochaNaKonci = false, plochaZaneprazdnena = false
     func nactiPlochu() { if let u = Uloziste.nacti("plocha"), let p = try? JSONDecoder().decode(Plocha?.self, from: u.data) { plocha = p } }
     var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(domeny) }
     private var vychoziPlocha: Plocha {

@@ -41,7 +41,7 @@ struct PlochaView: View {
         VStack(spacing: 0) {
             nahore.frame(height: 44).padding(.horizontal, 20)
             GeometryReader { g in
-                let m = Miry(w: g.size.width, h: g.size.height)
+                let m = Miry(w: max(280, g.size.width), h: max(240, g.size.height))
                 let p = ukazana(m), k = kusy(p, m)
                 ZStack(alignment: .topLeading) {
                     Color.clear.contentShape(Rectangle())
@@ -54,6 +54,9 @@ struct PlochaView: View {
                 .coordinateSpace(name: "plocha")
                 .simultaneousGesture(listovani(m, pocet(p)))
                 .onChange(of: drzeno?.zvednuto == true) { _, je in if !je { pust(m) } }
+                .onChange(of: strana >= pocet(p) - 1, initial: true) { _, k in v.plochaNaKonci = k }
+                .onChange(of: uprava || slozka != nil, initial: true) { _, z in v.plochaZaneprazdnena = z }
+                .onChange(of: v.plochaNaPosledni) { strana = max(0, pocet(p) - 1) }
                 .onChange(of: pocet(p), initial: true) { _, n in pocetStran = n; if tah == nil, strana >= n { withAnimation(.snappy) { strana = max(0, n - 1) } } }
                 .overlay(alignment: .bottom) { karty }
                 .overlay { if let s = slozka, let x = p.kde(s).map({ p.stranky[$0.s][$0.i] }) { otevrenaSlozka(x, m) } }
@@ -163,8 +166,8 @@ struct PlochaView: View {
         DragGesture(minimumDistance: 14, coordinateSpace: .named("plocha"))
             .updating($posun) { h, s, _ in
                 guard tah == nil, slozka == nil, abs(h.translation.width) > abs(h.translation.height) || s != 0 else { return }
-                let x = h.translation.width, kraj = (strana == 0 && x > 0) || (strana >= n - 1 && x < 0)
-                s = kraj ? x / 3 : x
+                let x = h.translation.width
+                s = strana == 0 && x > 0 ? x / 3 : strana >= n - 1 && x < 0 ? (uprava ? x / 3 : 0) : x
             }
             .onEnded { h in
                 guard tah == nil, slozka == nil, abs(h.translation.width) > abs(h.translation.height) else { return }

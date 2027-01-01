@@ -24,7 +24,6 @@ struct KalendarView: View {
                     if zdroj.neumi { Prazdno(znak: "hourglass", text: "Server tohle zatím neumí", pod: "Přibude s novější verzí serveru.") }
                     else {
                         Karta { VStack(spacing: 6) { nazvyDnu; tyden ? AnyView(rada(Mrizka.tyden(den))) : AnyView(mrizka) } }
-                            .gesture(DragGesture(minimumDistance: 40).onEnded { g in if abs(g.translation.width) > 2 * abs(g.translation.height) { posun(g.translation.width < 0 ? 1 : -1) } })
                         obsah
                     }
                 }

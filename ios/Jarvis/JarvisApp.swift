@@ -44,6 +44,7 @@ extension JarvisApp {
 
 struct Koren: View {
     @EnvironmentObject var v: Velin
+    @EnvironmentObject var cesty: Cesty
     @EnvironmentObject var zamek: Zamek
     @ObservedObject private var denni = Denni.spolecne
     @ObservedObject private var poslech = Poslech.spolecny
@@ -64,13 +65,7 @@ struct Koren: View {
     @State private var klavesnice = false
     private var zalozky: some View {
         VStack(spacing: 0) {
-            TabView(selection: $v.zalozka) {
-                PrehledView().toolbar(.hidden, for: .tabBar).tag(Zalozka.dnes)
-                SchvalitView().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.schvalit)
-                ChatZalozka().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.jarvis)
-                NavigationStack { KalendarView() }.onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
-                VicView().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
-            }
+            Zalozky(v: v, zamek: zamek, cesty: cesty, zalozka: v.zalozka).ignoresSafeArea(.container, edges: [.top, .horizontal])
             if !klavesnice, !v.bezListy { Lista() }
         }
         .background { if v.zalozka == .schvalit, v.tmavaLista { OkoloVidea(obraz: v.obrazVidea).overlay { Color.black.opacity(OkoloVidea.dole).ignoresSafeArea() }.animation(.easeInOut(duration: 0.3), value: v.obrazVidea) } else { Pozadi() } }
