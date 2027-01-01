@@ -65,7 +65,9 @@ final class DotykyRolovani: XCTestCase {
         XCTAssertFalse(nadpis.exists, "tah dolů z horní polohy výběr nezavřel")
     }
     func test5Klepnuti() {
-        otevri(); let b = app.buttons["Přidat widget Hodiny, malý"].firstMatch; let f = b.frame
+        otevri(); let b = app.buttons["Přidat widget Hodiny, malý"].firstMatch; XCTAssert(b.waitForExistence(timeout: 10), "tlačítko není ve výběru")
+        var f = b.frame; for _ in 0..<20 where f.isInfinite || f.isNull || f.isEmpty { Thread.sleep(forTimeInterval: 0.5); f = b.frame }   // na zahlceném stroji ještě nemá polohu
+        guard !f.isInfinite, !f.isNull, !f.isEmpty else { return XCTFail("tlačítko nemá polohu") }
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.05)
         XCTAssert(nadpis.waitForNonExistence(timeout: 5), "klepnutí nepřidalo widget"); XCTAssert(app.buttons["Hodiny"].firstMatch.waitForExistence(timeout: 5), "widget není na ploše")
     }
