@@ -1,0 +1,16 @@
+include: [project.yml]
+targets:
+  Dotyky:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITesty]
+    dependencies: [{ target: Jarvis }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.example.dotyky
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Jarvis
+schemes:
+  Dotyky:
+    build: { targets: { Jarvis: all, Dotyky: [test] } }
+    test: { config: Debug, targets: [Dotyky] }
