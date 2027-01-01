@@ -21,6 +21,12 @@ struct ChatView: View {
     @State private var drziDo = Date.distantPast
     @State private var pokynyOtevrene = false
     @State private var skok: Pokyn.Cast?
+    @State private var odRadku: String?
+    private var ukazane: ArraySlice<RadekChatu> {
+        if let o = odRadku, let i = chat.radky.firstIndex(where: { $0.id == o }) { return chat.radky[i...] }
+        return chat.radky.suffix(Self.naraz)
+    }
+    private static let naraz = 30
     @State private var vystup: Vystup?
     @State private var priloha: PrilohaZpravy?
 
@@ -55,12 +61,11 @@ struct ChatView: View {
         ScrollViewReader { p in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                  LazyVStack(alignment: .leading, spacing: 22) {
-                    if chat.starsi { Button("Načíst starší") { Task { await chat.nactiStarsi() } }.font(.footnote).frame(maxWidth: .infinity) }
+                    if chat.starsi || ukazane.count < chat.radky.count { Button("Načíst starší") { Task { await dalsiStarsi(p) } }.font(.footnote).frame(maxWidth: .infinity, minHeight: 44) }
                     if chat.radky.isEmpty && chat.fronta.isEmpty {
                         if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { Kostra(kolik: 3) }
                     }
-                    ForEach(chat.radky) { r in
+                    ForEach(ukazane) { r in
                         Group {
                             switch r {
                             case .zprava(let z): radek(z)
@@ -68,7 +73,6 @@ struct ChatView: View {
                             }
                         }.id(r.id)
                     }
-                  }
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
                     if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
@@ -94,6 +98,15 @@ struct ChatView: View {
         withAnimation { p.scrollTo("konec", anchor: .bottom) }
         Task { try? await Task.sleep(for: .milliseconds(350)); if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
     }
+    private func dalsiStarsi(_ p: ScrollViewProxy) async {
+        guard let ted = ukazane.first?.id else { await chat.nactiStarsi(); return }
+        odRadku = ted
+        if chat.radky.first?.id == ted { await chat.nactiStarsi() }
+        guard let i = chat.radky.firstIndex(where: { $0.id == ted }), i > 0 else { return }
+        odRadku = chat.radky[max(0, i - Self.naraz)].id
+        try? await Task.sleep(nanoseconds: 60_000_000)
+        p.scrollTo(ted, anchor: .top)
+    }
     private func cil(_ p: ScrollViewProxy) {
         guard case .zprava(let id)? = v.cil, hlavni else { return }
         v.cil = nil
@@ -114,7 +127,8 @@ struct ChatView: View {
                 v.hlaska = !chat.starsi ? "Tahle zpráva v rozhovoru není." : v.spojeno ? "Zpráva je starší. Dej nahoře Načíst starší." : "Bez spojení ji nejde dohledat."
                 return
             }
-            try? await Task.sleep(nanoseconds: 100_000_000)
+            if !ukazane.contains(where: { $0.id == r }), let i = chat.radky.firstIndex(where: { $0.id == r }) { odRadku = chat.radky[max(0, i - 5)].id }
+            try? await Task.sleep(nanoseconds: 150_000_000)
             withAnimation { p.scrollTo(r, anchor: .center) }
         }
     }
