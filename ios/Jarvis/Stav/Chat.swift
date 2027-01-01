@@ -4,9 +4,7 @@ import SwiftUI
 final class Chat: ObservableObject, Identifiable {
     let kontext: String
     var id: String { kontext }
-    @Published var zpravy: [Zprava] = [] { didSet { if zpravy != oldValue { poskladej() } } }
-    @Published private(set) var vystupy: [Vystup] = [] { didSet { if vystupy != oldValue { poskladej() } } }
-    private(set) var radky: [RadekChatu] = []
+    @Published var zpravy: [Zprava] = []
     @Published var pracuje = false
     @Published var starsi = false
     @Published var nacteno = false
@@ -43,13 +41,7 @@ final class Chat: ObservableObject, Identifiable {
         guard let j = try? await velin.nacti(cesta + "&pred=" + velin.cast(p.id), uloz: false) else { return }
         let nove = cti(j)
         starsi = (j.b("starsi") ?? false) && !nove.isEmpty
-        vystupy = Nahledy.sluc(j.pole("vystupy").compactMap(Vystup.init), vystupy)
         zpravy = Rozhovor.sluc(zpravy, nove, nejvys: .max)
-    }
-    private func poskladej() { radky = Nahledy.radky(zpravy, vystupy) }
-    func ukazano(_ x: Vystup) {
-        let n = Nahledy.odPrvni([x], zpravy, starsi: starsi)
-        if !n.isEmpty { vystupy = Nahledy.sluc(vystupy, n) }
     }
     private func cti(_ j: J) -> [Zprava] { j.pole("zpravy").compactMap { Zprava($0, uzivatel: Soukrome.uzivatel, klicPro: Soukrome.klicPro) } }
 
@@ -59,7 +51,6 @@ final class Chat: ObservableObject, Identifiable {
         let navazuje = Rozhovor.bezDiry(zpravy, nove, starsi: jsouStarsi)
         if navazuje.isEmpty { starsi = jsouStarsi }
         zpravy = Rozhovor.sluc(navazuje, nove, nejvys: max(200, navazuje.count + nove.count))
-        vystupy = Nahledy.odPrvni(Nahledy.sluc(vystupy, j.pole("vystupy").compactMap(Vystup.init)), zpravy, starsi: starsi)
         if let na = j.s("tah_konec_na"), let jak = j.s("tah_konec") { konce[na] = jak }
         guard !zUloziste else { return }
         nacteno = true

@@ -304,11 +304,10 @@ struct Vystup: Identifiable, Equatable {
     var id: String, oblast: String?, projekt: String?, popis: String, nazev: String, mime: String, nahled: String?, disk: URL?, cas: Date?, agent: String?
     var sirka: Int?, vyska: Int?, delka: Int?, otazkaId: Int?, stavSouboru: String?, rozhodnuti: String?, cekaNaTebe: Bool, soubor: String?, velikost: Int?
     var md5: String?, nahrazuje: String?, minule: [String], predani: String?, predaniChyba = false, predaniCas: Date?
-    var chatCas: Date?
     init?(_ j: J) {
         guard let i = j.s("id") else { return nil }
         id = i; oblast = j.s("oblast"); projekt = j.s("projekt"); nazev = j.s("nazev") ?? ""; popis = j.s("popis") ?? nazev
-        mime = j.s("mime") ?? ""; nahled = j.s("nahled"); cas = j.cas("cas"); agent = j.s("agent"); chatCas = j.cas("chat_cas") ?? cas
+        mime = j.s("mime") ?? ""; nahled = j.s("nahled"); cas = j.cas("cas"); agent = j.s("agent")
         sirka = j.i("sirka"); vyska = j.i("vyska"); delka = (j.d["delka_s"] as? NSNumber).map { Int($0.doubleValue.rounded()) }
         otazkaId = j.i("otazka_id"); stavSouboru = j.s("stav_souboru"); soubor = j.s("soubor"); velikost = j.i("velikost")
         let druhStavu = j.o("stav").s("druh") ?? j.s("stav")

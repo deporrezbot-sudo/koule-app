@@ -688,13 +688,7 @@ final class Velin: ObservableObject {
         case "telefony", "obnova": brzy("prehled") { [weak self] in await self?.obnovPrehled() }
         case "pokyny" where j.ma("pokyny"): prevezmiPokyny(j)
         case "ucty" where j.ma("ucty"): vyuziti = j.pole("ucty").compactMap(Vyuziti.init)
-        case "vystup", "ukazka":
-            for m in Nahledy.mistnosti(j) {
-                guard var x = Vystup(j.o("vystup")) else { break }
-                x.chatCas = m.cas ?? x.chatCas
-                chaty.first { $0.key.lowercased() == m.kontext.lowercased() }?.value.ukazano(x)
-            }
-            brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
+        case "vystup", "ukazka": brzy("vystupy") { [weak self] in self?.vystupyZmena += 1; await self?.obnovOblasti() }
         case "oblast": brzy("oblasti") { [weak self] in await self?.obnovOblasti() }
         default: break
         }
@@ -954,13 +948,6 @@ final class Velin: ObservableObject {
         }
         return cil
     }
-    func soubor(_ p: PrilohaZpravy) async throws -> URL {
-        guard let s = spojeni else { throw Chyba.odhlaseno }
-        guard let z = p.soubor else { throw Chyba.text("Tenhle soubor už na serveru není.") }
-        let cil = Uloziste.misto(p)
-        if !FileManager.default.fileExists(atPath: cil.path) { try await s.stahni(z, do: cil) }
-        return cil
-    }
     func video(_ x: Vystup) async throws -> (URL, Bool) {
         let cil = Uloziste.misto(x)
         if !FileManager.default.fileExists(atPath: cil.path), umi.contains("lehke_video"), x.md5 != nil, Sit.draha || pcSpi, let s = spojeni {
@@ -1012,7 +999,6 @@ final class Velin: ObservableObject {
     private func vycisti(nechat: Set<String> = []) {
         generace += 1; spojeno = false; pracovniciZkus = nil
         zastavBeh(); Widgety.zapomen(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
-        MaleObrazky.smaz()
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         kadr.vycisti()
         Uloziste.smazVse(nechat: nechat)
