@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @MainActor
 final class PocasiStav: ObservableObject {
@@ -11,12 +12,18 @@ final class PocasiStav: ObservableObject {
     private init() {
         mesto = UserDefaults.standard.data(forKey: "pocasiMesto").flatMap { try? JSONDecoder().decode(Mesto.self, from: $0) }
         data = mesto == nil ? nil : UserDefaults.standard.data(forKey: "pocasiData").flatMap(Pocasi.init)
+        doWidgetu()
     }
     func vyber(_ m: Mesto) {
         guard m != mesto else { return }
         mesto = m; data = nil; chyba = false; zkuseno = .distantPast
         UserDefaults.standard.set(try? JSONEncoder().encode(m), forKey: "pocasiMesto"); UserDefaults.standard.removeObject(forKey: "pocasiData")
-        Task { await obnov() }
+        doWidgetu(); Task { await obnov() }
+    }
+    private func doWidgetu() {
+        guard Uloziste.zapnuto, let m = mesto, let d = try? JSONEncoder().encode(m) else { return }
+        let t = String(decoding: d, as: UTF8.self)
+        if Klicenka.nacti("pocasi") != t { Klicenka.uloz(t, "pocasi"); WidgetCenter.shared.reloadTimelines(ofKind: "JarvisPocasi") }
     }
     func obnov() async {
         guard let m = mesto, let u = m.predpoved, !bezi, Date().timeIntervalSince(zkuseno) > (chyba ? 120 : 1200) else { return }

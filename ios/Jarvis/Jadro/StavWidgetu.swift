@@ -5,13 +5,28 @@ struct StavWidgetu: Codable, Equatable {
     var otazky = 0, videa = 0, kredity = 0, jenPC = 0
     var jenPCZname = true
     var zdravi: StavKarty = .nevim, nadpis = ""
+    var prvni: [Vec]?
+    struct Vec: Codable, Equatable {
+        var id: Int, nazev: String, druh: String
+        var odkaz: URL { URL(string: "jarvis://vec/otazka/\(id)") ?? StavWidgetu.schvalit }
+        init(_ o: Otazka) {
+            id = o.id; druh = o.oVideu ? "video" : o.oKreditech ? "kredity" : "otázka"
+            nazev = o.agent.hasPrefix("Hokej") ? "Otázka k hokeji" : StavWidgetu.nazev(o)
+        }
+    }
+    static func nazev(_ o: Otazka) -> String {
+        if o.oKreditech { return o.ucel.flatMap { $0.isEmpty ? nil : Tajne.zakryj($0) } ?? "Žádost o kredity" }
+        let r = o.text.split(separator: "\n").first.map(String.init) ?? o.text
+        let bez = ["Schválit video: ", "Schválit video "].first(where: r.hasPrefix).map { String(r.dropFirst($0.count)) } ?? r
+        return String(Tajne.zakryj(bez.replacingOccurrences(of: "**", with: "")).prefix(90))
+    }
 
     static let plati: TimeInterval = 3600
 
     init(otazky o: [Otazka], jenPC: Int, jenPCZname: Bool, souhrn: Souhrn, kdy: Date, ted: Date) {
         self.kdy = kdy; zapsano = ted
         videa = o.filter(\.oVideu).count; kredity = o.filter(\.oKreditech).count; otazky = o.count - videa - kredity
-        self.jenPC = jenPC; self.jenPCZname = jenPCZname; zdravi = souhrn.celkem; nadpis = souhrn.nadpis
+        self.jenPC = jenPC; self.jenPCZname = jenPCZname; zdravi = souhrn.celkem; nadpis = souhrn.nadpis; prvni = o.prefix(2).map(Vec.init)
     }
     init?(prehled p: J, zdravi z: J?, ted: Date) {
         guard p.d["otazky"] is [Any] else { return nil }
@@ -40,6 +55,6 @@ struct StavWidgetu: Codable, Equatable {
         guard pocet(ted) != nil else { return "" }
         return [otazky > 0 ? Self.otazek(otazky) : nil, videa > 0 ? Self.videi(videa) : nil, kredity > 0 ? Self.zadosti(kredity) : nil, jenPC > 0 ? "\(jenPC) na PC" : nil].compactMap { $0 }.joined(separator: " · ")
     }
-    func cil(_ ted: Date) -> URL { (pocet(ted) ?? 0) > 0 ? Self.schvalit : Self.dnes }
+    func cil(_ ted: Date) -> URL { (pocet(ted) ?? 0) > 0 ? prvni?.first?.odkaz ?? Self.schvalit : Self.dnes }
     static let schvalit = URL(string: "jarvis://schvalit")!, dnes = URL(string: "jarvis://vec")!, hlas = URL(string: "jarvis://hlas")!
 }

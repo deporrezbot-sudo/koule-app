@@ -56,6 +56,8 @@ targets:
       - path: Jarvis/Stav/ZivyPrubeh.swift
       - path: Jarvis/Vzhled/Barva.swift
       - path: Jarvis/Vzhled/WidgetVzhled.swift
+      - path: Jarvis/Vzhled/Obloha.swift
+      - path: Jarvis/Vzhled/WidgetKresby.swift
       - path: Jarvis/Resources/loga/m.webp
         optional: true
         buildPhase: resources

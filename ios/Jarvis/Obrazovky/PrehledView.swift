@@ -57,6 +57,7 @@ struct PrehledView: View {
         switch v.cil {
         case .domena("treninky")? where v.otevriHokej(): v.cil = nil
         case .domena(let id)?: cesty.dnes = NavigationPath([id]); v.cil = nil
+        case .pocasi?: cesty.dnes = NavigationPath(); cesty.dnes.append(PocasiAppka()); v.cil = nil
         case .prehled?: if cesty.dnes.isEmpty { v.domuNahoru += 1 } else { cesty.dnes = NavigationPath() }; v.cil = nil
         default: break
         }
@@ -160,7 +161,7 @@ struct PrehledView: View {
         case ("vec", "hledat"): cesty.dnes.append(Hledat())
         case ("vec", "schvalit"): v.zalozka = .schvalit
         case ("widget", "ceka"): if let o = v.keSchvaleni.first { v.cil = .otazka(o.id) }; v.zalozka = .schvalit
-        case ("widget", "pocasi"): mesto = true
+        case ("widget", "pocasi"): if PocasiStav.spolecny.mesto == nil { mesto = true } else { cesty.dnes.append(PocasiAppka()) }
         case ("widget", "hokej"): cesty.dnes.append("treninky")
         case ("widget", _): v.zalozka = .kalendar
         default: otevri(d)

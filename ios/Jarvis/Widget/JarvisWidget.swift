@@ -3,7 +3,7 @@ import WidgetKit
 
 @main
 struct JarvisWidgety: WidgetBundle {
-    var body: some Widget { NaPlochu(); NaZamek(); PrubehWidget() }
+    var body: some Widget { NaPlochu(); PocasiWidget(); NaZamek(); PrubehWidget() }
 }
 
 struct Zaznam: TimelineEntry {
@@ -77,12 +77,12 @@ private struct PlochaPohled: View {
     private var doba: Doba { Klicenka.doba(z.date) }
     var body: some View {
         Group {
-            if velikost == .systemMedium { WidgetStredni(stav: z.stav, prihlasen: z.prihlasen, ted: z.date, plne: rezim == .fullColor) }
-            else { WidgetMaly(stav: z.stav, prihlasen: z.prihlasen, ted: z.date, plne: rezim == .fullColor) }
+            let u = CekaUdaj(z.stav, prihlasen: z.prihlasen, z.date)
+            CekaKresba(u: u, siroky: velikost == .systemMedium, plne: rezim == .fullColor, mikrofon: velikost == .systemMedium).animation(.snappy(duration: 0.8), value: u.n)
         }
         .environment(\.colorScheme, doba.tmava ? .dark : .light)
         .widgetURL(z.stav?.cil(z.date) ?? StavWidgetu.dnes)
-        .containerBackground(for: .widget) { WidgetPozadi(doba: doba) }
+        .containerBackground(for: .widget) { CekaPozadi(podoba: CekaUdaj(z.stav, prihlasen: z.prihlasen, z.date).podoba).environment(\.colorScheme, doba.tmava ? .dark : .light) }
     }
 }
 private struct ZamekPohled: View {

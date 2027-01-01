@@ -10,6 +10,7 @@ extension View {
             .navigationDestination(for: StavOblasti.self) { DomenaView(id: $0.id, jenStav: true) }
             .navigationDestination(for: Hledat.self) { _ in HledaniView() }
             .navigationDestination(for: AgentiAppka.self) { _ in AgentiView().rozvinuto("vec:agenti") }
+            .navigationDestination(for: PocasiAppka.self) { _ in PocasiView().rozvinuto("widget:pocasi") }
             .navigationDestination(for: AgentKroky.self) { AgentKrokyView(jmeno: $0.jmeno) }
             .navigationDestination(for: UgcAppka.self) { _ in UgcView().rozvinuto("vec:ugc") }
             .navigationDestination(for: Stranka.self) { StrankaView(id: $0.id).rozvinuto("stranka:" + $0.id) }

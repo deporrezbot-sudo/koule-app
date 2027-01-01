@@ -186,6 +186,7 @@ jobs:
             agenti) VSE="agenti agentikroky chat plochaknihovna";;
             agentivelke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="agenti agentikroky";;
             odkaz) VSE="plochaodkaz";;
+            nebe) VSE="widget widget2 widget3 widget4 widget5 widgetyvelke widgetymale widgetybez nebe2 nebe61 nebe0n nebe71";;
             widgety) VSE="widgetyvelke widgetymale widgetybez plochaknihovna";;
             plocha) VSE="plocha plocha2 plochauprava plochaslozka plochaknihovna plochawidgety plochaodkaz chatklavesnice vypadek jede vic";;
             hokejapp) VSE="hokej hokejdva hokejtrenink hokejveta hokejanimace hokejkadr kadrprazdny hokejdresy hokejpetky dresynejasne hokejtesty hokejkarta hokejtest hokejled nalede naledeseznam naledekonec hokejceka hokejnavrh2 hokejpriprava";;
