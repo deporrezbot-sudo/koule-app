@@ -585,6 +585,13 @@ final class Velin: ObservableObject {
             }
         }
     }
+    @Published private(set) var postaveno = 0
+    func nactiZnovu() { beh?.cancel(); beh = nil; postaveno += 1; spust() }
+    var posledniStav: String? {
+        guard nacteno, let k = prehledKdy else { return nil }
+        let n = cekaNaTebe
+        return "Poslední známý stav \(Cas.stari(k, ted())): " + (n == 0 ? "nic na tebe nečekalo." : "\((2...4).contains(n) ? "čekaly" : n == 1 ? "čekala" : "čekalo") na tebe \(Cesky.pocet(n, "věc", "věci", "věcí")).")
+    }
     func zastavBeh() { if spojeno { Widgety.obnov(self) }; odesliRozhodnutiHned(); beh?.cancel(); beh = nil; selhani = 2; spojeno = false; zkuseno = false }
 
     private func poslouchejZive() async {

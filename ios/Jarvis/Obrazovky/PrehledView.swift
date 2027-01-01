@@ -25,7 +25,7 @@ struct PrehledView: View {
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     VStack(spacing: 16) {
-                        hlavicka
+                        hlavicka.onAppear { HlidacStartu.spolecny.obsah() }
                         if let x = v.obnova { Karta { KartaObnovy(x: x) } }
                         ForEach(v.cekajiciTelefony) { t in Karta { KartaTelefonu(t: t) } }
                         if v.stareDnes { mozaika } else { domu }

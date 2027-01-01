@@ -8,13 +8,16 @@ struct JarvisApp: App {
     @Environment(\.scenePhase) private var faze
 
     init() {
+        HlidacStartu.spolecny.krok("start")
         var v: Velin?, bezZamku = false
         let s: Spojeni? = v != nil ? nil : Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu).flatMap { a in Klicenka.nacti("token").map { ServerSpojeni(adresa: a, token: $0) } }
         let hotovy = v ?? Velin(spojeni: s)
         _velin = StateObject(wrappedValue: hotovy)
         MluvitZkratka.velin = hotovy
         Sit.zacni()
-        _zamek = StateObject(wrappedValue: Zamek(vypnuto: bezZamku || hotovy.spojeni == nil))
+        let z = Zamek(vypnuto: bezZamku || hotovy.spojeni == nil)
+        _zamek = StateObject(wrappedValue: z)
+        HlidacStartu.spolecny.zacni(hotovy, z)
     }
 
     var body: some Scene {
@@ -45,7 +48,8 @@ struct Koren: View {
     @ObservedObject private var denni = Denni.spolecne
     @ObservedObject private var poslech = Poslech.spolecny
     var body: some View {
-        Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
+        Group { if zamek.zamceno { Zamceno().onAppear { HlidacStartu.spolecny.obsah() } } else if prazdno { Color(red: 0.039, green: 0.031, blue: 0.039).ignoresSafeArea() } else { zalozky.zakryt().id(v.postaveno) } }
+            .onAppear { HlidacStartu.spolecny.krok("koren") }
             .tint(Barva.akcent).toggleStyle(Prepinac()).preferredColorScheme(denni.schema)
             .onChange(of: poslech.jede ? .vlni : v.stavM, initial: true) { _, p in Dychani.spolecne.nastav(\.pohyb, p) }
             .onChange(of: v.zalozka != .dnes && v.zalozka != .jarvis, initial: true) { _, j in Dychani.spolecne.nastav(\.jemne, j) }
@@ -54,15 +58,18 @@ struct Koren: View {
             .statusBarHidden(!zamek.zamceno && v.zalozka == .schvalit && v.tmavaLista)
             .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }
+    private var prazdno: Bool {
+        return false
+    }
     @State private var klavesnice = false
     private var zalozky: some View {
         VStack(spacing: 0) {
             TabView(selection: $v.zalozka) {
                 PrehledView().toolbar(.hidden, for: .tabBar).tag(Zalozka.dnes)
-                SchvalitView().toolbar(.hidden, for: .tabBar).tag(Zalozka.schvalit)
-                ChatZalozka().toolbar(.hidden, for: .tabBar).tag(Zalozka.jarvis)
-                NavigationStack { KalendarView() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
-                VicView().toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
+                SchvalitView().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.schvalit)
+                ChatZalozka().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.jarvis)
+                NavigationStack { KalendarView() }.onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.kalendar)
+                VicView().onAppear { HlidacStartu.spolecny.obsah() }.toolbar(.hidden, for: .tabBar).tag(Zalozka.vic)
             }
             if !klavesnice, !v.bezListy { Lista() }
         }

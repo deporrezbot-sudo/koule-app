@@ -127,6 +127,7 @@ struct NastaveniView: View {
     @AppStorage(ZivyPrubeh.klic) private var zivy = true
     @AppStorage("nahlas") private var nahlas = true
     @State private var odhlasit = false
+    @State private var starty: [ZaznamStartu] = []
     var body: some View {
         Group {
             Form { Group {
@@ -153,6 +154,7 @@ struct NastaveniView: View {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }
                     LabeledContent("Obnova appky") { hl("sama, když jsi na domácí Wi-Fi a běží PC") }
                     LabeledContent("Verze", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                    LabeledContent("Poslední starty") { hl(ZaznamStartu.veta(starty)) }
                     LabeledContent("Kredity z telefonu") { hl(v.cekamNaPotvrzeni ? "čeká na potvrzení" : v.faceIdZmena ? "přes Face ID, možná nepůjde" : v.smiKredity ? "přes Face ID" : "jen na PC") }
                     if v.faceIdZmena { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.slabsi) }
                     if v.cekamNaPotvrzeni { Text(KartaTelefonu.vetaCekam).font(.footnote).foregroundStyle(Barva.pozor) }
@@ -167,7 +169,7 @@ struct NastaveniView: View {
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
         }
-        .task { await v.obnovPush() }
+        .task { starty = await HlidacStartu.spolecny.starty(); await v.obnovPush() }
         .confirmationDialog("Odhlásit telefon?", isPresented: $odhlasit, titleVisibility: .visible) { Button("Odhlásit a smazat obsah", role: .destructive) { v.odhlas() }; Button("Zpět", role: .cancel) {} } message: { Text("Smaže se přístup, uložená historie i neodeslané zprávy." + (v.umiTelefony && v.smiKredity && v.telefony.filter(\.schvaluje).count <= 1 ? " Je to tvůj jediný telefon, který schvaluje kredity. Po odhlášení ho nebude čím potvrdit. Když chceš jen nový kód, použij Přihlásit znovu." : "")) }
     }
     private func hl(_ t: String) -> Text { Text(t).foregroundStyle(Barva.slabsi) }
