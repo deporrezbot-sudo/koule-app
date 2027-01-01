@@ -8,7 +8,7 @@ struct PrubehTreninku: Codable, Equatable {
     private(set) var predtim: Double = 0
     private(set) var ubehle: [Int: Double] = [:]
     private(set) var zmeneno: Date
-    private(set) var popis: String?
+    private(set) var klice: [String] = []
     init(klic: String, ted: Date) { self.klic = klic; zmeneno = ted }
 
     static func kroky(_ p: PlanTreninku) -> [Krok] { CastTreninku.allCases.flatMap { c in p[c].filter { !$0.prazdny }.map { Krok(cast: c, radek: $0) } } }
@@ -17,15 +17,20 @@ struct PrubehTreninku: Codable, Equatable {
     mutating func prepni(_ ted: Date) { if bezi != nil { predtim = ubehlo(ted); bezi = nil } else { bezi = ted }; zmeneno = ted }
     mutating func jdi(na n: Int, z pocet: Int, _ ted: Date) {
         let n = min(max(0, n), max(0, pocet - 1)); guard n != krok else { return }
-        ubehle[krok] = ubehlo(ted); krok = n; popis = nil; predtim = ubehle[n] ?? 0; if bezi != nil { bezi = ted }; zmeneno = ted
+        ubehle[krok] = ubehlo(ted); krok = n; predtim = ubehle[n] ?? 0; if bezi != nil { bezi = ted }; zmeneno = ted
     }
     mutating func srovnej(_ k: [Krok], _ ted: Date) {
-        if let popis, !(k.indices.contains(krok) && k[krok].radek.popis == popis) {
-            let cas = ubehlo(ted), b = bezi != nil; ubehle = [:]
-            if let n = k.firstIndex(where: { $0.radek.popis == popis }) { krok = n; predtim = cas } else { krok = platny(k.count); predtim = 0 }
-            bezi = b ? ted : nil
+        let n = k.map { $0.cast.rawValue + "|" + $0.radek.popis + "|" + $0.radek.minuty }, stare = klice
+        klice = n
+        guard !stare.isEmpty, n != stare else { krok = platny(k.count); return }
+        func misto(_ i: Int) -> Int? {
+            guard stare.indices.contains(i) else { return nil }
+            let m = n.indices.filter { n[$0] == stare[i] }, p = stare[..<i].filter { $0 == stare[i] }.count
+            return m.indices.contains(p) ? m[p] : m.last ?? (n.count == stare.count && !stare.contains(n[i]) ? i : nil)
         }
-        krok = platny(k.count); popis = k.indices.contains(krok) ? k[krok].radek.popis : nil
+        let cas = ubehlo(ted), b = bezi != nil, m = misto(krok)
+        var u: [Int: Double] = [:]; for (i, c) in ubehle where i != krok { if let x = misto(i), x != m { u[x] = c } }
+        ubehle = u; krok = m ?? platny(k.count); predtim = m == nil ? 0 : cas; bezi = b ? ted : nil
     }
     func platny(_ pocet: Int) -> Int { min(krok, max(0, pocet - 1)) }
     func plati(_ ted: Date) -> Bool { ted.timeIntervalSince(zmeneno) < 4 * 3600 }

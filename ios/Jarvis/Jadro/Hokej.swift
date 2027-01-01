@@ -110,7 +110,7 @@ struct Trenink: Identifiable, Equatable {
 
 struct KonceptTreninku: Codable, Equatable {
     var plan: PlanTreninku, verze: String?
-    var pred: PlanTreninku?
+    var pred: [PlanTreninku]?
 }
 
 struct Cviceni: Identifiable, Equatable {

@@ -25,7 +25,7 @@ struct NaLedeView: View {
         }
         .padding(.horizontal, 20).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black.ignoresSafeArea()).foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .onChange(of: p, initial: true) { _, n in if !konci { v.ulozPrubeh(n) } }
+        .onChange(of: p, initial: true) { _, n in if !konci, n.bezi != nil || v.naLede?.klic == n.klic { v.ulozPrubeh(n) } }
         .task(id: "\(p.bezi != nil)\(faze == .active)") { await nespi() }.onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .task(id: p) { await pockejNaKonec() }
         .sensoryFeedback(.warning, trigger: vyprselo)
@@ -96,7 +96,9 @@ struct NaLedeView: View {
                 Button { jdi(n); seznam = false } label: {
                     HStack(alignment: .firstTextBaseline) { VStack(alignment: .leading, spacing: 2) { Text(k.radek.popis.isEmpty ? "Bez popisu" : PlanTreninku.citelne(k.radek.popis)).font(.body.weight(n == i ? .bold : .regular)); Text(k.cast.nazev).font(.footnote).foregroundStyle(Barva.slabsi) }; Spacer(); Text(k.radek.minuty.isEmpty ? "" : k.radek.minuty + " min").foregroundStyle(Barva.slabsi) }.frame(minHeight: 48).contentShape(Rectangle())
                 }.listRowBackground(n == i ? Barva.pruh : Barva.plocha).accessibilityAddTraits(n == i ? .isSelected : [])
-            } }.scrollContentBackground(.hidden).background(Pozadi()).foregroundStyle(Barva.text)
+            }
+                Button("Ukončit trénink", role: .destructive) { seznam = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ukoncit = true } }.frame(minHeight: 48).listRowBackground(Barva.plocha)
+            }.scrollContentBackground(.hidden).background(Pozadi()).foregroundStyle(Barva.text)
                 .navigationTitle("Celý trénink").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { seznam = false } } }
         }
     }
