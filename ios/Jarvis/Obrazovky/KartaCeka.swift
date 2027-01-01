@@ -10,6 +10,7 @@ struct KartaCeka: View {
     @State private var uprava: SchvalitView.Uprava?
     @State private var kPotvrzeni: Otazka?
     @State private var posila = false
+    @State private var videt = true
     @State private var zamceno = true
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
@@ -22,10 +23,10 @@ struct KartaCeka: View {
     var body: some View {
         VStack(spacing: 0) {
             if let o = veci.first {
-                Button { jdi(o) } label: { if akce, o.oVideu { sVideem(o) } else if o.vystupId != nil { velka(o) } else { slovem(o) } }.buttonStyle(Stisk())
+                Button { jdi(o) } label: { if akce, o.oVideu { sVideem(o) } else if akce, o.vystupId != nil { sObrazem(o) } else if o.vystupId != nil { velka(o) } else { slovem(o) } }.buttonStyle(Stisk())
                     .accessibilityElement(children: .ignore).accessibilityLabel("Čeká na tebe \(v.cekaNaTebe): \(nazev(o))").accessibilityAddTraits(.isButton)
                     .overlay(alignment: .bottomTrailing) { if akce, o.oVideu, !pismo.isAccessibilitySize { tlacitkaVidea(o).frame(maxWidth: .infinity).padding(.leading, Self.sirkaVidea + 28).padding([.trailing, .bottom], 14) } }
-                if akce, !o.oVideu || pismo.isAccessibilitySize { rozhodnout(o).padding(.horizontal, 16).padding(.top, o.vystupId != nil && !o.oVideu ? 14 : 4).padding(.bottom, 16) }
+                if akce, !o.oVideu || pismo.isAccessibilitySize { rozhodnout(o).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16) }
             }
             if veci.count > 1 { radek(veci[1]) }
             if zbytek > 0 { konec }
@@ -34,13 +35,14 @@ struct KartaCeka: View {
         .animation(.snappy, value: veci.map(\.id))
         .task(id: "\(veci.first?.vystupId ?? "")\(v.spojeno)") { await nacti(veci.first?.vystupId); await nactiFilm(veci.first) }
         .task(id: veci.first) { zamceno = true; try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { zamceno = false } }
-        .onChange(of: smiHrat, initial: true) { _, s in if s { film?.hrac.play() } else { film?.hrac.pause() } }
-        .onDisappear { film?.hrac.pause() }.onAppear { if smiHrat { film?.hrac.play() } }
+        .onChange(of: smiHrat, initial: true) { _, s in if s { film?.hraj() } else { film?.hrac.pause() } }
+        .onDisappear { film?.hrac.pause() }.onAppear { if smiHrat { film?.hraj() } }
+        .background { GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global).maxY > 160, initial: true) { _, x in videt = x } } }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: {}).zakryt(list: true) }
         .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
         .onChange(of: v.zavriListy) { uprava = nil; kPotvrzeni = nil }
     }
-    private var smiHrat: Bool { akce && v.zalozka == .dnes && cesty.dnes.isEmpty && !v.hlasOtevren && v.kPotvrzeni == nil && uprava == nil && kPotvrzeni == nil && faze == .active }
+    private var smiHrat: Bool { akce && videt && v.zalozka == .dnes && cesty.dnes.isEmpty && !v.hlasOtevren && v.kPotvrzeni == nil && uprava == nil && kPotvrzeni == nil && faze == .active }
     private func smi() -> Bool { if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return false }; return !zamceno && !posila }
 
     private static let sirkaVidea: CGFloat = 148
@@ -58,6 +60,18 @@ struct KartaCeka: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
+    private func sObrazem(_ o: Otazka) -> some View {
+        VStack(spacing: 0) {
+            if let i = obraz?.obraz {
+                Color(red: 0.09, green: 0.08, blue: 0.12).frame(height: 200)
+                    .overlay { Image(uiImage: i).resizable().scaledToFill().blur(radius: 24).opacity(0.5) }
+                    .overlay { Image(uiImage: i).resizable().interpolation(.high).scaledToFit() }.clipped()
+                    .overlay(alignment: .bottomTrailing) { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32).background(.black.opacity(0.55), in: Circle()).padding(10) }
+                    .transition(.opacity)
+            }
+            slovem(o)
+        }
+    }
     private func filmJe(_ o: Otazka) -> Bool { film != nil && film?.x.id == o.vystupId }
     private func tlacitkaVidea(_ o: Otazka) -> some View {
         VStack(spacing: 8) {
@@ -73,7 +87,7 @@ struct KartaCeka: View {
         v.rozhodni(Rozhodnuti(otazka: o.id, vystup: f.x.id, popis: f.x.popis, volba: volba, md5: f.md5, schvaleno: true, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni)))
     }
     private func jdeTady(_ o: Otazka) -> Bool { !o.oKreditech && !o.vOkne && !o.oVideu && (1...3).contains(o.moznosti.count) && o.moznosti.allSatisfy { $0.count <= 28 } && celaOtazka(o) }
-    private func celaOtazka(_ o: Otazka) -> Bool { akce && !o.oKreditech && o.vystupId == nil && o.text.count <= 260 }
+    private func celaOtazka(_ o: Otazka) -> Bool { akce && !o.oKreditech && o.text.count <= 260 && (o.vystupId == nil || obraz?.obraz != nil) }
     @ViewBuilder private func rozhodnout(_ o: Otazka) -> some View {
         VStack(spacing: 8) {
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading) }
@@ -90,7 +104,7 @@ struct KartaCeka: View {
     }
     private func spust(_ p: @escaping () async -> Void) { guard smi() else { return }; posila = true; Task { await p(); posila = false } }
     private func nactiFilm(_ o: Otazka?) async {
-        guard akce, !bezPohybu, v.spojeno, let o, o.oVideu, let id = o.vystupId else { film?.hrac.pause(); film = nil; return }
+        guard akce, !bezPohybu, !ProcessInfo.processInfo.isLowPowerModeEnabled, v.spojeno, let o, o.oVideu, let id = o.vystupId else { film?.hrac.pause(); film = nil; return }
         if film?.x.id == id { return }
         film?.hrac.pause(); film = nil
         guard let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false), let x = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }), x.souborPryc == nil,
@@ -98,7 +112,7 @@ struct KartaCeka: View {
         let otisk = cele ? await Kino.md5(u) : x.md5
         guard let f = await FilmDomu(x: x, soubor: u, md5: otisk), !Task.isCancelled, veci.first?.vystupId == id else { return }
         withAnimation(.easeOut(duration: 0.25)) { film = f }
-        if smiHrat { f.hrac.play() }
+        if smiHrat { f.hraj() }
     }
     private func jdi(_ o: Otazka?) {
         if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return }
@@ -111,7 +125,7 @@ struct KartaCeka: View {
         ZStack(alignment: .bottomLeading) {
             LinearGradient(colors: [Color(red: 0.23, green: 0.19, blue: 0.36), Color(red: 0.09, green: 0.08, blue: 0.12)], startPoint: .top, endPoint: .bottom)
                 .overlay { if let i = obraz?.obraz { Image(uiImage: i).resizable().interpolation(.high).scaledToFill().transition(.opacity) } }.clipped()
-            LinearGradient(colors: [.clear, Color(red: 0.09, green: 0.08, blue: 0.12).opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: 0.4), endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .clear, location: 0.1), .init(color: Color(red: 0.09, green: 0.08, blue: 0.12).opacity(0.72), location: 0.42), .init(color: Color(red: 0.09, green: 0.08, blue: 0.12).opacity(0.92), location: 1)], startPoint: .top, endPoint: .bottom)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Čeká na tebe").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.85))
@@ -184,6 +198,8 @@ struct KartaCeka: View {
 final class FilmDomu {
     let x: Vystup, md5: String?, hrac: AVQueuePlayer
     private let smycka: AVPlayerLooper
+    private var hlidac: NSKeyValueObservation?, konec = 3
+    func hraj() { konec = smycka.loopCount + 3; hrac.play() }
     var cas: Double { let c = hrac.currentTime().seconds; return c.isFinite ? max(0, c) : 0 }
     init?(x: Vystup, soubor: URL, md5: String?) async {
         let a = AVURLAsset(url: soubor), k = AVMutableComposition()
@@ -192,5 +208,7 @@ final class FilmDomu {
         if let o = try? await t.load(.preferredTransform) { s.preferredTransform = o }
         let h = AVQueuePlayer(); h.isMuted = true
         self.x = x; self.md5 = md5; hrac = h; smycka = AVPlayerLooper(player: h, templateItem: AVPlayerItem(asset: k))
+        h.preventsDisplaySleepDuringVideoPlayback = false
+        hlidac = smycka.observe(\.loopCount) { [weak self] _, _ in Task { @MainActor in if let s = self, s.smycka.loopCount >= s.konec { s.hrac.pause() } } }
     }
 }

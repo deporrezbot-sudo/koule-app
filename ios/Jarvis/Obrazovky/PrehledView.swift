@@ -212,7 +212,7 @@ struct UpravaDnes: View {
         if vybrany != nil { velikost = v.stareDnes ? d.velikost : DlazdiceDomu.sirka(d) }
     }
     private func vzhled(_ d: Dil) -> some View {
-        Group { if !v.stareDnes { if DlazdiceDomu.jeCo(d, v) { DlazdiceDomu(d: d, upravuje: true) } else { Prazdny(d: d, siroky: true) } } else if DilDnes.jeCo(d, v) { DilDnes(d: d) } else { Prazdny(d: d) } }
+        Group { if !v.stareDnes { if d.id == "vec:ceka" { Prazdny(d: d, siroky: true, pod: v.cekaNaTebe > 0 ? "teď \(Cesky.pocet(v.cekaNaTebe, "věc", "věci", "věcí"))" : nil) } else if DlazdiceDomu.jeCo(d, v) { DlazdiceDomu(d: d, upravuje: true) } else { Prazdny(d: d, siroky: true) } } else if DilDnes.jeCo(d, v) { DilDnes(d: d) } else { Prazdny(d: d) } }
             .allowsHitTesting(false)
             .overlay { if vybrany == d.id { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2.5) } }
     }
@@ -240,7 +240,7 @@ struct UpravaDnes: View {
                     }
                 }.padding(.top, 5).padding(.horizontal, 3)
                 if nabidka.isEmpty { Text("Všechno už na Dnes je.").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.vertical, 24) }
-            }.frame(height: 200)
+            }.frame(height: v.stareDnes ? 200 : 160)
         }
         .padding(.horizontal, 16).padding(.top, 16)
         .background { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(Barva.plocha).shadow(color: .black.opacity(0.1), radius: 16, y: -4).ignoresSafeArea(edges: .bottom) }
@@ -259,9 +259,10 @@ struct UpravaDnes: View {
 private struct Prazdny: View {
     let d: Dil
     var siroky = false
+    var pod: String?
     @EnvironmentObject var v: Velin
     var body: some View {
-        HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text("ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
+        HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text(pod ?? "ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
             .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(22)
     }
 }

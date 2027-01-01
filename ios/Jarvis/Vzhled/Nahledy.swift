@@ -26,7 +26,7 @@ struct NahledVic: View {
             ForEach(bezi) { u in
                 let p = min(100, max(0, u.procent ?? 0))
                 VStack(spacing: 5) {
-                    HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
+                    HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(pismo.isAccessibilitySize ? 2 : 1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
                     CaraPrace(podil: Double(p) / 100, zive: zive)
                 }
             }
@@ -107,16 +107,18 @@ struct CaraPrace: View {
     let podil: Double
     var zive = true
     @Environment(\.accessibilityReduceMotion) private var bezPohybu
-    @State private var jede = false
     var body: some View {
         Capsule().fill(Barva.okraj).frame(height: 5).overlay(alignment: .leading) {
             GeometryReader { g in
                 let w = max(5, g.size.width * min(1, max(0, podil)))
-                Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: w)
-                    .overlay(alignment: .leading) { if zive, !bezPohybu, w > 20 { LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26).offset(x: jede ? w : -26) } }
-                    .clipShape(Capsule()).animation(.easeOut(duration: 0.5), value: podil)
+                Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: w).animation(.easeOut(duration: 0.5), value: podil)
+                    .overlay(alignment: .leading) {
+                        if zive, !bezPohybu, w > 20 {
+                            LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26)
+                                .phaseAnimator([false, true]) { o, p in o.offset(x: p ? w : -26) } animation: { $0 ? .linear(duration: 2.2) : .linear(duration: 0.01) }
+                        }
+                    }.clipShape(Capsule())
             }
         }
-        .onAppear { withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { jede = true } }
     }
 }

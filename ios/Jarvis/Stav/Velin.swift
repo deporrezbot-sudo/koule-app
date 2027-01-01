@@ -105,6 +105,7 @@ final class Velin: ObservableObject {
     @Published var treninky = Zdroj<[Trenink]>()
     @Published private(set) var kalendarHokejeNejde = false
     @Published var cviceni = Zdroj<[Cviceni]>()
+    var pripravHned = false
     @Published private(set) var konceptyTreninku: [String: KonceptTreninku] = [:]
     @Published var souhrny: [String: Zdroj<SouhrnDne>] = [:]
     @Published var souhrnKdy: String?
@@ -547,6 +548,7 @@ final class Velin: ObservableObject {
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
         for k in ["rano", "vecer"] { z(\.[souhrn: k], "souhrn-\(k)", SouhrnDne.init) }
         z(\.vysledky, "vysledky", VysledkyVidei.init)
+        kalendarHokejeNejde = Uloziste.nacti("hokej-treninky").map { J(data: $0.data).b("kalendar_ok") == false } ?? false
         z(\.treninky, "hokej-treninky") { $0.pole("treninky").compactMap(Trenink.init) }
         z(\.cviceni, "hokej-cviceni") { $0.pole("cviceni").compactMap(Cviceni.init) }
     }

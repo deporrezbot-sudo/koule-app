@@ -60,7 +60,7 @@ struct DlazdiceDomu: View {
 
     private var akce: (nazev: String, udelej: () -> Void)? {
         guard let x = domena, v.spojeno, !ztisena else { return nil }
-        if k == "treninky", stav == .pozor, v.umi.contains("hokej") { return ("Připravit trénink", otevri) }
+        if k == "treninky", stav == .pozor, v.umi.contains("hokej") { return ("Připravit trénink", { v.pripravHned = true; otevri() }) }
         switch stav {
         case .chyba, .pozor: return ("Předat Jarvisovi", { v.predejJarvisovi(x) })
         case .nevim: return v.pcSpi ? nil : ("Ověřit znovu", { Task { await v.over(x) } })
@@ -84,7 +84,7 @@ struct DlazdiceDomu: View {
             return duvod(x, stav, ted)
         }
         switch d.druh {
-        case "vic": return Vic(rawValue: k)?.hodnota(v)
+        case "vic": return Vic(rawValue: k)?.hodnota(v) ?? (k == "ucty" && v.ucty.data == nil && v.penize.data == nil ? "zatím nenačteno" : nil)
         case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? Cesky.pocet($0.neprectene, "nová", "nové", "nových") : "nic nového" }
         case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in v.dnes(p).map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? "dnešek nevím" }
         case "stranka": return DilDnes.udalosti(v).first { $0.stranka == k }.map { "další " + cas($0) } ?? (DilDnes.vyhrady(v).isEmpty ? "dnes ani zítra nic" : "kalendář teď nevím")

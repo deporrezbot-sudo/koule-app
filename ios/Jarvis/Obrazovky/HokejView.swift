@@ -25,7 +25,11 @@ struct HokejView: View {
             }.padding(.horizontal, 16).padding(.vertical, 12)
         }
         .background(Pozadi()).refreshable { await v.obnovTreninky() }
-        .task(id: v.spojeno) { await v.obnovTreninky(); await v.obnovCviceni() }
+        .task(id: v.spojeno) {
+            await v.obnovTreninky()
+            if v.pripravHned { v.pripravHned = false; if let t = dalsi.first(where: { jdePripravit($0) && !$0.pripraveno }) { otevreny = Otevreny(t: t, plan: nil) } }
+            await v.obnovCviceni()
+        }
         .sheet(item: $otevreny) { PripravaTreninku(t: $0.t, zacni: $0.plan).zakryt(list: true) }
         .onChange(of: v.zavriListy) { otevreny = nil }
     }
@@ -44,6 +48,7 @@ struct HokejView: View {
                     let s = [stav(t), t.plan.flatMap { $0.zamereni.isEmpty ? nil : $0.zamereni }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
                     if !s.isEmpty { Text(s).font(.subheadline).foregroundStyle(Barva.slabsi) }
                 }
+                if t.druh != .zapas, t.cislo == nil, vse.filter({ $0.klic == t.klic }).count > 1 { Text("V tenhle den jde uložit jen jeden trénink stejného druhu.").font(.footnote).foregroundStyle(Barva.slabsi) }
                 if jdePripravit(t) {
                     Moznosti {
                         Button(t.pripraveno || v.konceptTreninku(t) != nil ? "Upravit přípravu" : "Připravit") { otevreny = Otevreny(t: t, plan: nil) }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
@@ -109,37 +114,56 @@ struct PripravaTreninku: View {
     @State private var kam: CastTreninku?
     @State private var schema: Cviceni?
     @State private var zahodit = false
+    @State private var radi = false
+    @State private var pomalu = false
+    @State private var zavreno = false
+    @State private var neodkladat = false
     @FocusState private var pise: UUID?
+    @Environment(\.scenePhase) private var faze
     private var zmena: Bool { !plan.stejnyObsah(puvodni) }
     private var cviceni: [Cviceni] { v.cviceni.data ?? [] }
     var body: some View {
         NavigationStack {
+            ScrollViewReader { posun in
             List {
                 Section {
                     minuty
+                    if let p = procNejde { Text(p).font(.footnote).foregroundStyle(Barva.slabsi) }
                     popisek("Zaměření") { TextField("Zaměření", text: $plan.zamereni, prompt: Text("Na co je trénink zaměřený").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).disabled(puvodni.zamereni.contains(PlanTreninku.skryte)) }
                     popisek("Pomůcky") { TextField("Pomůcky", text: $plan.pomucky, prompt: Text("Kužely, branky…").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...3).disabled(puvodni.pomucky.contains(PlanTreninku.skryte)) }
                     if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
                 }.listRowBackground(Barva.plocha)
-                if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
+                if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor).id("chyba"); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
                 ForEach(CastTreninku.allCases) { c in cast(c) }
                 if zmena { Section { Button("Zahodit úpravy", role: .destructive) { zahodit = true } }.listRowBackground(Barva.plocha) }
             }
-            .scrollContentBackground(.hidden).background(Pozadi()).foregroundStyle(Barva.text).scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden).background(Pozadi()).foregroundStyle(Barva.text).scrollDismissesKeyboard(.interactively).disabled(uklada)
+            .environment(\.editMode, .constant(radi ? .active : .inactive))
+            .onChange(of: chyba) { _, c in if c != nil { withAnimation { posun.scrollTo("chyba", anchor: .center) } } }
+            .safeAreaInset(edge: .bottom) { if uklada, pomalu { Text("Server odpovídá pomalu. Můžeš zavřít, rozdělané zůstane v telefonu.").font(.footnote).foregroundStyle(Barva.text).padding(14).frame(maxWidth: .infinity, alignment: .leading).sklo(18).padding(.horizontal, 16).padding(.bottom, 8) } }
+            }
             .navigationTitle(nadpis).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() }.disabled(uklada) }
-                ToolbarItem(placement: .confirmationAction) { if uklada { ProgressView() } else { Button("Uložit") { pise = nil; Task { await uloz() } }.fontWeight(.semibold).disabled(!zmena || !v.spojeno || zmeneny || plan.radky.isEmpty) } }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Hotovo") { pise = nil } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavreno = true; zavri() }.disabled(uklada && !pomalu) }
+                ToolbarItem(placement: .confirmationAction) { if uklada { ProgressView() } else { Button("Uložit") { schovejKlavesnici(); radi = false; Task { await uloz() } }.fontWeight(.semibold).disabled(!zmena || !v.spojeno || zmeneny || plan.radky.isEmpty) } }
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Hotovo") { schovejKlavesnici() } }
             }
-            .disabled(uklada)
         }
         .interactiveDismissDisabled(uklada)
-        .onAppear(perform: otevri).onChange(of: plan) { if nacteno { v.ulozKoncept(t, zmena ? KonceptTreninku(plan: plan, verze: verze) : nil) } }
+        .onAppear(perform: otevri)
+        .task(id: plan) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { odloz() } }
+        .onChange(of: faze) { _, f in if f != .active { odloz() } }.onDisappear(perform: odloz)
         .sheet(item: $kam) { c in VyberCviceni(cast: c) { x in plan[c].append(.init(popis: x.nazev)) }.zakryt(list: true) }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
         .confirmationDialog("Zahodit rozdělané úpravy?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { if zmeneny { Task { await navazat(svoje: false) } } else { plan = puvodni; chyba = nil } }; Button("Zpět", role: .cancel) {} }
-        .onChange(of: v.zavriListy) { if !uklada { zavri() } }
+        .onChange(of: v.zavriListy) { neodkladat = true; zavri() }
+    }
+    private func odloz() { if nacteno, !neodkladat { v.ulozKoncept(t, zmena ? KonceptTreninku(plan: plan, verze: verze) : nil) } }
+    private func schovejKlavesnici() { pise = nil; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+    private var procNejde: String? {
+        guard zmena, !zmeneny, !uklada else { return nil }
+        if !v.spojeno { return "Bez spojení nejde uložit, rozdělané zůstává v telefonu." }
+        return plan.radky.isEmpty ? "Uložit půjde, až přidáš aspoň jeden řádek." : nil
     }
     private var nadpis: String { Cas.datum(t.kdy) + " " + t.druh.nazev + (t.od.map { " " + Cas.hodiny($0) } ?? "") }
 
@@ -154,25 +178,36 @@ struct PripravaTreninku: View {
                 if !pismo.isAccessibilitySize { Spacer() }
                 if let d { Text(pres ? "o \(c(m - Double(d))) moc" : m == Double(d) ? "sedí" : "zbývá \(c(Double(d) - m))").font(.subheadline.weight(.medium)).foregroundStyle(pres ? Barva.pozor : Barva.slabsi) }
             }
-            if let d { Capsule().fill(Barva.okraj).frame(height: 6).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(pres ? Barva.pozor : Barva.prubeh).frame(width: g.size.width * min(1, m / Double(d))) } }.animation(.snappy, value: m) }
+            if let d { Capsule().fill(Barva.okraj).frame(height: 6).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(pres ? Barva.pozor : Barva.hlavni).frame(width: g.size.width * min(1, m / Double(d))) } }.animation(.snappy, value: m) }
             if plan.bezMinut > 0 { Text("\(Cesky.pocet(plan.bezMinut, "řádek nemá", "řádky nemají", "řádků nemá")) minuty.").font(.footnote).foregroundStyle(Barva.slabsi) }
         }.padding(.vertical, 4).accessibilityElement(children: .combine)
     }
     private func cast(_ c: CastTreninku) -> some View {
         Section {
             ForEach(plan[c]) { r in
-                radek(vazba(r, c), c)
-                    .contextMenu {
-                        ForEach(CastTreninku.allCases.filter { $0 != c }) { k in Button("Do části " + k.nazev) { withAnimation { plan.presun(r, z: c, do: k) } } }
-                        Button("Smazat", systemImage: "trash", role: .destructive) { pise = nil; withAnimation { plan[c].removeAll { $0.id == r.id } } }
-                    }
+                if radi { holy(r) } else { radek(vazba(r, c), c) }
             }
-            .onMove { plan[c].move(fromOffsets: $0, toOffset: $1) }.onDelete { pise = nil; plan[c].remove(atOffsets: $0) }
-            Zalomeni(mezera: 18) {
+            .onMove { plan[c].move(fromOffsets: $0, toOffset: $1) }.onDelete { schovejKlavesnici(); plan[c].remove(atOffsets: $0) }
+            if !radi { Zalomeni(mezera: 18) {
                 Button { let r = PlanTreninku.Radek(); plan[c].append(r); DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { pise = r.id } } label: { pridat("plus", "Řádek") }
                 if !cviceni.isEmpty { Button { kam = c } label: { pridat("square.grid.2x2", "Z cvičení") } }
-            }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-        } header: { Text(c.nazev).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi).textCase(nil) }.listRowBackground(Barva.plocha)
+            }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).alignmentGuide(.listRowSeparatorLeading) { _ in 0 } }
+        } header: {
+            HStack {
+                Text(c.nazev).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi)
+                Spacer()
+                if radi || plan[c].count > 1 { Button(radi ? "Hotovo" : "Seřadit") { schovejKlavesnici(); withAnimation { radi.toggle() } }.font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).frame(minHeight: 32).contentShape(Rectangle()) }
+            }.textCase(nil)
+        }.listRowBackground(Barva.plocha)
+    }
+    private func holy(_ r: PlanTreninku.Radek) -> some View {
+        HStack { Text(r.popis.isEmpty ? "Bez popisu" : r.popis).lineLimit(2); Spacer(minLength: 8); if !r.minuty.isEmpty { Text(r.minuty + " min").font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi) } }
+    }
+    private func nabidka(_ r: PlanTreninku.Radek, _ c: CastTreninku) -> some View {
+        Menu {
+            ForEach(CastTreninku.allCases.filter { $0 != c }) { k in Button("Do části " + k.nazev) { schovejKlavesnici(); withAnimation { plan.presun(r, z: c, do: k) } } }
+            Button("Smazat", systemImage: "trash", role: .destructive) { schovejKlavesnici(); withAnimation { plan[c].removeAll { $0.id == r.id } } }
+        } label: { Image(systemName: "ellipsis").foregroundStyle(Barva.slabsi).frame(width: 36, height: 36).contentShape(Rectangle()) }.buttonStyle(.borderless).accessibilityLabel("Přesunout nebo smazat řádek")
     }
     private func pridat(_ znak: String, _ t: String) -> some View { HStack(spacing: 7) { Image(systemName: znak); Text(t).lineLimit(1) }.frame(minHeight: 44).contentShape(Rectangle()) }
     private func vazba(_ r: PlanTreninku.Radek, _ c: CastTreninku) -> Binding<PlanTreninku.Radek> {
@@ -181,15 +216,16 @@ struct PripravaTreninku: View {
     private func radek(_ r: Binding<PlanTreninku.Radek>, _ c: CastTreninku) -> some View {
         let skryte = r.wrappedValue.cislo != nil && (r.wrappedValue.popis + r.wrappedValue.opakovani).contains(PlanTreninku.skryte)
         return VStack(alignment: .leading, spacing: 6) {
-            TextField("Co se dělá", text: r.popis, prompt: Text("Co se dělá").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...8).focused($pise, equals: r.wrappedValue.id)
+            TextField("Co se dělá", text: r.popis, prompt: Text("Co se dělá").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...8).focused($pise, equals: r.wrappedValue.id).disabled(skryte)
             HStack(spacing: 10) {
-                TextField("Opakování", text: r.opakovani, prompt: Text("opakování").foregroundStyle(Barva.slabsi)).font(.subheadline)
-                if let x = Cviceni.proRadek(r.wrappedValue, cviceni), x.nahled { Button { schema = x } label: { Image(systemName: "sportscourt").frame(width: 44, height: 36) }.buttonStyle(.borderless).accessibilityLabel("Schéma cvičení") }
-                TextField("Minuty", text: r.minuty, prompt: Text("0").foregroundStyle(Barva.slabsi)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.body.weight(.semibold)).monospacedDigit().frame(width: 52)
+                TextField("Opakování", text: r.opakovani, prompt: Text("opakování").foregroundStyle(Barva.slabsi)).font(.subheadline).disabled(skryte)
+                if let x = Cviceni.proRadek(r.wrappedValue, cviceni), x.nahled { Button { schema = x } label: { Image(systemName: "figure.hockey").frame(width: 44, height: 36) }.buttonStyle(.borderless).accessibilityLabel("Schéma cvičení") }
+                TextField("Minuty", text: r.minuty, prompt: Text("0").foregroundStyle(Barva.slabsi)).keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.body.weight(.semibold)).monospacedDigit().frame(width: 52).disabled(skryte)
                 Text("min").font(.subheadline).foregroundStyle(Barva.slabsi)
+                nabidka(r.wrappedValue, c)
             }
             if skryte { Text("Jméno hráče je schované. Řádek jde přesunout nebo smazat, upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
-        }.padding(.vertical, 2).disabled(skryte).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        }.padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     private func otevri() {
@@ -200,11 +236,15 @@ struct PripravaTreninku: View {
         DispatchQueue.main.async { nacteno = true; v.ulozKoncept(t, zmena ? KonceptTreninku(plan: plan, verze: verze) : nil) }
     }
     private func uloz() async {
-        uklada = true; chyba = nil; defer { uklada = false }
-        switch await v.ulozTrenink(t, plan, verze: verze) {
-        case .ulozeno: v.ulozKoncept(t, nil); v.hlaska = "Trénink je uložený."; zavri()
-        case .zmeneno(let c): zmeneny = true; chyba = c
-        case .neulozeno(let c): chyba = c
+        odloz(); uklada = true; pomalu = false; chyba = nil; defer { uklada = false }
+        let cekani = Task { try? await Task.sleep(for: .seconds(10)); if !Task.isCancelled { pomalu = true } }; defer { cekani.cancel() }
+        let poslano = plan
+        switch await v.ulozTrenink(t, poslano, verze: verze) {
+        case .ulozeno:
+            if !zavreno || v.konceptTreninku(t)?.plan.stejnyObsah(poslano) == true { v.ulozKoncept(t, nil) }
+            v.hlaska = "Trénink je uložený."; if !zavreno { neodkladat = true; zavri() }
+        case .zmeneno(let c): zmeneny = true; chyba = c; if zavreno { v.hlaska = c }
+        case .neulozeno(let c): chyba = c; if zavreno { v.hlaska = c }
         }
     }
     private func navazat(svoje: Bool) async {
@@ -239,7 +279,7 @@ private struct VyberCviceni: View {
                 if nalezena.isEmpty { Text("Takové cvičení tu není.").foregroundStyle(Barva.slabsi).padding(.top, 30) }
             }
             .background(Pozadi()).searchable(text: $dotaz, placement: .navigationBarDrawer(displayMode: .always), prompt: "Hledat cvičení")
-            .navigationTitle("Přidat do části " + cast.nazev).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Přidat do: " + cast.nazev).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } } }
         }
     }
@@ -261,7 +301,7 @@ private struct ObrazCviceni: View {
     var body: some View {
         Group {
             if let obraz { Image(uiImage: obraz).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) }
-            else { Ikona(znak: "sportscourt", strana: 46) }
+            else { Ikona(znak: "figure.hockey", strana: 46) }
         }.frame(maxWidth: .infinity, alignment: .center).accessibilityHidden(true)
         .task(id: v.spojeno) {
             guard obraz == nil, c.nahled else { return }

@@ -301,7 +301,7 @@ private struct StrankaVidea: View {
             HStack(spacing: 10) {
                 if let x, Vec.vystup(x).logo != nil { LogoVeci(vec: .vystup(x), strana: 38) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 2)
+                    Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 3)
                     Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
                 }
             }
