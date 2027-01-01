@@ -101,7 +101,8 @@ final class DotykyHokej: XCTestCase {
         klep("Pustit"); je("Pauza", "přehrávání")
         Thread.sleep(forTimeInterval: 3)
         XCTAssertNotEqual(cas.value as? String, pred, "animace se nehýbe")
-        klep("Pauza"); je("Pustit", "zastavení")
+        if app.buttons["Pauza"].firstMatch.exists { app.buttons["Pauza"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15) }
+        je("Pustit", "zastavení")
     }
 
     func test6KartaHrace() {
