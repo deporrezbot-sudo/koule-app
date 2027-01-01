@@ -9,6 +9,8 @@ extension View {
             .navigationDestination(for: Slozka.self) { s in Group { if let i = s.id { OblastView(id: i) } else { Galerie(oblast: nil, vnorena: true).vec(.vic(.oblasti)) } }.rozvinuto("oblast:" + (s.id ?? "")) }
             .navigationDestination(for: StavOblasti.self) { DomenaView(id: $0.id, jenStav: true) }
             .navigationDestination(for: Hledat.self) { _ in HledaniView() }
+            .navigationDestination(for: UgcAppka.self) { _ in UgcView().rozvinuto("vec:ugc") }
+            .navigationDestination(for: Stranka.self) { StrankaView(id: $0.id).rozvinuto("stranka:" + $0.id) }
             .navigationDestination(for: Mistnost.self) { MistnostView(jmeno: $0.jmeno).rozvinuto("agent:" + $0.jmeno) }
     }
 }

@@ -25,6 +25,12 @@ struct Vec: Equatable {
         let l = logo([nazev, id]) ?? Soukrome.loga[id]?.first.flatMap { Loga.obrazek($0) != nil ? $0 : nil }
         return Vec(logo: l, znak: Soukrome.znaky[id] ?? "folder", barva: l.flatMap { Barva.hex(Soukrome.barvyLog[$0]) } ?? Barva.hex(barva) ?? Barva.ruzova)
     }
+    static func ugc(_ k: String, _ s: StrankaUgc?) -> Vec {
+        var x = stranka(s?.nazev ?? k)
+        if let l = s?.logo, Loga.obrazek(l) != nil { x.logo = l }
+        if x.logo == nil, let s { if let b = Barva.hex(s.barva) { x.barva = b }; x.znak = "text:" + s.zkratka }
+        return x
+    }
     static func stranka(_ n: String) -> Vec { podle([n], znak: "play.rectangle.fill", barva: Barva.ruzova) }
     static func vystup(_ x: Vystup) -> Vec { podle([x.projekt, x.nazev, x.popis, x.agent.flatMap { Soukrome.bezLoga.contains($0) ? nil : $0 }], znak: x.druh == "video" ? "play.fill" : x.druh == "pdf" ? "doc.richtext.fill" : "photo.fill", barva: Barva.fialova) }
     static func vic(_ x: Vic) -> Vec { Vec(znak: x == .prace ? "checkmark.circle.fill" : x.znak, barva: Barva.hex(IkonaPlochy.barvy["vic:" + x.rawValue]) ?? Barva.veci(x.rawValue)) }

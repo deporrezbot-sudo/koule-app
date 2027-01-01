@@ -14,6 +14,7 @@ struct DlazdiceLoga: View {
             Group {
                 switch obsah {
                 case .logo(let n): if let l = Loga.obrazek(n) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: strana, height: strana) }
+                case .znak(let z) where z.hasPrefix("text:"): Text(String(z.dropFirst(5))).font(.system(size: strana * 0.4, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1).foregroundStyle(.white).frame(maxWidth: strana * 0.8)
                 case .znak(let z): Image(systemName: z).symbolVariant(.fill).font(.system(size: strana * 0.56, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(LinearGradient(stops: [.init(color: .white, location: 0.35), .init(color: .white.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom))
                         .frame(maxWidth: strana * 0.8, maxHeight: strana * 0.8).minimumScaleFactor(0.5)
                 case .prazdno: EmptyView()

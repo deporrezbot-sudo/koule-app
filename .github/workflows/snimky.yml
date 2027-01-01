@@ -70,10 +70,11 @@ jobs:
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           if [[ "$DIL" = dotyky* ]]; then   # skutečné dotyky, ne jen obrázky
-            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotykyP) T="2DruhaStranka 5PoPresunu 6PoZalozce";; dotykyH*|dotykyW*) T="";; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
+            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotykyP) T="2DruhaStranka 5PoPresunu 6PoZalozce";; dotykyH*|dotykyW*|dotykyU*) T="";; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
             CO=""; for t in $T; do CO="$CO -only-testing:Dotyky/Dotyky/test$t"; done
             case "$DIL" in dotykyH1) H="1OtevreniZalozkyZavreni 2Dochazka";; dotykyH2) H="4TreninkZVetyAzNaLed";; dotykyH3) H="5Animace 6KartaHrace";; dotykyH4) H="3Dresy 9DvaTreninky";; dotykyH5) H="7VysledekTestu 8Beh";; *) H="";; esac
             case "$DIL" in dotykyW1) W="1Widgety 2Pocasi";; dotykyW0) W="0Rolovani";; dotykyW2) W="3Ikony 4PlnaStranka";; dotykyW3) W="5Slozka 6ZVic 7Mezi";; *) W="";; esac
+            [ "$DIL" != dotykyU ] || CO="$CO -only-testing:Dotyky/DotykyUgc"
             for t in $W; do CO="$CO -only-testing:Dotyky/DotykyPridani/test$t"; done
             for t in $H; do CO="$CO -only-testing:Dotyky/DotykyHokej/test$t"; done
             mkdir -p snimky; xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/dotyky.mp4 >/dev/null 2>&1 & N=$!

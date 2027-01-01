@@ -32,7 +32,7 @@ struct IkonaPlochy: View {
     let id: String, strana: CGFloat
     static let roh = DlazdiceLoga.roh
     @EnvironmentObject var v: Velin
-    static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "8e8e93", "vic:nastaveni": "8e8e93", "vec:schvalit": "ff453a",
+    static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "8e8e93", "vic:nastaveni": "8e8e93", "vec:schvalit": "ff453a", "vec:ugc": "ff2d78",
         "domena:vyroba": "d12d8a", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
     private static let znaky = ["vic:oblasti": "photo.stack.fill", "vic:souhrn": "sun.horizon.fill", "vic:prace": "checklist", "domena:vyroba": "film.fill", "vec:schvalit": "checkmark.circle.fill", "vec:hledat": "magnifyingglass", "vec:vyuziti": "gauge.with.needle.fill"]
     var body: some View {
@@ -68,6 +68,7 @@ enum OdznakPlochy: Equatable {
             return u.contains { $0.stranka == p.klic && $0.patri(ted) && $0.vydani(ted) == .nevyslo } ? .hori : nil
         default:
             switch p.id {
+            case "vec:ugc": let n = (v.strankyUgc.data ?? []).reduce(0) { $0 + $1.ceka.count }; return n > 0 && cerstve(v.strankyUgc.kdy) ? .cislo(n) : nil
             case "vec:schvalit": return v.cekaNaTebe > 0 ? .cislo(v.cekaNaTebe) : nil
             case "vic:email": return v.emaily.chyba == nil && cerstve(v.emaily.kdy) ? v.emaily.data.flatMap { $0.isEmpty ? nil : .cislo($0.count) } : nil
             case "vic:rutiny": return v.rutiny.chyba == nil && cerstve(v.rutiny.kdy) && v.rutiny.data?.contains { $0.stav == .chyba } == true ? .hori : nil
@@ -255,8 +256,8 @@ struct Knihovna: View {
     private struct Skupina: Identifiable { var nazev: String, ids: [String]; var id: String { nazev } }
     private var skupiny: [Skupina] {
         let ted = v.ted(), zKalendare = (v[kalendar: Mrizka.klic(ted)].data?.udalosti ?? []).compactMap(\.stranka)
-        let stranky = Soukrome.strankyPlochy + Set(zKalendare).subtracting(Soukrome.strankyPlochy).sorted()
-        let veci = ["vec:schvalit", "vec:kalendar"] + (v.umi.contains("hledani") || ma.contains("vec:hledat") ? ["vec:hledat"] : []) + Vic.vse(v).map { "vic:" + $0.rawValue } + ["vec:vyuziti"]
+        let stranky = Soukrome.strankyPlochy + Set(zKalendare + (v.strankyUgc.data ?? []).map(\.nazev)).filter { x in !Soukrome.strankyPlochy.contains { StrankaUgc.stejna($0, x) } }.sorted()
+        let veci = (v.naPlochu.contains("@ugc") ? ["vec:ugc"] : []) + ["vec:schvalit", "vec:kalendar"] + (v.umi.contains("hledani") || ma.contains("vec:hledat") ? ["vec:hledat"] : []) + Vic.vse(v).map { "vic:" + $0.rawValue } + ["vec:vyuziti"]
         let vse = [Skupina(nazev: "Stránky", ids: stranky.map { "stranka:" + $0 }), Skupina(nazev: "Jarvis", ids: veci), Skupina(nazev: "Oblasti", ids: v.domeny.map { "domena:" + $0 }),
                    Skupina(nazev: "Agenti", ids: v.agenti.map { "agent:" + $0.jmeno }), Skupina(nazev: "Pracovníci", ids: (v.pracovnici.data ?? []).map { "clovek:" + $0.jmeno }), Skupina(nazev: "Složky v galerii", ids: (v.oblasti.data ?? []).map { "oblast:" + $0.id })]
         let h = Self.prosty(hledam)

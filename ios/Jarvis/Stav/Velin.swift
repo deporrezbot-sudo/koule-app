@@ -111,6 +111,7 @@ final class Velin: ObservableObject {
     @Published var souhrnKdy: String?
     private(set) var podepisuje = false
     @Published var vysledky = Zdroj<VysledkyVidei>()
+    @Published var strankyUgc = Zdroj<[StrankaUgc]>()
     subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
@@ -289,16 +290,17 @@ final class Velin: ObservableObject {
     @Published var plochaNaPosledni = 0
     var plochaNaKonci = false, plochaZaneprazdnena = false
     func nactiPlochu() { if let u = Uloziste.nacti("plocha"), let p = try? JSONDecoder().decode(Plocha?.self, from: u.data) { plocha = p } }
-    var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(domeny, hlavni: Soukrome.hlavni) }
+    var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(naPlochu, hlavni: Soukrome.hlavni) }
     private var vychoziPlocha: Plocha {
-        Plocha.vychozi(domeny: domeny, hlavni: Soukrome.hlavni, stranky: Soukrome.strankyPlochy, agent: Soukrome.agentPlochy, vic: Vic.vse(self).map { "vic:" + $0.rawValue }, vlastni: dnes.rozlozeni?.dily.map(\.id))
+        Plocha.vychozi(domeny: naPlochu, hlavni: Soukrome.hlavni, stranky: Soukrome.strankyPlochy, agent: Soukrome.agentPlochy, vic: Vic.vse(self).map { "vic:" + $0.rawValue }, vlastni: dnes.rozlozeni?.dily.map(\.id))
     }
     func naDomu(_ id: String) -> Bool { bezPlochy ? dilyDnes.contains { $0.id == id } : plochaDomu.ids.contains(id) }
+    var naPlochu: [String] { domeny + (umi.contains("ugc-stranky") || strankyUgc.data != nil ? ["@ugc"] : []) }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
     @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
     var dilyDnes: [Dil] { stareDnes ? Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) : Rozlozeni.domu(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy, hlavni: Soukrome.hlavni) }
     func pridejNaDnes(_ id: String, _ v: Velikost = .mala) {
-        if !bezPlochy { var p = plochaDomu; p.zname = Array(Set(p.zname + domeny)).sorted(); plocha = p.pridano(NaPlose(id: id), strana: 0, radku: 6); return }
+        if !bezPlochy { var p = plochaDomu; p.zname = Array(Set(p.zname + naPlochu)).sorted(); plocha = p.pridano(NaPlose(id: id), strana: 0, radku: 6); return }
         var d = dnes.rozlozeni?.dily ?? (stareDnes ? Rozlozeni.vychozi(domeny) : Rozlozeni.vychoziDomu(domeny, hlavni: Soukrome.hlavni))
         guard !d.contains(where: { $0.id == id }) else { return }
         d.append(Dil(id: id, velikost: v)); ulozDnes(Rozlozeni(dily: d, zname: Array(Set((dnes.rozlozeni?.zname ?? (stareDnes ? [] : [Rozlozeni.znackaDomu])) + domeny)).sorted()))
@@ -501,6 +503,15 @@ final class Velin: ObservableObject {
     private func obnovStareUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
     func obnovSouhrn(_ k: String) async { await napln(\.[souhrn: k], "api/velin/souhrn?kdy=\(k)", klic: "souhrn-\(k)", SouhrnDne.init) }
     func obnovVysledky() async { await napln(\.vysledky, "api/velin/vysledky?dni=7", klic: "vysledky", VysledkyVidei.init) }
+    func obnovStranky() async {
+        guard umi.contains("ugc-stranky") else { return }
+        await napln(\.strankyUgc, "api/velin/ugc", klic: "stranky-ugc") { $0.pole("stranky").compactMap(StrankaUgc.init) }
+    }
+    func odskrtni(_ stranka: String, _ c: Int, _ vyslo: Bool?) async throws {
+        let o: Any = vyslo ?? NSNull()
+        let d = try await posli("PUT", "api/velin/ugc/test", ["stranka": stranka, "c": c, "vyslo": o])
+        if let s = StrankaUgc(d.ma("stranka") && d.o("stranka").ma("id") ? d.o("stranka") : d), let i = strankyUgc.data?.firstIndex(where: { $0.id == s.id }) { strankyUgc.data?[i] = s } else { await obnovStranky() }
+    }
     func obnovTreninky() async {
         guard umi.contains("hokej") else { return }
         func den(_ n: Int) -> String { String(Cas.iso(Cas.kalendar.date(byAdding: .day, value: n, to: ted()) ?? ted()).prefix(10)) }
@@ -571,6 +582,7 @@ final class Velin: ObservableObject {
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
         for k in ["rano", "vecer"] { z(\.[souhrn: k], "souhrn-\(k)", SouhrnDne.init) }
         z(\.vysledky, "vysledky", VysledkyVidei.init)
+        z(\.strankyUgc, "stranky-ugc") { $0.pole("stranky").compactMap(StrankaUgc.init) }
         kalendarHokejeNejde = Uloziste.nacti("hokej-treninky").map { J(data: $0.data).b("kalendar_ok") == false } ?? false
         z(\.treninky, "hokej-treninky") { $0.pole("treninky").compactMap(Trenink.init) }
         z(\.cviceni, "hokej-cviceni") { $0.pole("cviceni").compactMap(Cviceni.init) }
@@ -965,7 +977,7 @@ final class Velin: ObservableObject {
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
-        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
+        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); strankyUgc = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }

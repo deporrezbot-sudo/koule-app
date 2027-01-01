@@ -153,6 +153,7 @@ struct PrehledView: View {
         switch (d.druh, d.klic) {
         case ("agent", let k): cesty.dnes.append(Mistnost(jmeno: k))
         case ("domena", let k): cesty.dnes.append(k)
+        case ("vec", "ugc"): cesty.dnes.append(UgcAppka())
         case ("vec", "hledat"): cesty.dnes.append(Hledat())
         case ("vec", "schvalit"): v.zalozka = .schvalit
         case ("widget", "ceka"): if let o = v.keSchvaleni.first { v.cil = .otazka(o.id) }; v.zalozka = .schvalit
@@ -170,7 +171,7 @@ struct PrehledView: View {
         case "vic": if let x = Vic(rawValue: d.klic) { cesty.dnes.append(x) }
         case "clovek": if v.domeny.contains("lide") { cesty.dnes.append("lide") } else { cesty.dnes.append(Vic.prace) }
         case "oblast": cesty.dnes.append(Slozka(id: d.klic))
-        case "stranka": v.zalozka = .kalendar
+        case "stranka": cesty.dnes.append(Stranka(id: d.klic))
         default: switch d.klic { case "ceka": v.zalozka = .schvalit; case "kalendar": v.zalozka = .kalendar; default: cesty.dnes.append(Vic.ucty) }
         }
     }

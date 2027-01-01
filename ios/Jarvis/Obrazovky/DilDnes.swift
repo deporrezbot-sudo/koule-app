@@ -27,8 +27,8 @@ struct DilDnes: View {
         case "domena": return Soukrome.kratce[k] ?? v.zdravi.data?.domeny.first { $0.id == k }?.nazev ?? k
         case "vic": return Vic(rawValue: k)?.kratce ?? k
         case "oblast": return v.oblasti.data?.first { $0.id == k }?.nazev ?? k
-        case "vec": return ["ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití", "schvalit": "Schválit", "hledat": "Hledat"][k] ?? k
-        case "stranka": return Soukrome.kratce[k] ?? k
+        case "vec": return ["ugc": "UGC", "ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití", "schvalit": "Schválit", "hledat": "Hledat"][k] ?? k
+        case "stranka": return Soukrome.kratce[k] ?? StrankaUgc.najdi(k, v.strankyUgc.data)?.nazev ?? k
         case "agent": return Soukrome.kratce[k] ?? Cesky.jmeno(k)
         default: return k
         }
@@ -176,10 +176,10 @@ struct ObrazDilu: View {
         case "domena": return .domena(k)
         case "vic": return Vic(rawValue: k).map(Vec.vic) ?? Vec(znak: "square.grid.2x2")
         case "oblast": return .oblast(k, DilDnes.nazev(id, v), nil)
-        case "stranka": return .stranka(k)
+        case "stranka": return .ugc(k, StrankaUgc.najdi(k, v.strankyUgc.data))
         case "clovek": return Vec(znak: "person.fill")
         case "agent": return .agent(k)
-        default: return Vec(znak: ["ceka": "checkmark.circle", "kalendar": "calendar", "platby": "creditcard", "vyuziti": "gauge.with.needle", "schvalit": "checkmark.circle", "hledat": "magnifyingglass"][k] ?? "square.grid.2x2")
+        default: return Vec(znak: ["ceka": "checkmark.circle", "kalendar": "calendar", "platby": "creditcard", "vyuziti": "gauge.with.needle", "schvalit": "checkmark.circle", "hledat": "magnifyingglass", "ugc": "play.rectangle.on.rectangle.fill"][k] ?? "square.grid.2x2")
         }
     }
 }

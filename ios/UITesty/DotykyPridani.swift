@@ -3,6 +3,7 @@ import XCTest
 final class DotykyPridani: XCTestCase {
     let app = XCUIApplication()
     override func setUp() { continueAfterFailure = false; Self.necekej }
+    static func bezCekani() { _ = necekej }
     private static let necekej: Void = {
         guard let t = NSClassFromString("XCUIApplicationProcess") else { return }
         if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) { let b: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }

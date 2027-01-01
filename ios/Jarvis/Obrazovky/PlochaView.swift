@@ -203,7 +203,7 @@ struct PlochaView: View {
     private func zacni() {
         guard prace == nil else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        var p = v.plochaDomu; p.zname = Array(Set(p.zname + v.domeny)).sorted()
+        var p = v.plochaDomu; p.zname = Array(Set(p.zname + v.naPlochu)).sorted()
         withAnimation(.snappy) { prace = p }
     }
     private func hotovo() {
@@ -227,7 +227,7 @@ struct PlochaView: View {
     private func prejmenuj(_ id: String, _ t: String) {
         if let p = prace { zapis(p.uprava(id) { $0.nazev = t }); return }
         var p = v.plochaDomu; guard p.kde(id) != nil else { return }
-        p.zname = Array(Set(p.zname + v.domeny)).sorted(); v.plocha = p.uprava(id) { $0.nazev = t }
+        p.zname = Array(Set(p.zname + v.naPlochu)).sorted(); v.plocha = p.uprava(id) { $0.nazev = t }
     }
     private func vychozi() { knihovna = false; hotovo(); withAnimation(.snappy) { strana = 0; v.plocha = nil } }
     private func posunO(_ x: NaPlose, _ o: Int, _ m: Miry) {
