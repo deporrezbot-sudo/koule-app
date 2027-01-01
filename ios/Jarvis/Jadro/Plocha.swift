@@ -96,7 +96,7 @@ struct Plocha: Codable, Equatable {
         let ma = ids; var nove = domeny.filter { !zname.contains($0) && !ma.contains(Self.vec($0)) }
         guard !nove.isEmpty else { return self }
         var n = self; if n.stranky.isEmpty { n.stranky = [[]] }
-        for a in nove where a.hasPrefix("@") { let k = n.stranky[0].lastIndex { $0.id.hasPrefix("stranka:") }.map { $0 + 1 } ?? n.stranky[0].count; n.stranky[0].insert(NaPlose(id: Self.vec(a)), at: k) }
+        for a in nove where a.hasPrefix("@") { let k = n.stranky[0].lastIndex { $0.id.hasPrefix("stranka:") }.map { $0 + 1 } ?? n.stranky[0].firstIndex { !$0.widget } ?? n.stranky[0].count; n.stranky[0].insert(NaPlose(id: Self.vec(a)), at: k) }
         nove.removeAll { $0.hasPrefix("@") }
         if zname.isEmpty {
             let prvni = Self.hlavniOblasti(hlavni, domeny).filter(nove.contains); nove.removeAll(where: prvni.contains)
