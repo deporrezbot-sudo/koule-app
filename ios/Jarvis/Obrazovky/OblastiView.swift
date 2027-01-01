@@ -7,6 +7,7 @@ extension View {
     func cile() -> some View {
         navigationDestination(for: Vic.self) { $0.obrazovka.vec(.vic($0)).rozvinuto("vic:" + $0.rawValue) }
             .navigationDestination(for: Slozka.self) { s in Group { if let i = s.id { OblastView(id: i) } else { Galerie(oblast: nil, vnorena: true).vec(.vic(.oblasti)) } }.rozvinuto("oblast:" + (s.id ?? "")) }
+            .navigationDestination(for: Hledat.self) { _ in HledaniView() }
             .navigationDestination(for: Mistnost.self) { MistnostView(jmeno: $0.jmeno).rozvinuto("agent:" + $0.jmeno) }
     }
 }

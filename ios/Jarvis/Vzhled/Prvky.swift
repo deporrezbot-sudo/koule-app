@@ -241,6 +241,7 @@ struct Tlacitko: ButtonStyle {
                 .padding(.horizontal, s.siroke ? 10 : 16).padding(.vertical, 8).frame(maxWidth: s.siroke ? .infinity : nil, minHeight: s.vyska)
                 .foregroundStyle(!jde ? Barva.slabsi : s.hlavni ? Barva.naBarve : Barva.text)
                 .background(jde && s.hlavni ? Barva.hlavni : s.naPozadi ? Barva.plocha : Barva.plocha2, in: RoundedRectangle(cornerRadius: s.vyska / 2, style: .continuous))
+                .overlay { if !(jde && s.hlavni) { RoundedRectangle(cornerRadius: s.vyska / 2, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) } }
                 .scaleEffect(c.isPressed ? 0.97 : 1).opacity(c.isPressed ? 0.85 : 1).animation(.snappy(duration: 0.18), value: c.isPressed)
                 .sensoryFeedback(.impact(weight: .light), trigger: c.isPressed) { _, n in n && s.hlavni }
         }

@@ -50,6 +50,7 @@ struct Koren: View {
             .onChange(of: poslech.jede ? .vlni : v.stavM, initial: true) { _, p in Dychani.spolecne.nastav(\.pohyb, p) }
             .onChange(of: v.zalozka != .dnes && v.zalozka != .jarvis, initial: true) { _, j in Dychani.spolecne.nastav(\.jemne, j) }
             .onChange(of: v.zalozka == .schvalit && v.tmavaLista, initial: true) { _, h in Dychani.spolecne.nastav(\.video, h) }
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.6), trigger: v.potvrzeno)
             .statusBarHidden(!zamek.zamceno && v.zalozka == .schvalit && v.tmavaLista)
             .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }
@@ -102,7 +103,7 @@ struct Lista: View {
     }
     private var jarvis: some View {
         ZiveM(velikost: 48)
-            .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-5).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
+            .background { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-5).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
             .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }

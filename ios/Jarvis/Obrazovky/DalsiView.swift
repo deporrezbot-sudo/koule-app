@@ -50,12 +50,13 @@ struct VyuzitiUctu: View {
     }
 }
 
+struct PenizeNeboUcty: View { @EnvironmentObject var v: Velin; var body: some View { if v.umiPenize { PenizeView() } else { UctyView() } } }
 struct UctyView: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
-        Obrazovka(nazev: "Účty a využití", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", nahore: AnyView(VyuzitiUctu()), obnov: { await v.obnovUcty() }) { u in
+        Obrazovka(nazev: "Peníze", zdroj: v.ucty, prazdne: { $0.isEmpty }, znak: "creditcard", nic: "Seznam účtů se připravuje", nahore: AnyView(VyuzitiUctu()), obnov: { await v.obnovUcty() }) { u in
             ForEach(u) { x in
                 let dnu = x.platba.map { Cas.dnu(od: v.ted(), do: $0) }
                 Karta {
@@ -123,6 +124,7 @@ struct NastaveniView: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
     @ObservedObject private var denni = Denni.spolecne
+    @AppStorage(ZivyPrubeh.klic) private var zivy = true
     @AppStorage("nahlas") private var nahlas = true
     @State private var odhlasit = false
     var body: some View {
@@ -135,6 +137,7 @@ struct NastaveniView: View {
                         DatePicker("Ticho od", selection: cas(\.tichoOd), displayedComponents: .hourAndMinute)
                         DatePicker("Ticho do", selection: cas(\.tichoDo), displayedComponents: .hourAndMinute)
                         Toggle("Výpadky hlásit i v noci", isOn: Binding(get: { p.horiVNoci }, set: { n in zmen { $0.horiVNoci = n } }))
+                        if p.penize != nil { Toggle("Platba za 3 dny", isOn: Binding(get: { p.penize ?? true }, set: { n in zmen { $0.penize = n } })) }
                     } else if v.push.neumi { Text("Nastavení přibude s novým serverem.").foregroundStyle(Barva.slabsi) }
                     else if let c = v.push.chyba { Text(c).foregroundStyle(Barva.pozor) } else { ProgressView() }
                 } header: { hl("Upozornění") } footer: { hl("Chodí přes appku ntfy, když na tebe něco čeká nebo něco přestane běžet. V době ticha počkají na ráno, výpadky jen když je nechceš hlásit i v noci. Dokud jsou vypnutá, nepřijde nic, ani výpadek.") }
@@ -142,6 +145,7 @@ struct NastaveniView: View {
                     Section { souhrn("Ranní souhrn", \.souhrnRano, "08:00"); souhrn("Večerní souhrn", \.souhrnVecer, "21:00") } header: { hl("Souhrn") } footer: { hl("Ráno, co tě dnes čeká, večer, jak to dopadlo. Přijde přes ntfy, i když je ticho.") }
                 }
                 Section { Picker("Vzhled", selection: $denni.volba) { ForEach(Doba.Volba.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") } footer: { hl("Světlý je barevný. Sám: přes den barevný, od 18:00 do 6:00 tmavý.") }
+                if v.umi.contains("zive") { Section { Toggle("Průběh na zamčené obrazovce", isOn: $zivy).onChange(of: zivy) { _, z in if !z { Task { await ZivyPrubeh.konec() } } } } footer: { hl("Odpočet do vydání a dlouhá práce v procentech. Spustí se, když otevřeš Jarvise. Když po čase vydání telefon neví, jak dopadlo, napíše to a nabídne Ověřit.") } }
                 Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber Jarvis, Mluvit. V appce stačí podržet M uprostřed dole.") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {

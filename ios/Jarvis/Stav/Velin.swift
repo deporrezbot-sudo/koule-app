@@ -109,6 +109,7 @@ final class Velin: ObservableObject {
     subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
+    @Published var penize = Zdroj<Penize>()
     @Published var push = Zdroj<NastaveniPush>()
     @Published var zalozka: Zalozka = .dnes
     @Published var prihlasit = false
@@ -208,6 +209,7 @@ final class Velin: ObservableObject {
         if oblastiKdy.map({ ted().timeIntervalSince($0) > 60 }) ?? true { oblastiKdy = ted(); await obnovOblasti() }
         if dilyDnes.contains(where: { $0.id == "domena:lide" || $0.druh == "clovek" }), pracovniciZkus.map({ ted().timeIntervalSince($0) > 300 }) ?? true { pracovniciZkus = ted(); await obnovPracovniky() }
         Widgety.obnov(self)
+        if Uloziste.zapnuto { await ZivyPrubeh.obnov(spojeni, umi: umi.contains("zive")) }
     }
     private var pracovniciZkus: Date?
     func dnes(_ p: Pracovnik) -> Int? { Pracovnik.platiDnes(pracovnici.kdy, chyba: pracovnici.chyba != nil || pracovnici.pcSpi, ted: ted()) ? p.dnes : nil }
@@ -298,6 +300,9 @@ final class Velin: ObservableObject {
     @Published var obrazVidea: UIImage?
     @Published var bezListy = false
     @Published var vicNahoru = 0
+    @Published var potvrzeno = 0
+    @Published var poslednich = Zdroj<[Vystup]>()
+    var posledniVidea: [Vystup] { poslednich.data ?? [] }
     private var odesilaRozhodnuti = false
     var keSchvaleni: [Otazka] { Zasobnik.poradi(otazky, rozhodnuto: Set(rozhodnuti.map(\.otazka)), pozdeji: pozdeji) }
     var jdouVratit: [Rozhodnuti] { rozhodnuti.filter { $0.odejde > Date() } }
@@ -365,6 +370,7 @@ final class Velin: ObservableObject {
         if g == generace, procCeka == nil, rozhodnuti.contains(where: { $0.odejde <= Date() }) { Task { await odesliRozhodnuti() } }
     }
     private func hotovo(_ r: Rozhodnuti) {
+        if r.schvaleno { potvrzeno += 1 }
         if r.predat { zadej(ZadostPredani(vystup: r.vystup, popis: r.popis, md5: r.md5)) }
         rozhodnuti.removeAll { $0.klic == r.klic }; otazky.removeAll { $0.id == r.otazka }; vyrizeno[r.otazka] = r.hlaska
         for p in r.poznamky { Uloziste.smazPoznamku(p.id) }
@@ -455,8 +461,15 @@ final class Velin: ObservableObject {
     private static func ctiZapisy() -> [ZapisKalendare] { Uloziste.nacti("kalendar-zapisy").flatMap { try? JSONDecoder().decode([ZapisKalendare].self, from: $0.data) } ?? [] }
 
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
+    func obnovPosledni() async { await napln(\.poslednich, "api/vystupy") { Array($0.pole("vystupy").compactMap(Vystup.init).filter { $0.druh == "video" && $0.nahled != nil }.prefix(3)) } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
-    func obnovUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
+    func obnovUcty() async {
+        guard umi.contains("penize") else { return await obnovStareUcty() }
+        await napln(\.penize, "api/velin/penize", Penize.init); prevezmiPlatby()
+    }
+    private func prevezmiPlatby() { if let p = penize.data { ucty = Zdroj(data: Ucet.serad(p.predplatna.filter { !$0.zrusene }.map(Ucet.init)), kdy: penize.kdy, pcSpi: penize.pcSpi) } }
+    var umiPenize: Bool { umi.contains("penize") || penize.data != nil }
+    private func obnovStareUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
     func obnovSouhrn(_ k: String) async { await napln(\.[souhrn: k], "api/velin/souhrn?kdy=\(k)", klic: "souhrn-\(k)", SouhrnDne.init) }
     func obnovVysledky() async { await napln(\.vysledky, "api/velin/vysledky?dni=7", klic: "vysledky", VysledkyVidei.init) }
     func obnovPush() async { await napln(\.push, "api/push/nastaveni", NastaveniPush.init) }
@@ -475,6 +488,7 @@ final class Velin: ObservableObject {
         z(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init) }
         z(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) }
         z(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) }
+        z(\.penize, "api/velin/penize", Penize.init); prevezmiPlatby()
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
         for k in ["rano", "vecer"] { z(\.[souhrn: k], "souhrn-\(k)", SouhrnDne.init) }
         z(\.vysledky, "vysledky", VysledkyVidei.init)
@@ -854,7 +868,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        poslednich = Zdroj(); penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     private var mluvitOd = Date.distantPast
@@ -883,7 +897,7 @@ final class Velin: ObservableObject {
         switch o {
         case .otazka, .video, .schvalit: zalozka = .schvalit
         case .zprava: zalozka = .jarvis
-        case .vystup, .ukol, .souhrn: zalozka = .vic
+        case .vystup, .ukol, .souhrn, .penize: zalozka = .vic
         case .kalendar: zalozka = .kalendar
         default: zalozka = .dnes
         }

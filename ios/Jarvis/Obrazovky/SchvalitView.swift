@@ -351,7 +351,7 @@ private struct StrankaVidea: View {
         guard jeNaRade, !zamceno, let f = film, let volba = o.moznosti.first else { return }
         konecPorovnani()
         let r = Rozhodnuti(otazka: o.id, vystup: id, popis: x?.popis ?? "", volba: volba, md5: f.md5, schvaleno: true, predat: predat, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni))
-        dal(); v.rozhodni(r)
+        Odlet.pust(); dal(); v.rozhodni(r)
     }
     private func porovnej() async {
         guard let n = x?.nahrazuje else { return }

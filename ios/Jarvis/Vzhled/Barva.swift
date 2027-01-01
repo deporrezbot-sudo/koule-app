@@ -24,6 +24,7 @@ enum Barva {
     static let cerna = Color(red: 0.09, green: 0.08, blue: 0.12)
     static let hlavni = dve(0x24124e, 0xf7f5f6)
     static let slabsi = dve(0x382b54, 0xbcb5b9)
+    static let hrana = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.17) : .clear })
     static let okraj = dve(0xbfa9ea, 0x353035)
     static let akcent = dve(0x3c17b4, 0xf7f5f6)
     static let naBarve = dve(0xffffff, 0x141013)

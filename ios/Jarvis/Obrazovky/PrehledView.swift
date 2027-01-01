@@ -72,8 +72,8 @@ struct PrehledView: View {
     private var hlavicka: some View {
         let s = v.souhrn
         return VStack(alignment: .leading, spacing: 4) {
-            Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
-            Text(nadpis).font(.largeTitle.weight(.bold)).tracking(-0.6).foregroundStyle(Barva.text).lineLimit(pismo.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            Text(Cas.denDatum(v.ted())).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi).padding(.trailing, lupa ? 60 : 0)
+            Text(nadpis).font(.largeTitle.weight(.bold)).tracking(-0.6).foregroundStyle(Barva.text).padding(.trailing, lupa ? 54 : 0).lineLimit(pismo.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             if v.zdravi.neumi && v.spojeno { veta("Hlídání stavu se teprve chystá", "hourglass", Barva.nevim); drobne("Otázky, úkoly a chat už fungují.") }
             else if !v.zkuseno && !v.spojeno {
                 HStack(spacing: 10) { ProgressView(); if let k = v.zdravi.kdy ?? v.prehledKdy { drobne("Zatím vidíš stav \(Cas.stari(k, v.ted())).") } }
@@ -91,7 +91,11 @@ struct PrehledView: View {
                 if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 10).padding(.bottom, 4)
+            .overlay(alignment: .topTrailing) {
+                if lupa { NavigationLink(value: Hledat()) { Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 44, height: 44).background(Barva.pruh, in: Circle()) }.buttonStyle(Stisk()).accessibilityLabel("Hledat ve všem").padding(.top, 14) }
+            }
     }
+    private var lupa: Bool { v.umi.contains("hledani") }
     private var kartaCeka: Bool { v.cekaNaTebe > 0 && v.dilyDnes.contains { $0.id == "vec:ceka" && $0.velikost == .velka } }
     private func jednaChyba(_ s: Souhrn) -> Bool { s.celkem == .chyba && v.zdravi.data?.domeny.filter { s.problemy.contains($0.id) && v.stav($0) == .chyba }.count == 1 }
     private func veta(_ t: String, _ znak: String, _ b: Color, _ pismo: Color = Barva.text) -> some View { Label { Text(t).foregroundStyle(pismo) } icon: { Image(systemName: znak).foregroundStyle(b) }.font(.title3.weight(.medium)) }
@@ -110,16 +114,22 @@ struct PrehledView: View {
 
     private var sloupcu: Int { pismo.isAccessibilitySize ? 2 : pismo > .xLarge ? 4 : 5 }
     private var mozaika: some View {
-        Mozaika(sloupcu: sloupcu) {
-            ForEach(v.dilyDnes.filter { DilDnes.jeCo($0, v) }) { d in
-                Group {
-                    if d.id == "vec:ceka", d.velikost == .velka { DilDnes(d: d) }
-                    else { Button { otevri(d) } label: { if d.velikost == .mala { DilDnes(d: d) } else { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 26 : 22) } }.buttonStyle(Stisk()) }
-                }.layoutValue(key: Mozaika.Sirka.self, value: d.velikost)
-                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
-                    .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
+        VStack(spacing: 14) {
+            ForEach(Rozlozeni.skupiny(v.dilyDnes.filter { DilDnes.jeCo($0, v) }, sloupcu: sloupcu)) { s in
+                if s.posuvna {
+                    ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 10) { ForEach(s.dily) { dil($0).frame(width: sirkaIkony) } }.padding(.horizontal, 16) }.padding(.horizontal, -16)
+                } else { Mozaika(sloupcu: sloupcu) { ForEach(s.dily) { d in dil(d).layoutValue(key: Mozaika.Sirka.self, value: d.velikost) } } }
             }
         }
+    }
+    private var sirkaIkony: CGFloat { (UIScreen.main.bounds.width - 32) / (CGFloat(sloupcu) + (pismo.isAccessibilitySize ? 0.3 : -0.35)) - 10 }
+    private func dil(_ d: Dil) -> some View {
+        Group {
+            if d.id == "vec:ceka", d.velikost == .velka { DilDnes(d: d) }
+            else { Button { otevri(d) } label: { if d.velikost == .mala { DilDnes(d: d) } else { DilDnes(d: d).rozvin(d.id, d.velikost == .velka ? 26 : 22) } }.buttonStyle(Stisk()) }
+        }
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
+        .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
     }
     private func otevri(_ d: Dil) {
         if podrzel { podrzel = false; return }

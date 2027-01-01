@@ -7,7 +7,7 @@ struct DilDnes: View {
     var body: some View {
         switch d.id {
         case "vec:ceka": if d.velikost == .velka { KartaCeka() } else { mala }
-        case "vec:kalendar" where d.velikost == .velka: seznam(kalendar(nil), prazdne: "Dnes ani zítra nic")
+        case "vec:kalendar" where d.velikost == .velka: DenPoHodinach()
         case "vec:platby" where d.velikost == .velka: VStack(spacing: 0) { ForEach(platby) { u in if u.id != platby.first?.id { Divider().padding(.leading, 66) }; Radek(znak: "creditcard", nazev: u.sluzba, pod: u.platba.map { "Platba \(Cas.den($0, v.ted()).lowercased())" }) } }.sklo()
         default: if d.velikost == .velka { velka } else { mala }
         }
@@ -16,7 +16,7 @@ struct DilDnes: View {
         switch d.id {
         case "vec:ceka": return v.cekaNaTebe > 0
         case "vec:platby": return !Self.blizke(v).isEmpty
-        case "vec:kalendar": return d.velikost != .velka || !DilDnes.udalosti(v).isEmpty
+        case "vec:kalendar": return d.velikost != .velka || !DilDnes.osa(v).prazdna
         case _ where d.druh == "vic": return Vic(rawValue: d.klic) != nil
         default: return ["domena", "vec", "clovek", "stranka", "oblast"].contains(d.druh)
         }
@@ -130,16 +130,23 @@ struct DilDnes: View {
     }
     private func logo(_ x: Udalost) -> some View { LogoVeci(vec: x.stranka.map(Vec.stranka) ?? (x.druh == .hokej ? Vec.domena("treninky") : Vec(znak: "calendar")), strana: 34) }
     private func zaKolik(_ x: Udalost) -> String? {
-        let s = x.od.timeIntervalSince(v.ted())
-        guard !x.celyDen, s > 0, Cas.dnu(od: v.ted(), do: x.od) == 0 else { return nil }
+        guard !x.celyDen, x.od > v.ted(), Cas.dnu(od: v.ted(), do: x.od) == 0 else { return nil }
+        return Self.zaKolik(x.od, v.ted())
+    }
+    static func zaKolik(_ d: Date, _ ted: Date) -> String {
+        let s = d.timeIntervalSince(ted)
         return s < 3570 ? "za \(max(1, Int((s / 60).rounded()))) min" : "za \(Int((s / 3600).rounded())) h"
     }
     private func cas(_ x: Udalost) -> String { (Cas.dnu(od: v.ted(), do: x.od) == 1 ? "zítra " : "") + (x.celyDen ? "celý den" : Cas.hodiny(x.od)) }
     static func udalosti(_ v: Velin) -> [Udalost] {
         let ted = v.ted(), zitra = Cas.kalendar.date(byAdding: .day, value: 1, to: ted) ?? ted
+        return vsechny(v).filter { !$0.probehla(ted) && $0.vydani != .vyslo && ($0.patri(ted) || $0.patri(zitra)) }
+    }
+    static func osa(_ v: Velin) -> Dnesek { Dnesek(vsechny(v), ted: v.ted()) }
+    private static func vsechny(_ v: Velin) -> [Udalost] {
+        let ted = v.ted(), zitra = Cas.kalendar.date(byAdding: .day, value: 1, to: ted) ?? ted
         var ids = Set<String>()
-        let vse = Set([Mrizka.klic(ted), Mrizka.klic(zitra)]).flatMap { v[kalendar: $0].data?.sFrontou(v.zapisy).udalosti ?? [] }.filter { ids.insert($0.id).inserted }.sorted { $0.od < $1.od }
-        return vse.filter { !$0.probehla(ted) && $0.vydani != .vyslo && ($0.patri(ted) || $0.patri(zitra)) }
+        return Set([Mrizka.klic(ted), Mrizka.klic(zitra)]).flatMap { v[kalendar: $0].data?.sFrontou(v.zapisy).udalosti ?? [] }.filter { ids.insert($0.id).inserted }.sorted { $0.od < $1.od }
     }
     private func kalendar(_ stranka: String?) -> [Udalost] { Self.udalosti(v).filter { stranka == nil || $0.stranka == stranka } }
     static func blizke(_ v: Velin) -> [Ucet] { v.ucty.data?.filter { $0.platba.map { (0...3).contains(Cas.dnu(od: v.ted(), do: $0)) } ?? false } ?? [] }

@@ -31,6 +31,9 @@ struct VysledkyVidei: Equatable {
     func poDnech() -> [(Date?, [Video])] {
         Dictionary(grouping: videa) { $0.vydano.map { Cas.kalendar.startOfDay(for: $0) } }.map { ($0.key, $0.value) }.sorted { ($0.0 ?? .distantPast) > ($1.0 ?? .distantPast) }
     }
+    static func pocty(_ v: [Date], ted: Date) -> [(den: Date, n: Int)] {
+        (0..<7).reversed().compactMap { z in Cas.kalendar.date(byAdding: .day, value: -z, to: Cas.kalendar.startOfDay(for: ted)).map { d in (d, v.filter { Cas.kalendar.isDate($0, inSameDayAs: d) }.count) } }
+    }
     static func kratce(_ n: Int) -> String {
         switch n { case ..<1000: return "\(n)"
         case ..<1_000_000: return desetina(n, 1000) + " tis."

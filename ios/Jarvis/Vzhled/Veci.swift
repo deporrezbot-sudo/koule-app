@@ -57,6 +57,7 @@ struct LogoVeci: View {
                 let s = Soukrome.stylLog[n] ?? ("ffffff", 0.8)
                 Image(uiImage: l).resizable().interpolation(.high).scaledToFit().scaleEffect(s.1).frame(width: strana, height: strana).background(Barva.hex(s.0) ?? .white)
                     .clipShape(RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) }
                     .overlay { if s.0 == "ffffff", !bila { RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous).strokeBorder(Barva.okraj, lineWidth: 1) } }
             } else { Ikona(znak: vec.znak, strana: strana, bila: bila) }
         }.accessibilityHidden(true)
