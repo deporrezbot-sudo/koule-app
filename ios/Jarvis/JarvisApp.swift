@@ -46,7 +46,7 @@ struct Koren: View {
     @ObservedObject private var poslech = Poslech.spolecny
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
-            .tint(Barva.akcent).preferredColorScheme(denni.schema)
+            .tint(Barva.akcent).toggleStyle(Prepinac()).preferredColorScheme(denni.schema)
             .onChange(of: poslech.jede ? .vlni : v.stavM, initial: true) { _, p in Dychani.spolecne.nastav(\.pohyb, p) }
             .onChange(of: v.zalozka != .dnes && v.zalozka != .jarvis, initial: true) { _, j in Dychani.spolecne.nastav(\.jemne, j) }
             .onChange(of: v.zalozka == .schvalit && v.tmavaLista, initial: true) { _, h in Dychani.spolecne.nastav(\.video, h) }

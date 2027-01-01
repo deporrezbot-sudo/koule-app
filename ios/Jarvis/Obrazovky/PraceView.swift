@@ -236,7 +236,7 @@ struct PotvrzeniUtraty: View {
                 Button { posila = true; Task { await v.schval(o); posila = false; if !zOkna { zavri() } } } label: { Label("Schválit \(o.castka ?? "")", systemImage: "faceid").frame(maxWidth: .infinity) }
                     .buttonStyle(Tlacitko(hlavni: true, vyska: 52)).disabled(posila || (zOkna && !jde) || !v.spojeno || o.vyprsela(v.ted()))
                 if zOkna { Button("Zamítnout") { posila = true; Task { await v.zamitni(o, ""); posila = false } }.buttonStyle(Tlacitko(siroke: true)).disabled(posila || !jde || !v.spojeno) }
-                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.background(Barva.pozadi)
+                }.padding(20).task(id: o.id) { jde = false; try? await Task.sleep(for: .milliseconds(1200)); if !Task.isCancelled { jde = true } }.pasDole()
             }
             .background(Pozadi()).navigationTitle("Schválit útratu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(zOkna ? "Později" : "Zpět") { if zOkna { v.odlozenaPotvrzeni[o.id] = o.cekaNaTelefon } else { zavri() } }.disabled(posila) } }

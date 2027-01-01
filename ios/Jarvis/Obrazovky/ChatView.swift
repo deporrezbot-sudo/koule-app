@@ -293,7 +293,7 @@ private struct KartaVystupu: View {
                             Text(x.cekaNaTebe ? "čeká na tebe" : x.rozhodnuti.map(Cesky.nelamat) ?? x.agent.map(Cesky.jmeno) ?? "").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1)
                         }
                         Spacer(minLength: 0)
-                        Label(x.druh == "video" ? "Pustit" : "Otevřít", systemImage: x.druh == "video" ? "play.fill" : "arrow.up.right").font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 15).frame(minHeight: 42).background(Barva.hlavni, in: Capsule()).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        Label(x.druh == "video" ? "Pustit" : "Otevřít", systemImage: x.druh == "video" ? "play.fill" : "arrow.up.right").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.naBarve).lineLimit(1).fixedSize().padding(.horizontal, 15).frame(minHeight: 42).background(Barva.hlavni, in: Capsule()).dynamicTypeSize(...DynamicTypeSize.xLarge)
                     }.padding(11).sklo(24).contentShape(Rectangle())
                 }.buttonStyle(Stisk()).accessibilityElement(children: .combine).transition(.opacity)
             }

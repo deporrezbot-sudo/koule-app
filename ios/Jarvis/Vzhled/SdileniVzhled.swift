@@ -13,7 +13,7 @@ struct SdileniVzhled: View {
             }.overlay { Text("Poslat Jarvisovi").font(.headline).foregroundStyle(Barva.text) }.padding(.horizontal, 16).padding(.top, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField("Co s tím?", text: $m.poznamka, axis: .vertical).lineLimit(3...8).font(.body).focused($pise).disabled(m.zamceno)
+                    TextField("Co s tím?", text: $m.poznamka, prompt: Text("Co s tím?").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(3...8).font(.body).focused($pise).disabled(m.zamceno)
                         .padding(14).background(karta).accessibilityLabel("Co s tím má Jarvis udělat")
                     nahled
                 }.padding(16)

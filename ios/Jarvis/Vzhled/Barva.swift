@@ -31,6 +31,7 @@ enum Barva {
     static func kalendare(_ d: DruhKalendare) -> Color { switch d { case .ugc: return kUgc; case .hokej: return kHokej; case .osobni: return kOsobni } }
     private static let kUgc = dve(0x4418a4, 0xcbb8ff), kHokej = dve(0x004454, 0x5cd6e8), kOsobni = dve(0x76104a, 0xffa3cd)
     static let prubeh = dve(0x3c17b4, 0xff3b36)
+    static let prepinac = dve(0x4a22d4, 0xd81f1f)
     static let nevim = dve(0x382b54, 0xbcb5b9)
 
     static let pozorPlna = dve(0xa85400, 0xffbe5c)

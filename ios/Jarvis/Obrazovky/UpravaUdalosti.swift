@@ -23,14 +23,15 @@ struct UpravaUdalosti: View {
         puvodni = x; _p = State(initialValue: x); _konec = State(initialValue: x.do != nil); _opakovatDo = State(initialValue: x.opakovani?.konec != nil)
     }
     private var nova: Bool { switch co { case .nova: return true; case .zapis(let z): return z.akce == .pridat; case .udalost: return false } }
+    private func napoveda(_ t: String) -> Text { Text(t).foregroundStyle(Barva.slabsi) }
     private var rada: Bool { if case .udalost(let u) = co { return u.opakovani != nil }; return false }
 
     var body: some View {
         NavigationStack {
             Form { Group {
                 Section {
-                    TextField("Název", text: $p.nazev, axis: .vertical).lineLimit(1...3)
-                    TextField("Místo", text: $p.misto)
+                    TextField("Název", text: $p.nazev, prompt: napoveda("Název"), axis: .vertical).lineLimit(1...3)
+                    TextField("Místo", text: $p.misto, prompt: napoveda("Místo"))
                     if nova { Picker("Kalendář", selection: $p.kalendar) { Text("Osobní").tag("osobni"); Text("Hokej").tag("hokej") } }
                 }
                 Section {
@@ -53,7 +54,7 @@ struct UpravaUdalosti: View {
                         ForEach(volby, id: \.self) { Text(Self.predem($0)).tag(Int?.some($0)) }
                     }
                 } footer: { if p.opakovani?.kazdy == .mesic, Cas.kalendar.component(.day, from: p.od) > 28 { Text("Měsíce, které tenhle den nemají, se vynechají.") } }
-                Section { TextField("Poznámka", text: $p.poznamka, axis: .vertical).lineLimit(2...8) }
+                Section { TextField("Poznámka", text: $p.poznamka, prompt: napoveda("Poznámka"), axis: .vertical).lineLimit(2...8) }
                 if !v.spojeno { Section { Label("Bez spojení. Uloží se do telefonu a odejde, až to půjde.", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor) } }
             }.listRowBackground(Barva.plocha) }
             .environment(\.timeZone, Cas.praha).environment(\.calendar, Cas.kalendar)

@@ -36,7 +36,7 @@ struct Pozadi: View {
         func zare(_ c: UInt32, _ x: Double, _ y: Double, _ r: Double) -> RadialGradient { RadialGradient(colors: [Self.b(c), Self.b(c, 0)], center: UnitPoint(x: x, y: y), startRadius: 0, endRadius: w * r) }
         return ZStack {
             if let vec {
-                LinearGradient(stops: [.init(color: vec.barva.opacity(tma ? 0.3 : 0.24), location: 0), .init(color: vec.barva.opacity(tma ? 0.14 : 0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: vec.barva.opacity(tma ? 0.2 : 0.24), location: 0), .init(color: vec.barva.opacity(tma ? 0.09 : 0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
                 znak(vec, w).position(x: w * 0.66, y: h * 0.57)
             } else {
                 switch denni.doba {
@@ -65,6 +65,7 @@ extension View { func sklo(_ roh: CGFloat = 26) -> some View { modifier(Sklo(roh
 
 extension View {
     func mekkyDole() -> some View { mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18) }.ignoresSafeArea(edges: [.top, .horizontal]) } }
+    func pasDole() -> some View { background { VStack(spacing: 0) { LinearGradient(colors: [Barva.pozadi.opacity(0), Barva.pozadi], startPoint: .top, endPoint: .bottom).frame(height: 26); Barva.pozadi }.padding(.top, -14).ignoresSafeArea(edges: .bottom) } }
     func mekkyNahore() -> some View { mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14); Color.black } } }
 }
 

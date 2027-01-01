@@ -8,6 +8,7 @@ struct Karta<O: View>: View {
     }
 }
 
+struct Prepinac: ToggleStyle { func makeBody(configuration: Configuration) -> some View { Toggle(configuration).tint(Barva.prepinac) } }
 struct Ikona: View {
     let znak: String
     var strana: CGFloat = 36

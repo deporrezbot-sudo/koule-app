@@ -127,7 +127,7 @@ struct ZareZespodu: View {
         case (.den, true): (0xff9a5c, 0xffa886)
         case (.vecer, false): (0x8a0f16, 0x4a0a10)
         case (.noc, false): (0x640d14, 0x38080c)
-        case (_, true): (0x8a3210, 0x4a1a0a)
+        case (_, true): (0x96380f, 0x4f1d0a)
         }
         return [(b(c.0), 0), (b(c.1), 0.38), (b(c.1, 0.35), 0.62), (b(c.1, 0), 1)]
     }
