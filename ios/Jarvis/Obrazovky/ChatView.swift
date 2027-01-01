@@ -384,6 +384,7 @@ struct ChatZalozka: View {
         if !v.spojeno { return v.zkuseno ? "bez spojení" : "připojuji…" }
         if v.zastaveno { return "zastavené" + (v.zastavenoOd.map { " \(Cas.stari($0, v.ted()))" } ?? "") }
         if v.zdravi.data?.pcSpi == true { return "omezený režim, PC spí" }
+        if v.staryPrehled { return v.prehledKdy.map { "nevím, stav \(Cas.stari($0, v.ted()))" } ?? "připojuji…" }
         switch v.jarvisStav { case "pracuje": return dela ?? "pracuje"; case "potrebuje_te": return "čeká na tebe"; case "stoji": return "stojí"; case "zastaven": return "zastavený"; default: return v.jarvisPracuje ? dela ?? "pracuje" : "připravený" }
     }
     private var dela: String? { v.agenti.first { $0.jmeno.lowercased() == "jarvis" }.flatMap { $0.dela.isEmpty ? nil : Cesky.nelamat($0.dela) } }

@@ -134,9 +134,11 @@ struct ZiveM: View {
     var body: some View { Emko(velikost: velikost, pohyb: poslech.jede ? .vlni : v.stavM, sila: poslech.sila, zari: true) }
 }
 extension Velin {
+    var staryPrehled: Bool { prehledKdy.map { ted().timeIntervalSince($0) >= 900 } ?? true }
     var stavM: Emko.Pohyb {
-        guard spojeno, !zastaveno, !pcSpi, let k = prehledKdy, ted().timeIntervalSince(k) < 900 else { return .stoji }
+        guard spojeno, !zastaveno, !pcSpi else { return .stoji }
         if souhrn.celkem == .chyba { return .hori }
+        if staryPrehled { return .stoji }
         return jarvisPracuje ? .dycha : .klid
     }
 }
