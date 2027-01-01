@@ -39,7 +39,8 @@ final class Dotyky: XCTestCase {
     private var zavrit: XCUIElement { app.descendants(matching: .any)["Zavřít složku"].firstMatch }
     private func otevriSlozku(_ n: String = "Složka", _ jak: Jak = .kratce) { klepni(vec(n), jak); XCTAssert(zavrit.waitForExistence(timeout: 4), "složka \(jak.rawValue): neotevřela se") }
 
-    func test1Loga() { spust(); for j in Jak.allCases { zkus("Výroba", j, "loga") }; zkus("Hledat", .kratce, "loga"); zkus("Hokej", .pomalu, "loga") }
+    func test1Loga() { spust(); for j in Jak.allCases { zkus("Výroba", j, "loga") }; zkus("Hledat", .kratce, "loga")
+        klepni(vec("Hokej"), .pomalu); XCTAssert(app.buttons["Zavřít Hokej"].waitForExistence(timeout: 6), "Hokej se neotevřel"); app.buttons["Zavřít Hokej"].tap(); XCTAssert(tecky.waitForExistence(timeout: 5), "Hokej se nezavřel") }
     func test2DruhaStranka() {
         spust(); app.swipeLeft(); XCTAssert(vec("Nastavení").waitForExistence(timeout: 4), "nepřelistovalo")
         for j in Jak.allCases { zkus("Nastavení", j, "druhá stránka"); if !vec("Nastavení").exists { app.swipeLeft() } }
