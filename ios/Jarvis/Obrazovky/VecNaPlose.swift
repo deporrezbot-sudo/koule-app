@@ -271,45 +271,22 @@ struct Knihovna: View, Equatable {
     private static func prosty(_ t: String) -> String { t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ")).trimmingCharacters(in: .whitespaces) }
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                pole
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if hledam.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                skupina("Widgety", WidgetPlochy.vse, id: \.self) { widget($0) }
-                                Text("Každý widget je na ploše jednou. Druhá velikost ho vymění.").font(.footnote).foregroundStyle(Barva.slabsi).padding(.horizontal, 16)
-                            }
-                        }
-                        ForEach(skupiny) { s in skupina(s.nazev, s.polozky, id: \.id) { ikona($0) } }
-                        if !hledam.isEmpty, skupiny.isEmpty { Text("Nic takového tu není.").foregroundStyle(Barva.slabsi).padding(.horizontal, 16) }
-                        if hledam.isEmpty {
-                            Button { ptaSe = true } label: { Text("Vrátit výchozí plochu").frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 16).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle()) }.buttonStyle(.plain)
-                        }
-                    }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 32)
-                }.scrollDismissesKeyboard(ProcessInfo.processInfo.arguments.contains("-pokus6") ? .automatic : .immediately)
+            List {
+                if hledam.isEmpty {
+                    Section { ForEach(WidgetPlochy.vse, id: \.self) { widget($0) } } header: { nadpis("Widgety") } footer: { Text("Každý widget je na ploše jednou. Druhá velikost ho vymění.").font(.footnote).foregroundStyle(Barva.slabsi) }
+                }
+                ForEach(skupiny) { s in Section { ForEach(s.polozky) { ikona($0) } } header: { nadpis(s.nazev) } }
+                if !hledam.isEmpty, skupiny.isEmpty { Text("Nic takového tu není.").foregroundStyle(Barva.slabsi).listRowBackground(Barva.plocha2) }
+                if hledam.isEmpty { Section { Button("Vrátit výchozí plochu") { ptaSe = true }.foregroundStyle(Barva.text).listRowBackground(Barva.plocha2) } }
             }
-            .background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
+            .searchable(text: $hledam, placement: .navigationBarDrawer(displayMode: .always), prompt: "Hledat ikonu").autocorrectionDisabled()
             .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { zavri() } } }
             .confirmationDialog("Vrátit výchozí plochu? Tvoje rozložení a složky zmizí.", isPresented: $ptaSe, titleVisibility: .visible) { Button("Vrátit výchozí", role: .destructive, action: vychozi); Button("Zpět", role: .cancel) {} }
         }.dynamicTypeSize(...DynamicTypeSize.xxLarge).onAppear(perform: spocitej).task { await v.obnovPracovniky(); spocitej() }
     }
-    private var pole: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Barva.slabsi).accessibilityHidden(true)
-            TextField("Hledat ikonu", text: $hledam, prompt: Text("Hledat ikonu").foregroundStyle(Barva.slabsi)).autocorrectionDisabled().submitLabel(.search)
-            if !hledam.isEmpty { Button { hledam = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Barva.slabsi).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Smazat hledání") }
-        }
-        .font(.body).padding(.leading, 14).padding(.trailing, hledam.isEmpty ? 14 : 0).frame(minHeight: 44)
-        .background(Barva.plocha2, in: Capsule()).padding(.horizontal, 16).padding(.vertical, 8)
-    }
-    private func skupina<P, I: Hashable, R: View>(_ n: String, _ co: [P], id: KeyPath<P, I>, @ViewBuilder _ radek: @escaping (P) -> R) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(n).font(.headline).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) { ForEach(co, id: id) { radek($0) } }.padding(.vertical, 4).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-    }
+    private func nadpis(_ t: String) -> some View { Text(t).font(.headline).textCase(nil).foregroundStyle(Barva.text) }
     private func widget(_ k: String) -> some View {
         let n = WidgetPlochy.nazev(k), (znak, barva) = WidgetPlochy.ikona(k)
         return HStack(spacing: 12) {
@@ -321,7 +298,7 @@ struct Knihovna: View, Equatable {
                 tlacitko(je ? "✓" : s ? "Široký" : "Malý", je: je) { pridej(NaPlose(id: "widget:" + k, siroky: s)) }
                     .accessibilityLabel("Přidat widget \(n), \(s ? "široký" : "malý")").accessibilityValue(je ? "už na ploše" : "")
             }
-        }.padding(.horizontal, 16).padding(.vertical, 6)
+        }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
     private func ikona(_ p: Polozka) -> some View {
         let je = ma.contains(p.id), n = p.nazev
@@ -330,7 +307,7 @@ struct Knihovna: View, Equatable {
             Text(n).font(.body.weight(.medium)).lineLimit(1)
             Spacer(minLength: 4)
             tlacitko(je ? "✓" : "Přidat", je: je) { pridej(NaPlose(id: p.id)) }.accessibilityLabel("Přidat \(n)").accessibilityValue(je ? "už na ploše" : "")
-        }.padding(.horizontal, 16).padding(.vertical, 6)
+        }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
     private func tlacitko(_ t: String, je: Bool, _ a: @escaping () -> Void) -> some View {
         Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(je ? Barva.slabsi : Barva.text).frame(minWidth: 44, minHeight: 30)

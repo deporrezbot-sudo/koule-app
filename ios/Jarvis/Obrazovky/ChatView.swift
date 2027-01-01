@@ -350,14 +350,39 @@ private struct KartaVystupu: View {
         }
     }
 }
+private struct Tep<Obsah: View>: UIViewRepresentable {
+    let obsah: Obsah
+    func makeUIView(context: Context) -> Schranka { let s = Schranka(); s.nastav(nastaveni(context)); return s }
+    func updateUIView(_ v: Schranka, context: Context) { v.nastav(nastaveni(context)) }
+    private func nastaveni(_ c: Context) -> UIContentConfiguration {
+        UIHostingConfiguration { obsah.environment(\.self, c.environment) }.margins(.all, 0).minSize(width: 0, height: 0)
+    }
+    final class Schranka: UIView {
+        private var v: (UIView & UIContentView)?
+        func nastav(_ c: UIContentConfiguration) {
+            if let v { v.configuration = c; return }
+            let n = c.makeContentView(); n.backgroundColor = .clear; isUserInteractionEnabled = false
+            addSubview(n); v = n; tep()
+        }
+        override func layoutSubviews() { super.layoutSubviews(); v?.frame = bounds }
+        override func didMoveToWindow() { super.didMoveToWindow(); tep() }
+        private func tep() {
+            layer.removeAnimation(forKey: "tep")
+            guard window != nil else { return }
+            let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 1; a.toValue = 0.35; a.duration = 0.9
+            a.autoreverses = true; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            layer.add(a, forKey: "tep")
+        }
+    }
+}
+
 struct Pracuje: View {
     var kdo = "Porrez"
     var pise = false
     var body: some View {
         HStack(spacing: 10) {
-            TimelineView(.animation(minimumInterval: 1 / 20)) { c in
-                Autor(jmeno: kdo).opacity(0.675 + 0.325 * cos(c.date.timeIntervalSinceReferenceDate * .pi / 0.9))
-            }
+            Tep(obsah: Autor(jmeno: kdo)).frame(width: 24, height: 24).accessibilityHidden(true)
             Text(pise ? "\(kdo) píše…" : "\(kdo) pracuje…").foregroundStyle(Barva.slabsi)
         }
     }

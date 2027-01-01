@@ -44,14 +44,6 @@ struct PlochaView: View {
         func stred(_ m: Plocha.Misto, _ p: NaPlose) -> CGPoint { CGPoint(x: okraj + (CGFloat(m.x) + CGFloat(p.sloupcu) / 2) * bunka, y: (CGFloat(m.y) + CGFloat(p.radku) / 2) * vyska) }
         func velikost(_ p: NaPlose) -> CGSize { p.widget ? CGSize(width: CGFloat(p.sloupcu) * bunka - (bunka - ikona), height: 2 * vyska - 34) : CGSize(width: bunka, height: vyska) }
     }
-    private static let pokus = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-pokus") }?.last
-    @ViewBuilder private var pokusnyList: some View {
-        if Self.pokus == "3" { Color.clear.sheet(isPresented: $knihovna) { vyberPokus.environmentObject(v) } }
-        else if Self.pokus == "5" { Color.clear.sheet(isPresented: $knihovna) { HolySeznam.obsah } }
-        else if Self.pokus == "4" { Color.clear.fullScreenCover(isPresented: $knihovna) { vyberPokus.equatable().zakryt(list: true).environmentObject(v) } }
-        else { Color.clear.sheet(isPresented: $knihovna) { vyberPokus.equatable().zakryt(list: true).presentationDetents([.large]).presentationContentInteraction(.scrolls).presentationDragIndicator(.visible).environmentObject(v) } }
-    }
-    private var vyberPokus: Knihovna { let p = ukazana(miry); return Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false }) }
     private struct Kus: Identifiable { var p: NaPlose, s: Int, m: Plocha.Misto; var id: String { p.id } }
 
     var body: some View {
@@ -82,7 +74,8 @@ struct PlochaView: View {
             tecky.frame(height: 28)
         }
         .allowsHitTesting(!knihovna)
-        .background { pokusnyList }
+        .background { Color.clear.sheet(isPresented: $knihovna) { let p = ukazana(miry); Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false }).equatable().zakryt(list: true)
+            .presentationDetents([.large]).presentationContentInteraction(.scrolls).presentationDragIndicator(.visible).environmentObject(v) } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .confirmationDialog("Odebrat složku \(ubratSlozku?.nazev ?? "")?", isPresented: Binding(get: { ubratSlozku != nil }, set: { if !$0 { ubratSlozku = nil } }), titleVisibility: .visible) {
             Button("Odebrat i s tím, co v ní je", role: .destructive) { if let x = ubratSlozku { odeber(x.id) }; ubratSlozku = nil }; Button("Zpět", role: .cancel) { ubratSlozku = nil }
