@@ -40,6 +40,18 @@ jobs:
           [ -z "$LOGA_TXZ" ] || printf '%s%s%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" "$LOGA_TXZ3" "${LOGA_TXZ4# }" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           printf '%s%s%s' "$SNIMKY_TGZ" "$SNIMKY_TGZ2" "$SNIMKY_TGZ3" | base64 --decode | tar -x -f - -C ios/Jarvis
+      - name: Varianta
+        if: matrix.dil == 'dotykyD'
+        env:
+          D1: ${{ secrets.D1 }}
+          D2: ${{ secrets.D2 }}
+          D3: ${{ secrets.D3 }}
+          D4: ${{ secrets.D4 }}
+          D5: ${{ secrets.D5 }}
+          D6: ${{ secrets.D6 }}
+        run: |
+          for c in "$D1" "$D2" "$D3" "$D4" "$D5" "$D6"; do [ "$c" = zadny ] || printf '%s' "$c"; done | base64 --decode | tar -xJ -C ios 2>/dev/null
+          printf 'include: [doplnek.yml]\n' >> ios/project.yml
       - run: brew install xcodegen >/dev/null
       - name: Build pro simulátor
         working-directory: ios
@@ -50,7 +62,7 @@ jobs:
           if [[ "$DIL" = dotyky* ]]; then
             xcodegen generate --spec dotyky.yml >/dev/null
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG UKAZKA" -destination 'generic/platform=iOS Simulator' \
-              -derivedDataPath build CODE_SIGN_IDENTITY=- build-for-testing > /tmp/b.log 2>&1 || { grep -E "error:" /tmp/b.log | grep -v Soukrome | sed -E 's#^.*/ios/##' | cut -c1-160 | head -40; exit 1; }
+              -derivedDataPath build CODE_SIGN_IDENTITY=- build-for-testing > /tmp/b.log 2>&1 || { [ "$DIL" != dotykyD ] || { echo "nepřeloženo"; exit 1; }; grep -E "error:" /tmp/b.log | grep -v Soukrome | sed -E 's#^.*/ios/##' | cut -c1-160 | head -40; exit 1; }
             exit 0
           fi
           xcodegen generate >/dev/null
@@ -75,6 +87,7 @@ jobs:
             case "$DIL" in dotykyH1) H="1OtevreniZalozkyZavreni 2Dochazka";; dotykyH2) H="4TreninkZVetyAzNaLed";; dotykyH3) H="5Animace 6KartaHrace";; dotykyH4) H="3Dresy 9DvaTreninky";; dotykyH5) H="7VysledekTestu 8Beh";; *) H="";; esac
             case "$DIL" in dotykyW1) W="1Widgety 2Pocasi";; dotykyWh) W="1Widgety";; dotykyWp) W="2Pocasi";; dotykyWx) W="8Plus";; dotykyW0) W="0Rolovani";; dotykyW2) W="3Ikony 4PlnaStranka";; dotykyW3) W="5Slozka 6ZVic 7Mezi";; *) W="";; esac
             [ "$DIL" != dotykyU ] || CO="$CO -only-testing:Dotyky/DotykyUgc"
+            [ "$DIL" != dotykyD ] || { CO="$CO -only-testing:Dotyky/DotykyD"; bash zkouska/priprav.sh "$ZAR"; }
             [ "$DIL" != dotykyO ] || CO="$CO -only-testing:Dotyky/DotykyPokyny"
             for t in $W; do CO="$CO -only-testing:Dotyky/DotykyPridani/test$t"; done
             for t in $H; do CO="$CO -only-testing:Dotyky/DotykyHokej/test$t"; done
@@ -86,7 +99,8 @@ jobs:
               sleep 10
             done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
             kill -INT $N; wait $N || true
-            grep -E "error:|START nevidět|Test Case .*(passed|failed)|Executed" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
+            [ "$DIL" = dotykyD ] && V="Test Case .*(passed|failed)|Executed" || V="error:|START nevidět|Test Case .*(passed|failed)|Executed"
+            grep -E "$V" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
             cp /tmp/t.log snimky/dotyky.txt; tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
             exit 0   # výsledek je v záznamu, snímky se mají nahrát i po neúspěchu
           fi
