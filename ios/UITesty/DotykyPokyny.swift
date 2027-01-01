@@ -10,7 +10,7 @@ final class DotykyPokyny: XCTestCase {
         let otevri = app.buttons["Odpovědět na Popisky na zítra"].firstMatch
         XCTAssert(otevri.waitForExistence(timeout: 30), "u čekajícího pokynu chybí Odpovědět"); Thread.sleep(forTimeInterval: 2); snimek("seznam")
         otevri.tap()
-        let pole = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (placeholderValue CONTAINS %@ OR label == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, "Odpovědět Jarvisovi", "Odpověď")   // pod listem je i pole chatu).firstMatch
+        let pole = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (placeholderValue CONTAINS %@ OR label == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, "Odpovědět Jarvisovi", "Odpověď")).firstMatch
         XCTAssert(text("Co potřebuje od tebe").waitForExistence(timeout: 5), "chybí, co se po mně chce"); XCTAssert(pole.waitForExistence(timeout: 5), "chybí pole odpovědi"); Thread.sleep(forTimeInterval: 1); snimek("rozbaleno")
         pole.tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "po klepnutí do pole nevyjela klávesnice"); pole.typeText("Ber tu druhou."); snimek("psani")
         app.buttons["Odeslat odpověď"].firstMatch.tap()
