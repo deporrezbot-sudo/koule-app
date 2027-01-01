@@ -30,6 +30,7 @@ struct Emko: View {
                     if pohyb == .vlni { Vlny(velikost: velikost, sila: sila, stoji: bezPohybu || d.usporny, barva: barva, druha: druha) }
                 }
             }
+            .animation(bezPohybu ? nil : .easeInOut(duration: 0.3), value: pohyb)
             .frame(width: velikost, height: velikost).accessibilityHidden(true)
     }
     private var kruh: some View {

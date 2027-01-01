@@ -103,7 +103,7 @@ struct Lista: View {
     }
     private var jarvis: some View {
         ZiveM(velikost: 48)
-            .background { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-5).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
+            .background { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-7).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
             .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }

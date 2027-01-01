@@ -69,7 +69,7 @@ jobs:
             oprava) VSE="widget jede chat nastaveni kalnova potvrzeni upravavidea premysli zastaveno ucty prace vic dnesuprava sdileni emka";;   # jen to, co se měnilo
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
-            nove) VSE="prehled dnesvlastni dnesuprava vic ucty hledani misto schvalit nastaveni chat";;
+            nove) VSE="vic dnesvlastni osa prehled ucty hledani misto chat";;
             doba) VSE="emka widget prehled schvalit chat vic nastaveni kalnova prihlaseni sdileni potvrzeni kalendar ucty";;   # barevný den, pak noc
             velke|obri) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
               VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2"
@@ -77,7 +77,7 @@ jobs:
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null
-            case "$co" in schvalit|upravavidea|videovratit|videogalerie|videooblast|stop|zastaveno) sleep 11;; chat|fronta) sleep 12;; *) sleep 6;; esac   # video a ustálení
+            case "$co" in schvalit|upravavidea|videovratit|videogalerie|videooblast|stop|zastaveno) sleep 11;; chat|fronta|prehled|osa) sleep 12;; *) sleep 6;; esac   # video a ustálení
             xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
             [ "$co" != zastaveno ] || for n in 2 3; do sleep 0.7; xcrun simctl io "$ZAR" screenshot "snimky/$co$n-$REZIM.png" >/dev/null 2>&1; done   # nic se nesmí hýbat
             xcrun simctl terminate "$ZAR" $A || echo "spadla: $co"
