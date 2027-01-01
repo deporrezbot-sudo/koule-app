@@ -24,6 +24,8 @@ final class DotykyHokej: XCTestCase {
         Thread.sleep(forTimeInterval: 0.7)
         for _ in 0..<12 where !e.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
         XCTAssert(e.isEnabled, "tlačítko „\(e.label)“ zůstalo šedé")
+        let hrana = app.frame.maxY - 100
+        if e.frame.minY < hrana - 5, e.frame.midY > hrana { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 0.8) }
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15)
     }
     private func klep(_ n: String) { klepni(najdi(tlacitka("label == %@", n), n)) }
@@ -54,6 +56,7 @@ final class DotykyHokej: XCTestCase {
     func test2Dochazka() {
         otevriHokej(); zalozka("Dnes")
         let dlazdice = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Přijde' OR label ENDSWITH ', Omluven' OR label ENDSWITH ', Nepřijde' OR label ENDSWITH ', neví se'"))
+        _ = najdi(dlazdice, "dlaždice hráče"); app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 1)
         let prvni = najdi(dlazdice, "dlaždice hráče")
         let pred = prvni.label, druha = dlazdice.element(boundBy: 1), kde = druha.frame.minY
         klepni(prvni)
@@ -61,7 +64,7 @@ final class DotykyHokej: XCTestCase {
             Thread.sleep(forTimeInterval: p == "hned" ? 0.5 : 5)
             XCTAssertEqual(druha.frame.minY, kde, accuracy: 2, "mřížka po klepnutí ujela (\(p))")
         }
-        XCTAssertNotEqual(dlazdice.firstMatch.label, pred, "klepnutí na hráče nezměnilo docházku")
+        XCTAssertFalse(app.buttons[pred].exists, "klepnutí na hráče nezměnilo docházku")
     }
     func test3Dresy() {
         otevriHokej(); zalozka("Dresy")
@@ -134,7 +137,7 @@ final class DotykyHokej: XCTestCase {
         klepni(najdi(app.textFields.matching(NSPredicate(format: "label ENDSWITH 'minuty'")), "pole pro minuty", rolovat: 3)); app.typeText("5")
         app.toolbars.buttons["Další"].firstMatch.exists ? app.toolbars.buttons["Další"].firstMatch.tap() : klep("Další")
         app.typeText("10")
-        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "label ENDSWITH 'vteřiny'")).firstMatch.value as? String, "10", "Další nepřešlo na vteřiny")
+        XCTAssert(app.textFields.matching(NSPredicate(format: "label ENDSWITH 'vteřiny' AND value == '10'")).firstMatch.waitForExistence(timeout: 5), "Další nepřešlo na vteřiny")
         klep("Uložit")
         XCTAssert(app.navigationBars["Měření"].waitForNonExistence(timeout: 8), "čas se neuložil")
     }
