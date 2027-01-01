@@ -103,11 +103,12 @@ jobs:
               kill -0 $T 2>/dev/null || break
               # Kde stojí hlavní vlákno, když appka nestíhá: nejvýš 6 výpisů po vteřině, na pozadí, ať nezdrží zkoušku.
               P=$(pgrep -nx Jarvis || true); VZ=${VZ:-0}
-              if [ -n "$P" ] && [ $VZ -lt 6 ] && ! pgrep -qx sample; then VZ=$((VZ+1)); ( sudo -n sample "$P" 1 -mayDie -file "snimky/vlakno$VZ.txt" >/dev/null 2>&1; sudo -n chown "$(id -u)" "snimky/vlakno$VZ.txt" ) & fi
+              if [ -n "$P" ] && [ $VZ -lt 6 ] && ! pgrep -qx sample; then VZ=$((VZ+1)); ( F="snimky/vlakno$VZ.txt"; sudo -n sample "$P" 1 -file "$F" >> snimky/vlakno.log 2>&1 || sample "$P" 1 -file "$F" >> snimky/vlakno.log 2>&1 || true; sudo -n chown "$(id -u)" "$F" || true ) & fi
               { date +%H:%M:%S; uptime | sed 's/.*load/load/'; ps -axo %cpu,comm | sort -rn | head -4 | sed -E 's#/.*/##'; } >> snimky/zatez.txt
               sleep 10
             done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
             kill -INT $N; wait $N || true
+            for i in $(seq 1 30); do pgrep -qx sample || break; sleep 2; done   # rozepsaný výpis vlákna nechat doběhnout
             [ "$DIL" = dotykyD ] && V="Test Case .*(passed|failed)|Executed" || V="error:|TAHY|NEPOSUNUL|START nevidět|Test Case .*(passed|failed)|Executed"
             grep -E "$V" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
             cp /tmp/t.log snimky/dotyky.txt; tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
