@@ -99,7 +99,7 @@ struct OknoKroku: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Cesky.nelamat(krok.text)).font(.footnote.weight(.medium)).foregroundStyle(krok.bezi ? Barva.text : Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if krok.bezi { DobaKroku(krok: krok, pred: "běží ").foregroundStyle(Barva.akcent) }
-            else { Text((krok.stav == "chyba" ? "nepovedlo se" : "hotovo") + (krok.konec.map { " " + Cas.stari($0, v.ted()) } ?? "")).font(.footnote).foregroundStyle(krok.stav == "chyba" ? Barva.chyba : Barva.slabsi) }
+            else { Text((krok.stav == "chyba" ? "nevyšlo" : "hotovo") + (krok.konec.map { " " + Cas.stari($0, v.ted()) } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi) }
         }
         .padding(.horizontal, 10).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
         .background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -159,12 +159,12 @@ struct AgentKrokyView: View {
     }
     private func radek(_ k: KrokAgenta) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: k.stav == "chyba" ? "xmark.circle.fill" : k.bezi ? "circle.dotted" : "checkmark.circle.fill")
-                .foregroundStyle(k.stav == "chyba" ? Barva.chyba : k.bezi ? (zive ? Barva.akcent : Barva.nevim) : Barva.slabsi).frame(width: 20)
+            Image(systemName: k.stav == "chyba" ? "minus.circle" : k.bezi ? "circle.dotted" : "checkmark.circle.fill")
+                .foregroundStyle(k.bezi ? (zive ? Barva.akcent : Barva.nevim) : Barva.slabsi).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Cesky.nelamat(k.text)).font(.subheadline.weight(k.bezi ? .semibold : .regular)).foregroundStyle(Barva.text).fixedSize(horizontal: false, vertical: true)
                 if k.bezi { if zive { DobaKroku(krok: k, pred: "běží ").foregroundStyle(Barva.akcent) } }
-                else { Text([k.stav == "chyba" ? "nepovedlo se" : nil, k.konec.map { Cas.stari($0, v.ted()) }, k.doba(v.ted()).map { "trvalo " + $0 }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).monospacedDigit().foregroundStyle(Barva.slabsi) }
+                else { Text([k.stav == "chyba" ? "nevyšlo" : nil, k.konec.map { Cas.stari($0, v.ted()) }, k.doba(v.ted()).map { "trvalo " + $0 }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).monospacedDigit().foregroundStyle(Barva.slabsi) }
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 14).padding(.vertical, 10).accessibilityElement(children: .combine)
