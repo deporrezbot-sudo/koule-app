@@ -53,6 +53,7 @@ struct PrehledView: View {
     }
     private func cil() {
         switch v.cil {
+        case .domena("treninky")? where v.otevriHokej(): v.cil = nil
         case .domena(let id)?: cesty.dnes = NavigationPath([id]); v.cil = nil
         case .prehled?: if cesty.dnes.isEmpty { v.domuNahoru += 1 } else { cesty.dnes = NavigationPath() }; v.cil = nil
         default: break
@@ -150,6 +151,7 @@ struct PrehledView: View {
         let d = Dil(id: id, velikost: .mala)
         switch (d.druh, d.klic) {
         case ("agent", let k): cesty.dnes.append(Mistnost(jmeno: k))
+        case ("domena", "treninky") where v.otevriHokej(), ("widget", "hokej") where v.otevriHokej(): break
         case ("domena", let k): cesty.dnes.append(k)
         case ("vec", "hledat"): cesty.dnes.append(Hledat())
         case ("vec", "schvalit"): v.zalozka = .schvalit
@@ -162,6 +164,7 @@ struct PrehledView: View {
     private func otevri(_ d: Dil) {
         if podrzel { podrzel = false; return }
         switch d.druh {
+        case "domena" where d.klic == "treninky" && v.otevriHokej(): break
         case "domena":
             if !v.stareDnes, DlazdiceDomu.agentni(d.klic), v.zdravi.data?.domeny.first(where: { $0.id == d.klic }).map({ v.stav($0) }) == .ok { cesty.dnes.append(Vic.prace) } else { cesty.dnes.append(d.klic) }
         case "vic": if let x = Vic(rawValue: d.klic) { cesty.dnes.append(x) }

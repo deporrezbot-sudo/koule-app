@@ -73,7 +73,8 @@ struct NaLedeView: View {
             Text(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted()))).font(.system(size: 92, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle((pres ? Barva.pozor : .white).opacity(p.bezi == nil ? 0.65 : 1))
                 .accessibilityLabel(pres ? "přetahuje se" : z == nil ? "běží" : "zbývá").accessibilityValue(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted())))
             Text(p.bezi == nil ? "Čas stojí" : pres ? "přes čas" : z == nil ? "bez minut, jen měřím" : " ").font(.title2.weight(.semibold)).foregroundStyle(p.bezi == nil ? .white : pres ? Barva.pozor : .white.opacity(0.7))
-            if let s = k.vterin { Capsule().fill(.white.opacity(0.16)).frame(height: 8).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(pres ? Barva.pozor : .white).frame(width: g.size.width * min(1, p.ubehlo(v.ted()) / s)) } }.accessibilityHidden(true) }
+            if k.vterin != nil { Button { p.pridej(60, k: k, v.ted()) } label: { Label("1 min", systemImage: "plus").font(.headline).padding(.horizontal, 22).frame(minHeight: 52).background(.white.opacity(0.12), in: Capsule()) }.buttonStyle(.plain).accessibilityLabel("Prodloužit o minutu") }
+            if let s = p.delka(k) { Capsule().fill(.white.opacity(0.16)).frame(height: 8).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(pres ? Barva.pozor : .white).frame(width: g.size.width * min(1, p.ubehlo(v.ted()) / s)) } }.accessibilityHidden(true) }
         }.frame(maxHeight: .infinity)
     }
     private func potom(_ k: PrubehTreninku.Krok) -> some View {

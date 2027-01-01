@@ -56,7 +56,7 @@ struct VicView: View {
                     }
                     if !v.bezPlochy || !v.stareDnes {
                         ForEach(zbyleOblasti) { d in
-                            NavigationLink(value: d.klic) { DlazdiceDomu(d: d, upravuje: true).allowsHitTesting(false) }.buttonStyle(Stisk())
+                            Button { if d.klic != "treninky" || !v.otevriHokej() { cesty.vic.append(d.klic) } } label: { DlazdiceDomu(d: d, upravuje: true).allowsHitTesting(false) }.buttonStyle(Stisk())
                                 .contextMenu { if v.naDomu(d.id) { Label("Už je na Domů", systemImage: "checkmark") } else { Button { v.pridejNaDnes(d.id); v.hlaska = "\(DilDnes.nazev(d.id, v)) je na Domů." } label: { Label("Přidat na Domů", systemImage: "plus.square.on.square") } } }
                         }
                     }

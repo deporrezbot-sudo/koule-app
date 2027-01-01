@@ -72,6 +72,7 @@ struct Koren: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .overlay(alignment: .top) { if v.zalozka != .schvalit { VStack(spacing: 8) { ForEach(v.jdouVratit) { PruhVraceni(r: $0).transition(.move(edge: .top).combined(with: .opacity)) } }.animation(.snappy, value: v.jdouVratit.map(\.klic)).padding(.top, 52) } }
+        .fullScreenCover(isPresented: $v.hokejOtevren) { HokejApp().zakryt() }
         .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
         .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt(list: true).environmentObject(v) }
     }
