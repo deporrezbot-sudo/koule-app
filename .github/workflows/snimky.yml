@@ -65,6 +65,28 @@ jobs:
           xcrun simctl launch "$ZAR" $A -ukazka hlas >/dev/null; sleep 15; xcrun simctl terminate "$ZAR" $A || true
           xcrun simctl launch "$ZAR" $A -ukazka schvalit >/dev/null; sleep 20; xcrun simctl terminate "$ZAR" $A || true
           REZIM=light; xcrun simctl ui "$ZAR" appearance light
+          if [ "${DIL#zatez}" != "$DIL" ]; then   # stovky studených startů; při zaseknutí uloží, kde hlavní vlákno stojí
+            set +e; KONEC=$((SECONDS+900)); N=0; Z=0; : > "snimky/$DIL.txt"
+            xcrun simctl launch "$ZAR" $A -ukazka jede -pamet >/dev/null; sleep 8; xcrun simctl terminate "$ZAR" $A
+            while [ $SECONDS -lt $KONEC ]; do
+              for co in "prehled" "jede -pamet" "vypadek" "vypadek -pamet" "dnesvlastni" "chat"; do
+                N=$((N+1)); T0=$(date +%s); P=$(xcrun simctl launch "$ZAR" $A -ukazka $co 2>&1 | awk -F': ' '{print $2}'); K=""
+                for i in 1 2 3 4 5 6 7 8; do
+                  sleep 0.5; xcrun simctl io "$ZAR" screenshot /tmp/s.png >/dev/null 2>&1
+                  [ "$(stat -f %z /tmp/s.png 2>/dev/null || echo 0)" -gt 200000 ] && { K=$(( $(date +%s) - T0 )); break; }
+                done
+                if [ -z "$K" ]; then
+                  Z=$((Z+1)); K="ZASEK$Z"; cp /tmp/s.png "snimky/$DIL-zasek$Z-a.png"
+                  ps -o pid,stat,%cpu,etime -p "$P" >> "snimky/$DIL.txt" 2>&1
+                  sudo -n sample "$P" 2 -file "snimky/$DIL-zasek$Z.txt" >/dev/null 2>&1 || sample "$P" 2 -file "snimky/$DIL-zasek$Z.txt" >/dev/null 2>&1
+                  xcrun simctl spawn "$ZAR" log show --last 40s --style compact --predicate "processID == $P OR process == 'SpringBoard'" 2>/dev/null | tail -400 > "snimky/$DIL-zasek$Z-log.txt"
+                  sleep 15; xcrun simctl io "$ZAR" screenshot "snimky/$DIL-zasek$Z-b.png" >/dev/null 2>&1
+                fi
+                echo "$N $co $K" >> "snimky/$DIL.txt"; xcrun simctl terminate "$ZAR" $A 2>/dev/null || echo "$N mrtva" >> "snimky/$DIL.txt"
+              done
+            done
+            sudo -n chown -R "$(id -u)" snimky; echo "startu $N, zaseknutych $Z"; set -e
+          fi
           case "$DIL" in   # tři díly běží najednou
             oprava) VSE="widget jede chat nastaveni kalnova potvrzeni upravavidea premysli zastaveno ucty prace vic dnesuprava sdileni emka";;   # jen to, co se měnilo
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
