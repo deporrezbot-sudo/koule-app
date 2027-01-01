@@ -13,6 +13,7 @@ struct Zprava: Identifiable, Equatable, Codable {
     var odpovedel: String?
     var odpovedNa: String?
     var prilohy: [String] = []
+    var prilohyInfo: [PrilohaZpravy] = []
     var otazka: Int?
     var moje: Bool
     var cizi = false
@@ -28,6 +29,8 @@ struct Zprava: Identifiable, Equatable, Codable {
         odpovedel = j.s("odpovedel"); odpovedNa = j.s("odpoved_na"); otazka = j.i("otazka")
         cizi = !(j.b(klicPro) ?? true)
         prilohy = j.pole("prilohy").compactMap { $0.s("nazev") }
+        if prilohy.isEmpty { prilohy = j.texty("prilohy") }
+        prilohyInfo = j.pole("prilohy_info").compactMap(PrilohaZpravy.init)
     }
     var totoznost: String { moje ? zpravaId.map { "z" + $0 } ?? id : id }
 }
