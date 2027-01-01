@@ -28,14 +28,14 @@ private enum PrubehText {
     static func barva(_ f: StavPrubehu.Faze) -> Color { switch f { case .nevyslo: return Barva.chyba; case .nevim: return Barva.slabsi; case .bezi, .ceka: return Color(red: 1, green: 0.32, blue: 0.3); default: return .white } }
     static func cislo(_ s: StavPrubehu, _ f: StavPrubehu.Faze) -> Text {
         switch f {
-        case .ceka: if let k = s.kdy, k > Date() { return Text(timerInterval: Date()...k, countsDown: true) }; return Text("?")
+        case .ceka: let t = Date(); if let k = s.kdy, k > t { return Text(timerInterval: t...k, countsDown: true) }; return Text("?")
         case .bezi: return Text(s.procent.map { "\($0) %" } ?? "?")
         case .vyslo: return Text("vyšlo"); case .hotovo: return Text("hotovo"); case .nevyslo: return Text("nevyšlo"); case .nevim: return Text("?")
         }
     }
     static func veta(_ s: StavPrubehu, _ f: StavPrubehu.Faze) -> String {
         switch f {
-        case .ceka: return s.kdy.map { "vychází v " + Cas.hodiny($0) } ?? ""
+        case .ceka: return s.kdy.map { "vychází v " + Cas.hodiny($0) + ", podle plánu z " + Cas.hodiny(s.zjisteno) } ?? ""
         case .vyslo: return s.kdy.map { "vyšlo, plán byl " + Cas.hodiny($0) } ?? "vyšlo"
         case .nevyslo: return s.kdy.map { "nevyšlo, plán byl " + Cas.hodiny($0) } ?? "nevyšlo"
         case .hotovo: return "hotovo"

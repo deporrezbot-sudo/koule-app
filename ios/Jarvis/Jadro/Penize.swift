@@ -48,4 +48,4 @@ struct Penize: Equatable {
         return (minus ? "−" : "") + cele + (c.count == 2 ? "," + c[1] : "")
     }
 }
-extension Ucet { init(_ p: Penize.Predplatne) { sluzba = p.sluzba; email = p.ucet; platba = p.platba } }
+extension Ucet { init(_ p: Penize.Predplatne) { sluzba = p.sluzba; email = p.ucet; platba = p.platba; cislo = p.id } }

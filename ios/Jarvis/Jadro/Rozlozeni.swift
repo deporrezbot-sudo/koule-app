@@ -49,8 +49,13 @@ struct Rozlozeni: Codable, Equatable {
     struct Skupina: Identifiable, Equatable { var dily: [Dil], posuvna: Bool; var id: String { dily.first?.id ?? "" } }
     static func skupiny(_ d: [Dil], sloupcu n: Int) -> [Skupina] {
         var r: [[Dil]] = []
-        for x in d { if let p = r.last?.last, (p.velikost == .velka) == (x.velikost == .velka) { r[r.count - 1].append(x) } else { r.append([x]) } }
-        return r.map { Skupina(dily: $0, posuvna: $0.count > n && $0.allSatisfy { $0.velikost == .mala }) }
+        for x in d { if let p = r.last?.last, p.velikost == x.velikost { r[r.count - 1].append(x) } else { r.append([x]) } }
+        var s: [Skupina] = []
+        for x in r {
+            let posuvna = x.count > n && x[0].velikost == .mala
+            if !posuvna, x[0].velikost != .velka, let p = s.last, !p.posuvna, p.dily[0].velikost != .velka { s[s.count - 1].dily += x } else { s.append(Skupina(dily: x, posuvna: posuvna)) }
+        }
+        return s
     }
     static func radky(_ sirky: [Int], sloupcu n: Int) -> [[Int]] {
         var r: [[Int]] = [], volno = 0

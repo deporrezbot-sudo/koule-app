@@ -33,7 +33,7 @@ enum ZivyPrubeh {
         guard let d = try? await s.volej("GET", "api/zive", nil) else { return }
         await srovnej(ZivaData(J(data: d)), smiZacit: true)
     }
-    static func konec() async { for a in Activity<PrubehAtributy>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
+    static func konec() async { for d in ["vydani", "prace"] { UserDefaults.standard.removeObject(forKey: klic + d) }; for a in Activity<PrubehAtributy>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
 
     private static func srovnej(_ z: ZivaData, smiZacit: Bool) async {
         let ted = Date()
@@ -45,12 +45,13 @@ enum ZivyPrubeh {
         var uz = false
         for a in Activity<PrubehAtributy>.activities where a.attributes.druh == druh && a.activityState != .ended && a.activityState != .dismissed {
             let s = vse.first { $0.id == a.attributes.id }?.stav, hotova = s.map { [.vyslo, .nevyslo, .hotovo].contains($0.faze) } ?? true
-            if a.attributes.id == chci?.id, !hotova || !smiZacit, let s { uz = true; await a.update(ActivityContent(state: s, staleDate: s.platiDo)) }
+            if a.attributes.id == chci?.id, !hotova, let s { uz = true; await a.update(ActivityContent(state: s, staleDate: s.platiDo)) }
             else if hotova, let s { await a.end(ActivityContent(state: s, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(900))) }
-            else if smiZacit || s == nil { await a.end(nil, dismissalPolicy: .immediate) }
+            else if smiZacit || s == nil { UserDefaults.standard.removeObject(forKey: klic + druh); await a.end(nil, dismissalPolicy: .immediate) }
             else if let s { await a.update(ActivityContent(state: s, staleDate: s.platiDo)) }
         }
         guard smiZacit, !uz, let chci, [.ceka, .bezi].contains(chci.stav.faze), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        _ = try? Activity.request(attributes: PrubehAtributy(druh: druh, id: chci.id), content: ActivityContent(state: chci.stav, staleDate: chci.stav.platiDo), pushType: nil)
+        guard UserDefaults.standard.string(forKey: klic + druh) != chci.id else { return }
+        if (try? Activity.request(attributes: PrubehAtributy(druh: druh, id: chci.id), content: ActivityContent(state: chci.stav, staleDate: chci.stav.platiDo), pushType: nil)) != nil { UserDefaults.standard.set(chci.id, forKey: klic + druh) }
     }
 }

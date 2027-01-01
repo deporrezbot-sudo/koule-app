@@ -12,7 +12,7 @@ struct Nalez: Identifiable, Equatable {
     var id: String { druh.rawValue + ":" + cislo }
     init?(_ j: J) {
         guard let d = j.s("druh").flatMap({ k in Druh.allCases.first { $0.klic == k } }), let i = j.s("id"), let u = j.s("uryvek") else { return nil }
-        druh = d; cislo = i; kdo = j.s("kdo"); kdy = j.cas("kdy"); kde = j.s("kde") ?? ""; nadpis = j.s("nadpis").map(Tajne.zakryj); uryvek = Tajne.zakryj(u)
+        druh = d; cislo = i; kdo = j.s("kdo"); kdy = j.cas("kdy"); kde = Tajne.zakryj(j.s("kde") ?? ""); nadpis = j.s("nadpis").map(Tajne.zakryj); uryvek = Tajne.zakryj(u)
         let n = u.unicodeScalars.count
         shody = (j.d["shody"] as? [[Any]] ?? []).compactMap { p in
             guard p.count == 2, let a = (p[0] as? NSNumber)?.intValue, let k = (p[1] as? NSNumber)?.intValue, a >= 0, k > 0, a < n else { return nil }
@@ -30,19 +30,22 @@ struct Nalez: Identifiable, Equatable {
 }
 struct Nalezy: Equatable {
     var nalezy: [Nalez], dalsi: String?, neprohledano: [String]
-    init(_ j: J) { nalezy = j.pole("vysledky").compactMap(Nalez.init); dalsi = j.s("dalsi"); neprohledano = j.pole("neprohledano").compactMap { $0.s("veta") } }
+    init(_ j: J) { var ids = Set<String>(); nalezy = j.pole("vysledky").compactMap(Nalez.init).filter { ids.insert($0.id).inserted }; dalsi = j.s("dalsi"); neprohledano = j.pole("neprohledano").compactMap { $0.s("veta") } }
 }
 struct MistoNalezu: Equatable {
     struct Polozka: Identifiable, Equatable { var id: String, kdo: String?, kdy: Date?, text: String, hledana: Bool }
     var nadpis: String?, kde: String, polozky: [Polozka], agent: String?, vystup: String?, ukol: Int?
     init(_ j: J) {
-        nadpis = j.s("nadpis").map(Tajne.zakryj); kde = j.s("kde") ?? ""; agent = j.s("agent"); vystup = j.s("vystup"); ukol = j.i("ukol")
+        nadpis = j.s("nadpis").map(Tajne.zakryj); kde = Tajne.zakryj(j.s("kde") ?? ""); agent = j.s("agent"); vystup = j.s("vystup"); ukol = j.i("ukol")
         polozky = j.pole("polozky").enumerated().compactMap { i, x in x.s("text").map { Polozka(id: x.s("id") ?? "\(i)", kdo: x.s("kdo"), kdy: x.cas("kdy"), text: Tajne.zakryj($0), hledana: x.b("hledana") ?? false) } }
     }
 }
 enum Tajne {
+    private static let slovo = #"(?i)(?<![\p{L}\p{N}])(?:[a-z0-9]+[_-])*(?:hesl(?:o|a|u|e|em|y|ům|ech)|hesel|password|passwd|passphrase|pwd|token(?:u|em|y|ů|s)?|secret|api[ _-]?key|(?:api[ _-]?)?klíč(?:e|i|em|ů)?|key|pin(?:u|em)?|kód ke? [^\s:]+)(?![\p{L}\p{N}])"#
     private static let vzory: [(NSRegularExpression, Int)] = [
-        (#"(?i)\b(?:heslo|heslem|password|passwd|pwd|token|secret|api[ _-]?key|api[ _-]?klíč|klíč|pin|kód k [^\s:]+)\b\s*(?:je|is)?\s*[:=]\s*["'„`]?([^\s"'“`,;]{3,})"#, 1),
+        (slovo + #"(?:[ \t]+[^\s:=]{1,20}){0,3}["'„“”`]?\s*(?:je|is)?\s*[:=]\s*["'„“”`]?([^\s"'“”`]{3,})"#, 1),
+        (slovo + #"\s+(?:je|is|zní)\s+["'„“”`]?(?!(?:špatn|správn|uložen|potřeba|potřeb|nov|star|stejn|jin|prázdn|v |na |u )\p{L}*)([^\s"'“”`]{4,})"#, 1),
+        (slovo + #"(?:\s+[\p{L}-]{1,15}){0,3}?\s+["'„“”`]?(?!\d{1,2}[:.]\d{2}(?!\d))((?=[^\s"'“”`]*\d)[^\s"'“”`]{4,})"#, 1),
         (#"(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{8,})"#, 1),
         (#"\b((?:sk|pk|rk|ghp|gho|ghs|github_pat|xox[abprs]|tskey|AKIA|AIza|glpat|hf)[-_A-Za-z0-9]{12,})"#, 1),
         (#"\b(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]{10,})"#, 1),

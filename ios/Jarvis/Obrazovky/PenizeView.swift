@@ -64,7 +64,7 @@ struct PenizeView: View {
     }
     private func faktura(_ x: Penize.Faktura) -> some View {
         radek {
-            Text(x.kdo ?? "Komu, nevím").font(.body.weight(.semibold)).foregroundStyle(Barva.text)
+            Text(x.kdo ?? (x.vydana ? "Komu, nevím" : "Od koho, nevím")).font(.body.weight(.semibold)).foregroundStyle(Barva.text)
             Text(x.cislo.map { "č. " + $0 } ?? "číslo nevím").font(.footnote).foregroundStyle(Barva.slabsi)
             if let s = x.splatnost, x.stav != .zaplaceno { Text("splatnost " + Cas.datum(s)).font(.footnote).foregroundStyle(Barva.slabsi) }
             Text(puvod(x.zjisteno, x.zdroj)).font(.caption).foregroundStyle(Barva.slabsi)

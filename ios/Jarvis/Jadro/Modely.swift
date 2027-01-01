@@ -347,8 +347,8 @@ struct Rutina: Identifiable, Equatable {
 }
 
 struct Ucet: Identifiable, Equatable {
-    var sluzba: String, email: String?, platba: Date?
-    var id: String { sluzba + (email ?? "") }
+    var sluzba: String, email: String?, platba: Date?, cislo: String? = nil
+    var id: String { cislo ?? sluzba + (email ?? "") }
     init?(_ j: J) {
         guard let s = j.s("sluzba") else { return nil }
         sluzba = s; email = j.s("email"); platba = j.cas("dalsi_platba")

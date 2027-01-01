@@ -143,6 +143,7 @@ struct DilDnes: View {
         return vsechny(v).filter { !$0.probehla(ted) && $0.vydani != .vyslo && ($0.patri(ted) || $0.patri(zitra)) }
     }
     static func osa(_ v: Velin) -> Dnesek { Dnesek(vsechny(v), ted: v.ted()) }
+    static func vyhrady(_ v: Velin) -> [String] { guard let d = v[kalendar: Mrizka.klic(v.ted())].data else { return ["Kalendář se zatím nenačetl."] }; return d.vyhrady(nil) }
     private static func vsechny(_ v: Velin) -> [Udalost] {
         let ted = v.ted(), zitra = Cas.kalendar.date(byAdding: .day, value: 1, to: ted) ?? ted
         var ids = Set<String>()

@@ -4,12 +4,14 @@ struct DenPoHodinach: View {
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
-        let ted = v.ted(), o = DilDnes.osa(v)
+        let ted = v.ted(), o = DilDnes.osa(v), vyhrady = DilDnes.vyhrady(v)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(o.pred) { radek($0, bylo: true) }
             if !o.pred.isEmpty || !o.po.isEmpty { cara(ted) }
             ForEach(o.po) { radek($0, bylo: false) }
-            if o.po.isEmpty { Text("Dnes už nic dalšího").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.leading, sirkaCasu + 34).padding(.vertical, 8) }
+            if o.dalsich > 0 { Text("a další \(o.dalsich), jsou v kalendáři").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.leading, sirkaCasu + 34).padding(.vertical, 6) }
+            ForEach(vyhrady, id: \.self) { Text($0).font(.footnote).foregroundStyle(Barva.slabsi).padding(.leading, sirkaCasu + 34).padding(.vertical, 6) }
+            if o.po.isEmpty, vyhrady.isEmpty { Text("Dnes už nic dalšího").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.leading, sirkaCasu + 34).padding(.vertical, 8) }
             if !o.zitra.isEmpty {
                 Text("Zítra").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi).padding(.leading, sirkaCasu + 34).padding(.top, 12).padding(.bottom, 2)
                 ForEach(o.zitra) { radek($0, bylo: false) }
@@ -43,6 +45,7 @@ struct DenPoHodinach: View {
         switch x.vydani(ted) {
         case .vyslo?: return ("vyšlo", Barva.slabsi)
         case .nevyslo?: return ("nevyšlo", Barva.chyba)
+        case .ceka? where bylo: return ("zatím nevím", Barva.slabsi)
         case .nevim?: return ("zatím nevím", Barva.slabsi)
         default: break
         }

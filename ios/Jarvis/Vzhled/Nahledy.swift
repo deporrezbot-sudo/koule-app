@@ -17,7 +17,7 @@ struct NahledVic: View {
             }
         }.frame(maxWidth: .infinity, minHeight: Self.vyska, maxHeight: Self.vyska, alignment: .topLeading).clipped().accessibilityHidden(true)
     }
-    private var zive: Bool { v.spojeno }
+    private var zive: Bool { v.spojeno && !v.pcSpi && !v.staryPrehled }
 
     private var bezi: [Ukol] { Array(v.ukoly.filter { !$0.hotovy && $0.procent != nil }.prefix(2)) }
     private var prace: some View {
@@ -25,7 +25,7 @@ struct NahledVic: View {
             ForEach(bezi) { u in
                 let p = min(100, max(0, u.procent ?? 0))
                 VStack(spacing: 5) {
-                    HStack(spacing: 6) { Text(u.text).lineLimit(1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
+                    HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
                     Capsule().fill(Barva.okraj).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: max(5, g.size.width * Double(p) / 100)) } }
                 }
             }
@@ -68,7 +68,7 @@ struct NahledVic: View {
             Ikona(znak: "envelope", strana: 36)
             if let e = v.emaily.data?.first {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(e.odesilatel).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(2)
+                    Text(Tajne.zakryj(e.odesilatel)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(2)
                     if let o = e.cekaOd { Text("čeká " + Cas.trvani(o, v.ted())).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 }
             }
@@ -78,7 +78,7 @@ struct NahledVic: View {
         let r = Rutina.serad(v.rutiny.data ?? [])
         return LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 7), count: 5), alignment: .leading, spacing: 7) {
             ForEach(r.prefix(15)) { x in
-                switch zive ? x.stav : .nevim {
+                switch zive && !v.rutiny.pcSpi ? x.stav : .nevim {
                 case .ok: Circle().fill(Barva.slabsi).frame(width: 20, height: 20)
                 case .nevim: Circle().strokeBorder(Barva.slabsi, lineWidth: 1.5).frame(width: 20, height: 20)
                 case .pozor, .chyba: Image(systemName: "exclamationmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Barva.naBarve).frame(width: 20, height: 20).background(Barva.plna(x.stav), in: Circle())

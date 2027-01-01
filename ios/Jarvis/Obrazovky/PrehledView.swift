@@ -43,7 +43,8 @@ struct PrehledView: View {
         .environment(\.prostor, prostor).environment(\.podrzeno, $podrzel).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
-        .task { await v.obnovUcty(); let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
+        .task(id: v.penizeZive) { await v.obnovUcty() }
+        .task { let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
         .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: 1, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; try? await Task.sleep(for: .seconds(180)) } }
     }
     private func cil() {
