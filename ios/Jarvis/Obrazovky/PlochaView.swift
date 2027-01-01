@@ -74,7 +74,8 @@ struct PlochaView: View {
             tecky.frame(height: 28)
         }
         .allowsHitTesting(!knihovna)
-        .background { Color.clear.sheet(isPresented: $knihovna) { let p = ukazana(miry); Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), pridej: { pridej($0, miry) }, vychozi: vychozi).zakryt(list: true).environmentObject(v) } }
+        .background { Color.clear.sheet(isPresented: $knihovna) { let p = ukazana(miry); Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false }).equatable().zakryt(list: true)
+            .presentationDetents([.large]).presentationContentInteraction(.scrolls).presentationDragIndicator(.visible).environmentObject(v) } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .confirmationDialog("Odebrat složku \(ubratSlozku?.nazev ?? "")?", isPresented: Binding(get: { ubratSlozku != nil }, set: { if !$0 { ubratSlozku = nil } }), titleVisibility: .visible) {
             Button("Odebrat i s tím, co v ní je", role: .destructive) { if let x = ubratSlozku { odeber(x.id) }; ubratSlozku = nil }; Button("Zpět", role: .cancel) { ubratSlozku = nil }

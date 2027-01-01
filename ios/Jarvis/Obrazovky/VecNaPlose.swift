@@ -247,21 +247,26 @@ struct WidgetPlochy: View {
     }
 }
 
-struct Knihovna: View {
-    let ma: Set<String>, widgety: [NaPlose], pridej: (NaPlose) -> Void, vychozi: () -> Void
-    @EnvironmentObject var v: Velin
-    @Environment(\.dismiss) private var zavri
+struct Knihovna: View, Equatable {
+    let ma: Set<String>, widgety: [NaPlose], v: Velin, pridej: (NaPlose) -> Void, vychozi: () -> Void, zavri: () -> Void
     @State private var hledam = ""
     @State private var ptaSe = false
-    private struct Skupina: Identifiable { var nazev: String, ids: [String]; var id: String { nazev } }
+    @State private var vse: [Skupina] = []
+    nonisolated static func == (a: Knihovna, b: Knihovna) -> Bool { a.ma == b.ma && a.widgety == b.widgety }
+    private struct Polozka: Identifiable, Equatable { var id: String, nazev: String, vec: Vec }
+    private struct Skupina: Identifiable, Equatable { var nazev: String, polozky: [Polozka]; var id: String { nazev } }
     private var skupiny: [Skupina] {
+        let h = Self.prosty(hledam)
+        return h.isEmpty ? vse : vse.compactMap { s in let p = s.polozky.filter { Self.prosty($0.nazev).contains(h) }; return p.isEmpty ? nil : Skupina(nazev: s.nazev, polozky: p) }
+    }
+    private func spocitej() {
         let ted = v.ted(), zKalendare = (v[kalendar: Mrizka.klic(ted)].data?.udalosti ?? []).compactMap(\.stranka)
         let stranky = Soukrome.strankyPlochy + Set(zKalendare + (v.strankyUgc.data ?? []).map(\.nazev)).filter { x in !Soukrome.strankyPlochy.contains { StrankaUgc.stejna($0, x) } }.sorted()
         let veci = (v.naPlochu.contains("@ugc") ? ["vec:ugc"] : []) + ["vec:schvalit", "vec:kalendar"] + (v.umi.contains("hledani") || ma.contains("vec:hledat") ? ["vec:hledat"] : []) + Vic.vse(v).map { "vic:" + $0.rawValue } + ["vec:vyuziti"]
-        let vse = [Skupina(nazev: "Stránky", ids: stranky.map { "stranka:" + $0 }), Skupina(nazev: "Porrez", ids: veci), Skupina(nazev: "Oblasti", ids: v.domeny.map { "domena:" + $0 }),
-                   Skupina(nazev: "Agenti", ids: v.agenti.map { "agent:" + $0.jmeno }), Skupina(nazev: "Pracovníci", ids: (v.pracovnici.data ?? []).map { "clovek:" + $0.jmeno }), Skupina(nazev: "Složky v galerii", ids: (v.oblasti.data ?? []).map { "oblast:" + $0.id })]
-        let h = Self.prosty(hledam)
-        return vse.compactMap { s in let i = h.isEmpty ? s.ids : s.ids.filter { Self.prosty(DilDnes.nazev($0, v)).contains(h) }; return i.isEmpty ? nil : Skupina(nazev: s.nazev, ids: i) }
+        let nove: [(nazev: String, ids: [String])] = [("Stránky", stranky.map { "stranka:" + $0 }), ("Porrez", veci), ("Oblasti", v.domeny.map { "domena:" + $0 }),
+                   ("Agenti", v.agenti.map { "agent:" + $0.jmeno }), ("Pracovníci", (v.pracovnici.data ?? []).map { "clovek:" + $0.jmeno }), ("Složky v galerii", (v.oblasti.data ?? []).map { "oblast:" + $0.id })]
+        let n = nove.filter { !$0.ids.isEmpty }.map { s in Skupina(nazev: s.nazev, polozky: s.ids.map { Polozka(id: $0, nazev: DilDnes.nazev($0, v), vec: ObrazDilu.vec($0, v)) }) }
+        if n != vse { vse = n }
     }
     private static func prosty(_ t: String) -> String { t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ")).trimmingCharacters(in: .whitespaces) }
     var body: some View {
@@ -270,7 +275,7 @@ struct Knihovna: View {
                 if hledam.isEmpty {
                     Section { ForEach(WidgetPlochy.vse, id: \.self) { widget($0) } } header: { nadpis("Widgety") } footer: { Text("Každý widget je na ploše jednou. Druhá velikost ho vymění.").font(.footnote).foregroundStyle(Barva.slabsi) }
                 }
-                ForEach(skupiny) { s in Section { ForEach(s.ids, id: \.self) { ikona($0) } } header: { nadpis(s.nazev) } }
+                ForEach(skupiny) { s in Section { ForEach(s.polozky) { ikona($0) } } header: { nadpis(s.nazev) } }
                 if !hledam.isEmpty, skupiny.isEmpty { Text("Nic takového tu není.").foregroundStyle(Barva.slabsi).listRowBackground(Barva.plocha2) }
                 if hledam.isEmpty { Section { Button("Vrátit výchozí plochu") { ptaSe = true }.foregroundStyle(Barva.text).listRowBackground(Barva.plocha2) } }
             }
@@ -279,7 +284,7 @@ struct Knihovna: View {
             .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { zavri() } } }
             .confirmationDialog("Vrátit výchozí plochu? Tvoje rozložení a složky zmizí.", isPresented: $ptaSe, titleVisibility: .visible) { Button("Vrátit výchozí", role: .destructive, action: vychozi); Button("Zpět", role: .cancel) {} }
-        }.dynamicTypeSize(...DynamicTypeSize.xxLarge).task { await v.obnovPracovniky() }
+        }.dynamicTypeSize(...DynamicTypeSize.xxLarge).onAppear(perform: spocitej).task { await v.obnovPracovniky(); spocitej() }
     }
     private func nadpis(_ t: String) -> some View { Text(t).font(.headline).textCase(nil).foregroundStyle(Barva.text) }
     private func widget(_ k: String) -> some View {
@@ -295,17 +300,20 @@ struct Knihovna: View {
             }
         }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
-    private func ikona(_ id: String) -> some View {
-        let je = ma.contains(id), n = DilDnes.nazev(id, v)
+    private func ikona(_ p: Polozka) -> some View {
+        let je = ma.contains(p.id), n = p.nazev
         return HStack(spacing: 12) {
-            IkonaPlochy(id: id, strana: 40)
+            LogoVeci(vec: p.vec, strana: 40)
             Text(n).font(.body.weight(.medium)).lineLimit(1)
             Spacer(minLength: 4)
-            tlacitko(je ? "✓" : "Přidat", je: je) { pridej(NaPlose(id: id)) }.accessibilityLabel("Přidat \(n)").accessibilityValue(je ? "už na ploše" : "")
+            tlacitko(je ? "✓" : "Přidat", je: je) { pridej(NaPlose(id: p.id)) }.accessibilityLabel("Přidat \(n)").accessibilityValue(je ? "už na ploše" : "")
         }.padding(.vertical, 2).listRowBackground(Barva.plocha2)
     }
     private func tlacitko(_ t: String, je: Bool, _ a: @escaping () -> Void) -> some View {
-        Button(action: a) { Text(t).font(.subheadline.weight(.semibold)).frame(minWidth: 44, minHeight: 30) }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(je ? Barva.slabsi : Barva.text).disabled(je)
+        Text(t).font(.subheadline.weight(.semibold)).foregroundStyle(je ? Barva.slabsi : Barva.text).frame(minWidth: 44, minHeight: 30)
+            .padding(.horizontal, 12).padding(.vertical, 2).background(Color.white.opacity(je ? 0.05 : 0.13), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+            .onTapGesture { if !je { a() } }
+            .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction { if !je { a() } }
     }
 }
