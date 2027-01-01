@@ -20,6 +20,7 @@ struct PlochaView: View {
     @State private var tik = Date()
     @State private var pusteno = Date.distantPast
     @State private var stisk: (od: Date, vUprave: Bool)?
+    @State private var konecDrzeni = Date.distantPast
     @GestureState private var drzeno: Drzeno?
     @GestureState(wrappedValue: 0, resetTransaction: Transaction(animation: .snappy(duration: 0.34))) private var posun: CGFloat
     private struct Tah: Equatable { var p: NaPlose, zaklad: Plocha, uchop: CGSize }
@@ -98,7 +99,7 @@ struct PlochaView: View {
             .scaleEffect(tazena ? 1.1 : drzeno?.id == x.p.id ? 0.94 : 1).opacity(tazena ? 0.9 : drzeno?.id == x.p.id && !uprava ? 0.75 : 1)
             .animation(.snappy(duration: 0.18), value: drzeno)
             .contentShape(Rectangle())
-            .gesture(drzeni(x.p, m))
+            .modifier(Stisky(drzeni: drzeni(x.p, m)) { if stisk == nil, Date().timeIntervalSince(konecDrzeni) > 0.25 { klepni(x.p) } })
             .accessibilityElement(children: .ignore).accessibilityLabel(VecNaPlose.nazev(x.p, v)).accessibilityValue(OdznakPlochy.slovy(x.p, v)).accessibilityAddTraits(.isButton)
             .accessibilityAction { klepni(x.p) }
             .accessibilityAction(named: uprava ? "Hotovo" : "Upravit plochu") { if uprava { hotovo() } else { zacni() } }
@@ -172,10 +173,9 @@ struct PlochaView: View {
             .onEnded { h in
                 var d: DragGesture.Value?; if case .second(_, let x) = h { d = x }
                 let klep = tah == nil && !Prst.pohnul(d) && Prst.kratce(stisk)
-                stisk = nil
+                stisk = nil; konecDrzeni = Date()
                 if klep { klepni(p) } else { pust(m) }
             }
-            .exclusively(before: TapGesture().onEnded { klepni(p) })
     }
     private func listovani(_ m: Miry, _ n: Int) -> some Gesture {
         DragGesture(minimumDistance: 14, coordinateSpace: .named("plocha"))
@@ -304,6 +304,13 @@ private enum Prst {
     static func pohnul(_ d: DragGesture.Value?) -> Bool { d.map { hypot($0.translation.width, $0.translation.height) > 8 } ?? false }
 }
 
+private struct Stisky<G: Gesture>: ViewModifier {
+    let drzeni: G, klep: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        content.onTapGesture(perform: klep).simultaneousGesture(drzeni)
+    }
+}
+
 private struct Chveni: ViewModifier {
     let jede: Bool, widget: Bool, faze: Double
     func body(content: Content) -> some View {
@@ -322,6 +329,7 @@ private struct SlozkaPlochy: View {
     @State private var nazev = ""
     @State private var poradi: [String]?
     @State private var tazena: String?
+    @State private var konecDrzeni = Date.distantPast
     @State private var bod = CGPoint.zero
     @FocusState private var pise: Bool
     @GestureState private var drzi = false
@@ -347,7 +355,7 @@ private struct SlozkaPlochy: View {
                                 .overlay(alignment: .topLeading) { if uprava, !t { Button { odeber(id) } label: { Image(systemName: "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(.black.opacity(0.8)).frame(width: 24, height: 24).background(Color(white: 0.84), in: Circle()).frame(width: 40, height: 40).contentShape(Rectangle()) }.buttonStyle(.plain).offset(x: (bunka - ikona) / 2 - 19, y: VecNaPlose.nad - 19) } }
                                 .modifier(Chveni(jede: uprava && !bezPohybu && !t, widget: false, faze: Double(i) * 0.37))
                                 .scaleEffect(t ? 1.1 : 1).contentShape(Rectangle())
-                                .gesture(drzeni(id, bunka, vyska, w, h))
+                                .modifier(Stisky(drzeni: drzeni(id, bunka, vyska, w, h)) { if !uprava, !drzi, Date().timeIntervalSince(konecDrzeni) > 0.25 { otevri(id) } })
                                 .accessibilityElement(children: .ignore).accessibilityLabel(DilDnes.nazev(id, v)).accessibilityValue(OdznakPlochy.slovy(NaPlose(id: id), v)).accessibilityAddTraits(.isButton).accessibilityAction { otevri(id) }
                                 .accessibilityAction(named: "Vyndat na plochu") { zacni(); ven(id) }.accessibilityAction(named: "Odebrat") { zacni(); odeber(id) }
                                 .position(t ? bod : CGPoint(x: 12 + (CGFloat(i % sloupcu) + 0.5) * bunka, y: 14 + (CGFloat(i / sloupcu) + 0.5) * vyska)).zIndex(t ? 5 : 0)
@@ -378,11 +386,12 @@ private struct SlozkaPlochy: View {
                 if var p = poradi, uvnitr(w, h, 0), let z = p.firstIndex(of: id), p.indices.contains(i), i != z { p.remove(at: z); p.insert(id, at: i); withAnimation(.snappy(duration: 0.28)) { poradi = p }; UISelectionFeedbackGenerator().selectionChanged() }
             }
             .onEnded { _ in
+                konecDrzeni = Date()
                 guard tazena == id else { return }
                 let p = poradi, pryc = !uvnitr(w, h, 24)
                 withAnimation(.snappy(duration: 0.28)) { tazena = nil; poradi = nil; if pryc { ven(id) } else if let p { serad(p) } }
             }
-            .exclusively(before: TapGesture().onEnded { if !uprava { otevri(id) } })
+
     }
     private func uvnitr(_ w: CGFloat, _ h: CGFloat, _ o: CGFloat) -> Bool { CGRect(x: -o, y: -o, width: w + 2 * o, height: h + 2 * o).contains(bod) }
 }

@@ -68,7 +68,7 @@ jobs:
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           if [[ "$DIL" = dotyky* ]]; then   # skutečné dotyky, ne jen obrázky
-            case "$DIL" in dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
+            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
             CO=""; for t in $T; do CO="$CO -only-testing:Dotyky/Dotyky/test$t"; done
             mkdir -p snimky; xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/dotyky.mp4 >/dev/null 2>&1 & N=$!
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build $CO test-without-building > /tmp/t.log 2>&1 & T=$!

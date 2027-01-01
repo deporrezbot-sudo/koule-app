@@ -9,7 +9,7 @@ final class Dotyky: XCTestCase {
         if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) { let b: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }
     }()
     private func spust(_ dalsi: [String] = []) {
-        app.launchArguments = ["-ukazka", "plochadotyky"] + dalsi; app.launch()
+        app.launchArguments = ["-ukazka", "plochadotyky", "-stisk", ProcessInfo.processInfo.environment["STISK"] ?? "1"] + dalsi; app.launch()
         XCTAssert(vec("Složka").waitForExistence(timeout: 25) || dalsi.contains("-pamet"), "plocha se neukázala")
     }
     private func vec(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", n)).firstMatch }
