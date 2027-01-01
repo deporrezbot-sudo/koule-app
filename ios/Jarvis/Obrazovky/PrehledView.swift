@@ -9,6 +9,7 @@ struct PrehledView: View {
     @State private var uprava: [Dil]?
     @State private var zacatek: [Dil] = []
     @State private var podrzel = false
+    @State private var mesto = false
     static var otevriUpravu = false
 
     var body: some View {
@@ -29,6 +30,7 @@ struct PrehledView: View {
         }
         .environment(\.prostor, prostor).environment(\.podrzeno, $podrzel).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
+        .sheet(isPresented: $mesto) { VyberMesta().zakryt(list: true) }.onChange(of: v.zavriListy) { mesto = false }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
         .task(id: v.penizeZive) { await v.obnovUcty() }
         .task { if v.bezPlochy, !v.stareDnes || v.dilyDnes.contains(where: { $0.id == "vic:oblasti" }) { await v.obnovPosledni() } }
@@ -154,6 +156,7 @@ struct PrehledView: View {
         case ("vec", "hledat"): cesty.dnes.append(Hledat())
         case ("vec", "schvalit"): v.zalozka = .schvalit
         case ("widget", "ceka"): if let o = v.keSchvaleni.first { v.cil = .otazka(o.id) }; v.zalozka = .schvalit
+        case ("widget", "pocasi"): mesto = true
         case ("widget", "hokej"): cesty.dnes.append("treninky")
         case ("widget", _): v.zalozka = .kalendar
         default: otevri(d)

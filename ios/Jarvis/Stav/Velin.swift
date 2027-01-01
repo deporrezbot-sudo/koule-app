@@ -289,7 +289,7 @@ final class Velin: ObservableObject {
     @Published var plochaNaPosledni = 0
     var plochaNaKonci = false, plochaZaneprazdnena = false
     func nactiPlochu() { if let u = Uloziste.nacti("plocha"), let p = try? JSONDecoder().decode(Plocha?.self, from: u.data) { plocha = p } }
-    var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(domeny) }
+    var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(domeny, hlavni: Soukrome.hlavni) }
     private var vychoziPlocha: Plocha {
         Plocha.vychozi(domeny: domeny, hlavni: Soukrome.hlavni, stranky: Soukrome.strankyPlochy, agent: Soukrome.agentPlochy, vic: Vic.vse(self).map { "vic:" + $0.rawValue }, vlastni: dnes.rozlozeni?.dily.map(\.id))
     }

@@ -28,6 +28,8 @@ struct PlochaView: View {
     private enum Zamer: Equatable { case strana(Int), cil(Plocha.Cil), slozka(String) }
 
     private var uprava: Bool { prace != nil }
+    @State private var rozmer = CGSize(width: 390, height: 600)
+    private var miry: Miry { Miry(rozmer) }
     private struct Miry {
         var w: CGFloat, h: CGFloat, radku: Int
         var okraj: CGFloat { 16 }
@@ -50,6 +52,7 @@ struct PlochaView: View {
             GeometryReader { g in
                 let m = Miry(g.size)
                 let p = ukazana(m), k = kusy(p, m)
+                Color.clear.onChange(of: g.size, initial: true) { _, x in rozmer = x }.allowsHitTesting(false)
                 ZStack(alignment: .topLeading) {
                     Color.clear.contentShape(Rectangle())
                         .onTapGesture { if uprava { hotovo() } }
@@ -67,10 +70,11 @@ struct PlochaView: View {
                 .onChange(of: pocet(p), initial: true) { _, n in pocetStran = n; if tah == nil, strana >= n { withAnimation(.snappy) { strana = max(0, n - 1) } } }
                 .overlay(alignment: .bottom) { karty }
                 .overlay { if let s = slozka, let x = p.kde(s).map({ p.stranky[$0.s][$0.i] }) { otevrenaSlozka(x, m) } }
-                .sheet(isPresented: $knihovna) { Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), pridej: { pridej($0, m) }, vychozi: vychozi).zakryt(list: true) }
             }
             tecky.frame(height: 28)
         }
+        .allowsHitTesting(!knihovna)
+        .background { Color.clear.sheet(isPresented: $knihovna) { let p = ukazana(miry); Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), pridej: { pridej($0, miry) }, vychozi: vychozi).zakryt(list: true).environmentObject(v) } }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .confirmationDialog("Odebrat složku \(ubratSlozku?.nazev ?? "")?", isPresented: Binding(get: { ubratSlozku != nil }, set: { if !$0 { ubratSlozku = nil } }), titleVisibility: .visible) {
             Button("Odebrat i s tím, co v ní je", role: .destructive) { if let x = ubratSlozku { odeber(x.id) }; ubratSlozku = nil }; Button("Zpět", role: .cancel) { ubratSlozku = nil }
@@ -95,7 +99,7 @@ struct PlochaView: View {
         let misto = tazena ? CGPoint(x: bod.x + (tah?.uchop.width ?? 0) + CGFloat(strana) * m.w, y: bod.y + (tah?.uchop.height ?? 0)) : CGPoint(x: c.x + CGFloat(x.s) * m.w, y: c.y - (x.p.widget ? 9 : 0))
         return VecNaPlose(p: x.p, ikona: m.ikona, velikost: vel, uprava: uprava, cil: cil)
             .overlay(alignment: .topLeading) { if uprava, !tazena { minus(x.p, m) } }
-            .modifier(Chveni(jede: uprava && !bezPohybu && !tazena, widget: x.p.widget, faze: Double(abs(x.p.id.hashValue % 100)) / 100))
+            .modifier(Chveni(jede: uprava && !knihovna && !bezPohybu && !tazena, widget: x.p.widget, faze: Double(abs(x.p.id.hashValue % 100)) / 100))
             .scaleEffect(tazena ? 1.1 : drzeno?.id == x.p.id ? 0.94 : 1).opacity(tazena ? 0.9 : drzeno?.id == x.p.id && !uprava ? 0.75 : 1)
             .animation(.snappy(duration: 0.18), value: drzeno)
             .contentShape(Rectangle())
@@ -180,12 +184,12 @@ struct PlochaView: View {
     private func listovani(_ m: Miry, _ n: Int) -> some Gesture {
         DragGesture(minimumDistance: 14, coordinateSpace: .named("plocha"))
             .updating($posun) { h, s, _ in
-                guard tah == nil, slozka == nil, abs(h.translation.width) > abs(h.translation.height) || s != 0 else { return }
+                guard tah == nil, slozka == nil, !knihovna, abs(h.translation.width) > abs(h.translation.height) || s != 0 else { return }
                 let x = h.translation.width
                 s = strana == 0 && x > 0 ? x / 3 : strana >= n - 1 && x < 0 ? (uprava ? x / 3 : 0) : x
             }
             .onEnded { h in
-                guard tah == nil, slozka == nil, Date().timeIntervalSince(pusteno) > 0.3, abs(h.translation.width) > abs(h.translation.height) else { return }
+                guard tah == nil, slozka == nil, !knihovna, Date().timeIntervalSince(pusteno) > 0.3, abs(h.translation.width) > abs(h.translation.height) else { return }
                 let o = h.predictedEndTranslation.width, k = o < -m.w * 0.4 ? 1 : o > m.w * 0.4 ? -1 : 0
                 withAnimation(.snappy(duration: 0.34)) { strana = min(n - 1, max(0, strana + k)) }
             }
@@ -213,7 +217,12 @@ struct PlochaView: View {
         if prace == nil { zacni() }
         guard let p = prace else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        zapis(p.srovnana(radku: m.radku).pridano(x, strana: strana, radku: m.radku))
+        let n = p.srovnana(radku: m.radku).pridano(x, strana: strana, radku: m.radku).srovnana(radku: m.radku)
+        zapis(n)
+        if let s = n.kde(x.id)?.s, s != strana { withAnimation(.snappy(duration: 0.34)) { strana = s } }
+        guard x.widget else { return }
+        knihovna = false
+        if x.klic == "pocasi", PocasiStav.spolecny.mesto == nil { Task { try? await Task.sleep(for: .seconds(0.8)); otevri(x.id) } }
     }
     private func prejmenuj(_ id: String, _ t: String) {
         if let p = prace { zapis(p.uprava(id) { $0.nazev = t }); return }

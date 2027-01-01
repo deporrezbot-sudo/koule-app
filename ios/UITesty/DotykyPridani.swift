@@ -45,10 +45,15 @@ final class DotykyPridani: XCTestCase {
     private var konec: XCUIElement { app.buttons["Vrátit výchozí plochu"].firstMatch }
     func test0Rolovani() {
         spust(); uprav(); vyber()
-        let prvni = vec("Přidat widget Čeká na tebe, malý"); XCTAssert(prvni.waitForExistence(timeout: 5)); let y = prvni.frame.minY
+        let prvni = vec("Přidat widget Hodiny, malý"), posledni = vec("Přidat widget Hokej, malý")
+        XCTAssert(prvni.waitForExistence(timeout: 5)); let y = prvni.frame.minY
         app.swipeUp(); Thread.sleep(forTimeInterval: 1); XCTAssertLessThan(prvni.exists ? prvni.frame.minY : -1, y - 50, "výběr neroluje")
-        for _ in 0..<12 where !konec.isHittable { app.swipeUp() }; XCTAssert(konec.isHittable, "na konec výběru se nedá dojet")
+        for _ in 0..<6 where !konec.isHittable { app.swipeUp() }
+        XCTAssert(konec.isHittable, "na konec výběru se nedá dojet"); XCTAssert(posledni.isHittable, "poslední widget není vidět")
+        bod(posledni, 0.5, 0.5).tap(); XCTAssert(app.navigationBars["Přidat na plochu"].waitForNonExistence(timeout: 5), "klepnutí na poslední nic neudělalo"); jeNaPlose("Hokej", "poslední widget")
+        vyber(); klep("Ikony"); for _ in 0..<12 where !konec.isHittable { app.swipeUp() }; XCTAssert(konec.isHittable, "na konec ikon se nedá dojet")
         for _ in 0..<12 where !vec("Přidat Stránka A").isHittable { app.swipeDown() }; klep("Přidat Stránka A"); XCTAssertEqual(vec("Přidat Stránka A").value as? String, "už na ploše", "klepnutí na ikonu nic neudělalo")
+        vec("Hotovo").tap(); hotovo()
     }
 
     func test1Widgety() {
