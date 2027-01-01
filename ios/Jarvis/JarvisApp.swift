@@ -180,7 +180,8 @@ extension View { func zakryt(list: Bool = false) -> some View { modifier(Hlaska(
 struct HolySeznam: View {
     let vListu: Bool
     @State private var otevreno = false
-    private var seznam: some View {
+    private var seznam: some View { Self.obsah }
+    static var obsah: some View {
         NavigationStack {
             ScrollView { VStack(spacing: 0) { ForEach(0..<45, id: \.self) { i in let t = i == 0 ? "Přidat widget Hodiny, malý" : i == 44 ? "Vrátit výchozí plochu" : "Přidat \(i)"; Text(t).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).padding(.horizontal, 16).accessibilityElement(children: .ignore).accessibilityLabel(t).accessibilityAddTraits(.isButton) } } }
                 .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)
@@ -189,5 +190,6 @@ struct HolySeznam: View {
     var body: some View {
         Group { if otevreno && !vListu { seznam } else { Button("Přidat na plochu") { otevreno = true }.frame(maxWidth: .infinity, maxHeight: .infinity) } }
             .sheet(isPresented: Binding(get: { otevreno && vListu }, set: { otevreno = $0 })) { seznam }
+            .onAppear { HlidacStartu.spolecny.obsah() }
     }
 }

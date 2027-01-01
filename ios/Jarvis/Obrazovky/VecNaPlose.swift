@@ -287,7 +287,7 @@ struct Knihovna: View, Equatable {
                             Button { ptaSe = true } label: { Text("Vrátit výchozí plochu").frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 16).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle()) }.buttonStyle(.plain)
                         }
                     }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 32)
-                }.scrollDismissesKeyboard(.immediately)
+                }.scrollDismissesKeyboard(ProcessInfo.processInfo.arguments.contains("-pokus6") ? .automatic : .immediately)
             }
             .background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
             .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)

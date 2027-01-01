@@ -47,6 +47,7 @@ struct PlochaView: View {
     private static let pokus = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("-pokus") }?.last
     @ViewBuilder private var pokusnyList: some View {
         if Self.pokus == "3" { Color.clear.sheet(isPresented: $knihovna) { vyberPokus.environmentObject(v) } }
+        else if Self.pokus == "5" { Color.clear.sheet(isPresented: $knihovna) { HolySeznam.obsah } }
         else if Self.pokus == "4" { Color.clear.fullScreenCover(isPresented: $knihovna) { vyberPokus.equatable().zakryt(list: true).environmentObject(v) } }
         else { Color.clear.sheet(isPresented: $knihovna) { vyberPokus.equatable().zakryt(list: true).presentationDetents([.large]).presentationContentInteraction(.scrolls).presentationDragIndicator(.visible).environmentObject(v) } }
     }
