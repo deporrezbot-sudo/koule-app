@@ -14,10 +14,10 @@ final class DotykyUgc: XCTestCase {
         stranka.tap()
         let prvni = app.buttons["1, 3-2-1 doma"].firstMatch
         XCTAssert(prvni.waitForExistence(timeout: 8), "tabulka testu se neukázala"); XCTAssert((prvni.value as? String)?.hasPrefix("vyšlo") == true); Thread.sleep(forTimeInterval: 1.5); snimek("test")
-        app.swipeUp(); app.swipeUp(); Thread.sleep(forTimeInterval: 1); XCTAssert(app.buttons["15, Podle virálu"].isHittable, "na konec tabulky se nedá dojet"); snimek("testdole")
-        app.swipeDown(); app.swipeDown(); app.swipeDown()
         for (c, t) in [("Vyjde", "Video 3, velký zájem"), ("Udělat", "Dodělat novou verzi videa 6"), ("Vyšlo", "Video 1, 3-2-1 doma")] {
-            app.segmentedControls.buttons[c].tap(); XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.waitForExistence(timeout: 5), "\(c): chybí obsah"); snimek(c)
+            app.buttons[c].firstMatch.tap(); XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", t)).firstMatch.waitForExistence(timeout: 5), "\(c): chybí obsah"); snimek(c)
         }
+        app.buttons["Test 15"].firstMatch.tap(); XCTAssert(prvni.waitForExistence(timeout: 5))
+        app.swipeUp(); app.swipeUp(); Thread.sleep(forTimeInterval: 1); XCTAssert(app.buttons["15, Podle virálu"].isHittable, "na konec tabulky se nedá dojet"); snimek("testdole")
     }
 }

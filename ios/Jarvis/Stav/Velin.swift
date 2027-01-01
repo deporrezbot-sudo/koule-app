@@ -13,7 +13,8 @@ enum Zalozka: Hashable { case dnes, schvalit, jarvis, kalendar, vic }
 @MainActor
 final class Velin: ObservableObject {
     @Published var zdravi = Zdroj<Zdravi>()
-    @Published var spojeno = false
+    @Published var spojeno = false { didSet { if spojeno, !oldValue { kadr.poSpojeni() } } }
+    let kadr = KadrStav()
     @Published var nacteno = false
     @Published var zkuseno = false
     @Published var otazky: [Otazka] = [] {
@@ -134,6 +135,8 @@ final class Velin: ObservableObject {
     private var uklidHlasky: Task<Void, Never>?
     @Published var cil: Odkaz?
     @Published var hlasOtevren = false
+    @Published var hokejOtevren = false
+    func otevriHokej() -> Bool { guard umi.contains("hokej") || treninky.data != nil else { return false }; hokejOtevren = true; return true }
     @Published var fronta: [KOdeslani] = [] { didSet { if fronta != oldValue { ulozFrontu() } } }
 
     private(set) var spojeni: Spojeni?
@@ -148,6 +151,7 @@ final class Velin: ObservableObject {
         self.ted = ted
         prihlasit = spojeni == nil
         nactiFrontu()
+        kadr.pripoj(self)
         if spojeni != nil { zUloziste() }
     }
 
@@ -942,8 +946,8 @@ final class Velin: ObservableObject {
         var k = zapisy
         if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
         let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : [], pl = stejny ? plocha : nil
-        let z = stejny ? Self.odloz() : [:], h = konceptyTreninku
-        vycisti(nechat: stejny ? idPoznamek : []); vrat(z); if stejny { vratKoncepty(h) }; fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; plocha = pl; spojeni = s; prihlasit = false; predvyplneno = nil
+        let z = stejny ? Self.odloz() : [:], h = konceptyTreninku, hk = kadr.odlozene
+        vycisti(nechat: stejny ? idPoznamek : []); vrat(z); if stejny { vratKoncepty(h); kadr.vrat(hk) }; fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; plocha = pl; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
@@ -952,8 +956,8 @@ final class Velin: ObservableObject {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
-        let z = volat ? [:] : Self.odloz(), h = konceptyTreninku
-        vycisti(nechat: volat ? [] : idPoznamek); vrat(z); if !volat { vratKoncepty(h) }; ukazPrihlaseni(po: 0.7)
+        let z = volat ? [:] : Self.odloz(), h = konceptyTreninku, hk = kadr.odlozene
+        vycisti(nechat: volat ? [] : idPoznamek); vrat(z); if !volat { vratKoncepty(h); kadr.vrat(hk) }; ukazPrihlaseni(po: 0.7)
         if !volat { fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; plocha = pl }
     }
     func ukazPrihlaseni(po: Double = 0) {
@@ -975,11 +979,12 @@ final class Velin: ObservableObject {
         generace += 1; spojeno = false; pracovniciZkus = nil
         zastavBeh(); Widgety.zapomen(); odesilani?.cancel(); odesilani = nil; posilaSe = nil
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
+        kadr.vycisti()
         Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); strankyUgc = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; hokejOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     private var mluvitOd = Date.distantPast
@@ -989,7 +994,7 @@ final class Velin: ObservableObject {
         guard kPotvrzeni == nil, !podepisuje else { hlaska = "Nejdřív vyřiď žádost o kredity."; return }
         hlasHned = true; mluvitOd = Date()
         guard !hlasOtevren else { return }
-        zavriListy += 1; prihlasit = false
+        zavriListy += 1; prihlasit = false; hokejOtevren = false
         func list() -> UIViewController? { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first { $0.presentedViewController != nil } }
         let g = generace
         Task {
@@ -1004,7 +1009,7 @@ final class Velin: ObservableObject {
         if case .prihlas(let a, let k) = o { predvyplneno = (a, k); prihlasit = true; return }
         if case .mluvit = o { mluv(); return }
         guard spojeni != nil else { return }
-        hlasOtevren = false; zavriListy += 1
+        hlasOtevren = false; hokejOtevren = false; zavriListy += 1
         switch o {
         case .otazka, .video, .schvalit: zalozka = .schvalit
         case .zprava: zalozka = .jarvis
