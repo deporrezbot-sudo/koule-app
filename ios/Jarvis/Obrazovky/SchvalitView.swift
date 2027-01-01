@@ -135,7 +135,7 @@ struct PruhVraceni: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: r.schvaleno ? "checkmark.circle.fill" : "pencil.circle.fill").foregroundStyle(Barva.text).font(.title3)
-            VStack(alignment: .leading, spacing: 1) { Text(r.hlaska).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text); if !r.popis.isEmpty { Text(r.popis).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+            VStack(alignment: .leading, spacing: 1) { Text(r.hlaska).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text); if !r.popis.isEmpty { Text(r.popis).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             Spacer(minLength: 8)
             Button("Vrátit") { v.vrat(r) }.font(.subheadline.weight(.semibold)).buttonStyle(Textove())
         }
@@ -303,7 +303,7 @@ private struct StrankaVidea: View {
                 if let x, Vec.vystup(x).logo != nil { LogoVeci(vec: .vystup(x), strana: 38) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Cesky.nelamat(x?.popis ?? "")).font(.subheadline.weight(.semibold)).lineLimit(celyText ? 8 : 3)
-                    Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.caption).foregroundStyle(.white.opacity(0.9))
+                    Text(Cesky.jmeno(x?.agent ?? o.agent)).font(.footnote).foregroundStyle(.white.opacity(0.9))
                 }
             }
             if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 3) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
@@ -326,7 +326,7 @@ private struct StrankaVidea: View {
     }
     private static let tmave = Color(white: 0.2).opacity(0.75)
     private func kulate(_ znak: String, _ t: String, _ b: Color, _ akce: @escaping () -> Void) -> some View {
-        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .semibold)).foregroundStyle(b == .white ? Barva.cerna : .white).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.caption2.weight(.semibold)).shadow(color: .black.opacity(0.9), radius: 1).shadow(color: .black.opacity(0.7), radius: 4) } }
+        Button(action: akce) { VStack(spacing: 4) { Image(systemName: znak).font(.system(size: 22, weight: .semibold)).foregroundStyle(b == .white ? Barva.cerna : .white).frame(width: 56, height: 56).background(b, in: Circle()); Text(t).font(.footnote.weight(.semibold)).shadow(color: .black.opacity(0.9), radius: 1).shadow(color: .black.opacity(0.7), radius: 4) } }
             .buttonStyle(Kulate())
     }
     private struct Kulate: ButtonStyle { @Environment(\.isEnabled) private var jde; func makeBody(configuration c: Configuration) -> some View { c.label.opacity(!jde ? 0.4 : c.isPressed ? 0.6 : 1).scaleEffect(c.isPressed ? 0.92 : 1).animation(.snappy(duration: 0.18), value: c.isPressed).sensoryFeedback(.impact(weight: .medium), trigger: c.isPressed) { _, n in n } } }
@@ -404,11 +404,11 @@ struct UpravaVidea: View {
     private func radek(_ p: PoznamkaVidea) -> some View {
         Karta {
             HStack(alignment: .top, spacing: 12) {
-                SnimekPoznamky(id: p.id, je: p.snimek).overlay(alignment: .bottom) { Text(PoznamkaVidea.cas(p.cas)).font(.caption2.weight(.bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(4) }
+                SnimekPoznamky(id: p.id, je: p.snimek).overlay(alignment: .bottom) { Text(PoznamkaVidea.cas(p.cas)).font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(4) }
                 VStack(alignment: .leading, spacing: 6) {
                     TextField("Co změnit", text: Binding(get: { v.poznamky[x.id]?.first { $0.id == p.id }?.text ?? "" }, set: { t in zmen(p.id) { $0.text = t } }), axis: .vertical).lineLimit(1...8).focused($pise, equals: p.id)
-                    if v.prepisuji.contains(p.id) { Label("Přepisuji…", systemImage: "waveform").font(.caption).foregroundStyle(Barva.slabsi) }
-                    else if p.hlasovka { Button { h.prehraj(p.id) } label: { Label(p.prazdna ? (v.jdePoslat(p) ? "Bez přepisu, pošle se hlasovka. Pustit" : "Přepis se nepovedl, dopiš text. Pustit") : "Pustit hlasovku", systemImage: "play.circle") }.font(.caption).multilineTextAlignment(.leading).foregroundStyle(p.prazdna ? Barva.pozor : Barva.akcent).frame(minHeight: 36) }
+                    if v.prepisuji.contains(p.id) { Label("Přepisuji…", systemImage: "waveform").font(.footnote).foregroundStyle(Barva.slabsi) }
+                    else if p.hlasovka { Button { h.prehraj(p.id) } label: { Label(p.prazdna ? (v.jdePoslat(p) ? "Bez přepisu, pošle se hlasovka. Pustit" : "Přepis se nepovedl, dopiš text. Pustit") : "Pustit hlasovku", systemImage: "play.circle") }.font(.footnote).multilineTextAlignment(.leading).foregroundStyle(p.prazdna ? Barva.pozor : Barva.akcent).frame(minHeight: 36) }
                 }
                 Button { v.poznamky[x.id]?.removeAll { $0.id == p.id }; Uloziste.smazPoznamku(p.id) } label: { Image(systemName: "trash").foregroundStyle(Barva.slabsi).frame(width: 44, height: 44) }.accessibilityLabel("Smazat poznámku v čase \(PoznamkaVidea.cas(p.cas))")
             }
@@ -422,8 +422,8 @@ struct UpravaVidea: View {
                 Text(h.nahrava ? PoznamkaVidea.cas(h.trva) : "podrž").font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(h.nahrava ? Barva.chyba : Barva.slabsi).frame(width: 74)
             }
             Button("Odeslat úpravy" + (hotove.count > 1 ? " (\(hotove.count))" : "")) { odesli() }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 52)).disabled(hotove.isEmpty || h.nahrava || prepisujeSe || chybiText)
-            if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.caption).foregroundStyle(Barva.pozor) }
-            if !v.umiSchvalovani, poznamky.contains(where: \.hlasovka) { Text("Agent dostane přepis a čas. Hlasovku a snímek server zatím nebere.").font(.caption).foregroundStyle(Barva.slabsi) }
+            if chybiText, !prepisujeSe { Text("U hlasovky bez přepisu dopiš, co změnit, nebo ji smaž.").font(.footnote).foregroundStyle(Barva.pozor) }
+            if !v.umiSchvalovani, poznamky.contains(where: \.hlasovka) { Text("Agent dostane přepis a čas. Hlasovku a snímek server zatím nebere.").font(.footnote).foregroundStyle(Barva.slabsi) }
         }.padding(16).pasDole()
     }
     private func zmen(_ id: String, _ z: (inout PoznamkaVidea) -> Void) { guard let i = v.poznamky[x.id]?.firstIndex(where: { $0.id == id }) else { return }; z(&v.poznamky[x.id]![i]) }

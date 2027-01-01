@@ -52,7 +52,7 @@ struct PenizeView: View {
         return radek {
             Text(x.sluzba).font(.body.weight(.semibold)).foregroundStyle(Barva.text)
             if let u = x.ucet { Text(u).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.7) }
-            Text(puvod(x.zjisteno, x.zdroj)).font(.caption).foregroundStyle(Barva.slabsi)
+            Text(puvod(x.zjisteno, x.zdroj)).font(.footnote).foregroundStyle(Barva.slabsi)
         } _: {
             if x.zrusene { Text("zrušeno").font(.subheadline).foregroundStyle(Barva.slabsi) }
             else if let d = x.platba, let n {
@@ -67,7 +67,7 @@ struct PenizeView: View {
             Text(x.kdo ?? (x.vydana ? "Komu, nevím" : "Od koho, nevím")).font(.body.weight(.semibold)).foregroundStyle(Barva.text)
             Text(x.cislo.map { "č. " + $0 } ?? "číslo nevím").font(.footnote).foregroundStyle(Barva.slabsi)
             if let s = x.splatnost, x.stav != .zaplaceno { Text("splatnost " + Cas.datum(s)).font(.footnote).foregroundStyle(Barva.slabsi) }
-            Text(puvod(x.zjisteno, x.zdroj)).font(.caption).foregroundStyle(Barva.slabsi)
+            Text(puvod(x.zjisteno, x.zdroj)).font(.footnote).foregroundStyle(Barva.slabsi)
         } _: {
             Text(Penize.castka(x.castka, x.mena) ?? "částku nevím").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(x.castka == nil ? Barva.slabsi : Barva.text)
             switch x.stav {

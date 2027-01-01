@@ -71,7 +71,7 @@ struct PokynyList: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(Cesky.nelamat(p.nazev)).font(.body.weight(.semibold)).foregroundStyle(p.vyrizeny ? Barva.slabsi : Barva.text).lineLimit(otevreny ? nil : pismo.isAccessibilitySize ? 4 : 2)
                                 Label(Cesky.nelamat(p.popis(v.pokynyTed)), systemImage: znak(p)).font(.subheadline.weight(p.dlouho(v.pokynyTed) ? .semibold : .regular)).foregroundStyle(barva(p))
-                                if let u = udaje(p) { Text(u).font(.caption).foregroundStyle(Barva.slabsi) }
+                                if let u = udaje(p) { Text(u).font(.footnote).foregroundStyle(Barva.slabsi) }
                             }.multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).rotationEffect(.degrees(otevreny ? 180 : 0)).padding(.top, 5).accessibilityHidden(true)
@@ -85,21 +85,21 @@ struct PokynyList: View {
     @ViewBuilder private func podrobnosti(_ p: Pokyn) -> some View {
         ForEach(Array(p.zpravy.enumerated()), id: \.offset) { _, z in
             VStack(alignment: .leading, spacing: 2) {
-                Text("Napsal jsi" + (z.cas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.caption).foregroundStyle(Barva.slabsi)
+                Text("Napsal jsi" + (z.cas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
                 if !z.text.isEmpty { Text(Cesky.nelamat(z.text)).font(.callout).foregroundStyle(Barva.text) }
-                if z.prilohy { Label("s přílohou", systemImage: "paperclip").font(.caption).foregroundStyle(Barva.slabsi) }
+                if z.prilohy { Label("s přílohou", systemImage: "paperclip").font(.footnote).foregroundStyle(Barva.slabsi) }
             }
         }
         if let o = p.odpoved {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Jarvis odpověděl" + (p.odpovedCas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.caption).foregroundStyle(Barva.slabsi)
+                Text("Jarvis odpověděl" + (p.odpovedCas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
                 TextOdpovedi(text: o).font(.callout)
             }
         }
         ForEach(Array(p.ukoly.enumerated()), id: \.offset) { _, u in
             VStack(alignment: .leading, spacing: 2) {
                 Label(Cesky.nelamat(u.text), systemImage: u.hotovy ? "checkmark.circle.fill" : "wrench.and.screwdriver").font(.callout).foregroundStyle(Barva.text)
-                Text([Cesky.jmeno(u.pro), u.hotovy ? "hotovo" : u.procent.map { "\($0) %" }, u.hotovy ? nil : u.proc.map(Cesky.nelamat)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).font(.caption).foregroundStyle(Barva.slabsi)
+                Text([Cesky.jmeno(u.pro), u.hotovy ? "hotovo" : u.procent.map { "\($0) %" }, u.hotovy ? nil : u.proc.map(Cesky.nelamat)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi)
             }
         }
         Moznosti {

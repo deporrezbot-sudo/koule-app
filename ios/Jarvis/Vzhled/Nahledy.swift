@@ -26,7 +26,7 @@ struct NahledVic: View {
             ForEach(bezi) { u in
                 let p = min(100, max(0, u.procent ?? 0))
                 VStack(spacing: 5) {
-                    HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(pismo.isAccessibilitySize ? 2 : 1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
+                    HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(pismo.isAccessibilitySize ? 2 : 1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.footnote.weight(.medium)).foregroundStyle(Barva.text)
                     CaraPrace(podil: Double(p) / 100, zive: zive)
                 }
             }
@@ -48,7 +48,7 @@ struct NahledVic: View {
                 VStack(spacing: 3) {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: 4, style: .continuous).fill(dnes ? Barva.hlavni : Barva.slabsi.opacity(0.45)).frame(height: x.n == 0 ? 2 : max(6, 58 * Double(x.n) / Double(m)))
-                    Text(Cas.zkratkaDne(x.den)).font(.system(size: 10, weight: dnes ? .semibold : .regular)).foregroundStyle(dnes ? Barva.text : Barva.slabsi)
+                    Text(Cas.zkratkaDne(x.den)).font(.system(size: 13, weight: dnes ? .semibold : .regular)).foregroundStyle(dnes ? Barva.text : Barva.slabsi)
                 }.frame(maxWidth: .infinity)
             }
         }.dynamicTypeSize(.large)
@@ -70,7 +70,7 @@ struct NahledVic: View {
             if let e = v.emaily.data?.first {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Tajne.zakryj(e.odesilatel)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(2)
-                    if let o = e.cekaOd { Text("čeká " + Cas.trvani(o, v.ted())).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
+                    if let o = e.cekaOd { Text("čeká " + Cas.trvani(o, v.ted())).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 }
             }
         }

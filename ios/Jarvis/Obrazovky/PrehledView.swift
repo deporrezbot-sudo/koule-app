@@ -252,7 +252,7 @@ struct UpravaDnes: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: !v.stareDnes ? (pismo.isAccessibilitySize ? 2 : 4) : sloupcu > 4 ? 4 : sloupcu), spacing: 10) {
                     ForEach(nabidka, id: \.self) { id in
                         Button { withAnimation(.snappy) { dily.append(Dil(id: id, velikost: velikost)); vybrany = nil } } label: {
-                            VStack(spacing: 6) { ObrazDilu(id: id, strana: 50); Text(DilDnes.nazev(id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
+                            VStack(spacing: 6) { ObrazDilu(id: id, strana: 50); Text(DilDnes.nazev(id, v)).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
                                 .padding(.vertical, 6).frame(maxWidth: .infinity).contentShape(Rectangle())
                                 .overlay(alignment: .top) { Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(Barva.naBarve, Barva.akcent).font(.system(size: 20)).offset(x: 24, y: 0) }
                         }.buttonStyle(Stisk()).accessibilityLabel("Přidat \(DilDnes.nazev(id, v))")
@@ -281,7 +281,7 @@ private struct Prazdny: View {
     var pod: String?
     @EnvironmentObject var v: Velin
     var body: some View {
-        HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text(pod ?? "ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
+        HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text(pod ?? "ukáže se, až něco bude").font(.footnote).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
             .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(22)
     }
 }

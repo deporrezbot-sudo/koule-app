@@ -151,10 +151,10 @@ struct ChatView: View {
             HStack(spacing: 8) {
                 if let c = z?.cas { Text(Cas.stari(c, v.ted())) }
                 if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
-            }.font(.caption).foregroundStyle(Barva.slabsi)
+            }.font(.footnote).foregroundStyle(Barva.slabsi)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
     }
-    private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.caption).foregroundStyle(Barva.slabsi) }
+    private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote).foregroundStyle(Barva.slabsi) }
     private func kopirovat(_ t: String) -> some View { Button("Kopírovat", systemImage: "doc.on.doc") { UIPasteboard.general.string = t } }
 
     private func cekajici(_ f: KOdeslani) -> some View {
@@ -265,7 +265,7 @@ private struct Kolecko: View {
 
 struct Autor: View {
     let jmeno: String
-    var body: some View { if jmeno.isEmpty || jmeno.lowercased() == "jarvis" { Znacka() } else { LogoVeci(vec: .agent(jmeno), strana: 24, bila: true) } }
+    var body: some View { if jmeno.isEmpty || jmeno.lowercased() == "jarvis" { Znacka() } else { LogoVeci(vec: .agent(jmeno), strana: 24) } }
 }
 
 private struct KartaVystupu: View {

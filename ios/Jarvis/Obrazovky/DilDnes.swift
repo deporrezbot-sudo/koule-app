@@ -39,15 +39,15 @@ struct DilDnes: View {
         Group {
             if d.velikost == .mala {
                 VStack(spacing: 7) {
-                    ikona(56, bila: true, zdroj: true).shadow(color: Barva.stin, radius: 6, y: 4)
-                    Text(Self.nazev(d.id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78)
+                    ikona(56, zdroj: true).shadow(color: Barva.stin, radius: 6, y: 4)
+                    Text(Self.nazev(d.id, v)).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.78)
                 }.padding(.top, 8).padding(.bottom, 3)
             } else {
                 HStack(spacing: 11) {
-                    ikona(40, bila: false)
+                    ikona(40)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(Self.nazev(d.id, v)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        if let h = hodnota { Text(h).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading) }
+                        if let h = hodnota { Text(h).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(3).minimumScaleFactor(0.85).multilineTextAlignment(.leading) }
                     }
                     Spacer(minLength: 0)
                 }.padding(12).frame(maxHeight: .infinity).sklo(22)
@@ -60,12 +60,12 @@ struct DilDnes: View {
         guard let x = domena else { return hodnota ?? "" }
         let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
     }
-    private func ikona(_ strana: CGFloat, bila: Bool, zdroj: Bool = false) -> some View {
+    private func ikona(_ strana: CGFloat, zdroj: Bool = false) -> some View {
         let s = domena.map { v.stav($0) } ?? .ok, t = domena?.ztisena(v.ted()) ?? false
         return Group {
-            if d.id == "vec:ceka" { Text("\(v.cekaNaTebe)").font(.system(size: strana * 0.42, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).frame(width: strana, height: strana).background(Barva.hlavni, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)) }
-            else if zdroj { ObrazDilu(id: d.id, strana: strana, bila: bila).rozvin(d.id, strana * 0.29) }
-            else { ObrazDilu(id: d.id, strana: strana, bila: bila) }
+            if d.id == "vec:ceka" { Text("\(v.cekaNaTebe)").font(.system(size: strana * 0.42, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).frame(width: strana, height: strana).background(Barva.hlavni, in: RoundedRectangle(cornerRadius: strana * DlazdiceLoga.roh, style: .continuous)) }
+            else if zdroj { ObrazDilu(id: d.id, strana: strana).rozvin(d.id, strana * DlazdiceLoga.roh) }
+            else { ObrazDilu(id: d.id, strana: strana) }
         }
         .saturation(s == .nevim ? 0.2 : 1).opacity(s == .nevim ? 0.5 : 1)
         .overlay(alignment: .topTrailing) {
@@ -109,13 +109,13 @@ struct DilDnes: View {
     }
     private func karta<O: View>(@ViewBuilder _ o: () -> O) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            ikona(40, bila: false)
+            ikona(40)
             VStack(alignment: .leading, spacing: 7) { Text(Self.nazev(d.id, v)).font(.body.weight(.semibold)); o().font(.subheadline) }.frame(maxWidth: .infinity, alignment: .leading)
         }.foregroundStyle(Barva.text).padding(18).sklo().contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
     private func seznam(_ u: [Udalost], prazdne: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if d.id != "vec:kalendar" { HStack(spacing: 12) { ikona(40, bila: false); Text(Self.nazev(d.id, v)).font(.body.weight(.semibold)) }.padding(.top, 14).padding(.bottom, 4) }
+            if d.id != "vec:kalendar" { HStack(spacing: 12) { ikona(40); Text(Self.nazev(d.id, v)).font(.body.weight(.semibold)) }.padding(.top, 14).padding(.bottom, 4) }
             if u.isEmpty { Text(prazdne).foregroundStyle(Barva.slabsi).padding(.vertical, 16) }
             ForEach(u.prefix(3)) { x in
                 if x.id != u.first?.id { Divider() }
@@ -168,9 +168,8 @@ private struct Radek: View {
 struct ObrazDilu: View {
     let id: String
     var strana: CGFloat = 40
-    var bila = false
     @EnvironmentObject var v: Velin
-    var body: some View { LogoVeci(vec: Self.vec(id, v), strana: strana, bila: bila) }
+    var body: some View { LogoVeci(vec: Self.vec(id, v), strana: strana) }
     @MainActor static func vec(_ id: String, _ v: Velin) -> Vec {
         let d = Dil(id: id, velikost: .mala), k = d.klic
         switch d.druh {

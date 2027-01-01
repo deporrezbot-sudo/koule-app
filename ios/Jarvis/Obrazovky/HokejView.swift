@@ -145,7 +145,7 @@ struct PripravaTreninku: View {
                     if let p = procNejde { Text(p).font(.footnote).foregroundStyle(Barva.slabsi) }
                     popisek("Zaměření") { TextField("Zaměření", text: $plan.zamereni, prompt: Text("Na co je trénink zaměřený").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).disabled(puvodni.zamereni.contains(PlanTreninku.skryte)) }
                     popisek("Pomůcky") { TextField("Pomůcky", text: $plan.pomucky, prompt: Text("Kužely, branky…").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...3).disabled(puvodni.pomucky.contains(PlanTreninku.skryte)) }
-                    if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
+                    if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if !predNavrhem.isEmpty, zmena {
                         VStack(alignment: .leading, spacing: 4) { Text("Návrh od Jarvise, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
                     }
@@ -247,7 +247,7 @@ struct PripravaTreninku: View {
                 Text("min").font(.subheadline).foregroundStyle(Barva.slabsi)
                 nabidka(r.wrappedValue, c)
             }
-            if skryte { Text("Jméno hráče je schované. Řádek jde přesunout nebo smazat, upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
+            if skryte { Text("Jméno hráče je schované. Řádek jde přesunout nebo smazat, upravit jen v Second Brainu.").font(.footnote).foregroundStyle(Barva.slabsi) }
         }.padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
@@ -345,7 +345,7 @@ private struct VyberCviceni: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 ObrazCviceni(c: c).frame(height: 84)
                                 Text(c.nazev).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(2).multilineTextAlignment(.leading)
-                                Text([c.led ? "Led" : "Suchá", c.zamereni].compactMap { $0 }.joined(separator: ", ")).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1)
+                                Text([c.led ? "Led" : "Suchá", c.zamereni].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1)
                             }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).sklo(20).contentShape(Rectangle())
                         }.buttonStyle(Stisk())
                     }

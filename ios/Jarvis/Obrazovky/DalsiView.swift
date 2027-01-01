@@ -6,7 +6,7 @@ struct EmailView: View {
     var body: some View {
         Obrazovka(nazev: "Emaily k odpovědi", zdroj: v.emaily, prazdne: { $0.isEmpty }, znak: "envelope.open", nic: "Nikdo nečeká", obnov: { await v.obnovEmaily() }) { e in
             ForEach(e) { x in
-                Karta { VStack(alignment: .leading, spacing: 4) { HStack(alignment: .firstTextBaseline) { Text(x.odesilatel).font(.headline); Spacer(); if let c = x.cekaOd { Text("čeká \(Cas.trvani(c, v.ted()))").font(.caption).foregroundStyle(Barva.pozor) } }; Text(x.predmet).font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                Karta { VStack(alignment: .leading, spacing: 4) { HStack(alignment: .firstTextBaseline) { Text(x.odesilatel).font(.headline); Spacer(); if let c = x.cekaOd { Text("čeká \(Cas.trvani(c, v.ted()))").font(.footnote).foregroundStyle(Barva.pozor) } }; Text(x.predmet).font(.subheadline).foregroundStyle(Barva.slabsi) } }
             }
             Poznamka("Jen emaily, u kterých se čeká na tebe. Odpovídá se mimo appku.")
         }
@@ -21,8 +21,8 @@ struct RutinyView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack { Text(x.nazev).font(.headline); Spacer(); if x.stav != .ok { Label(x.stav.slovo, systemImage: x.stav.znak).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) } }
                         if !x.duvod.isEmpty { Text(Cesky.nelamat(x.duvod)).font(.subheadline).foregroundStyle(Barva.slabsi) }
-                        Text([x.posledni.map { "naposledy \(Cas.stari($0, v.ted()))" } ?? "naposledy neznámo", x.dalsi.map { "další \(Cas.den($0, v.ted()).lowercased()) \(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi)
-                        if !x.denik.isEmpty { DisclosureGroup("Deník") { VStack(alignment: .leading, spacing: 4) { ForEach(Array(x.denik.enumerated()), id: \.offset) { Text($0.element).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading) } }.padding(.top, 4) }.font(.footnote) }
+                        Text([x.posledni.map { "naposledy \(Cas.stari($0, v.ted()))" } ?? "naposledy neznámo", x.dalsi.map { "další \(Cas.den($0, v.ted()).lowercased()) \(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Barva.slabsi)
+                        if !x.denik.isEmpty { DisclosureGroup("Deník") { VStack(alignment: .leading, spacing: 4) { ForEach(Array(x.denik.enumerated()), id: \.offset) { Text($0.element).font(.footnote.monospaced()).frame(maxWidth: .infinity, alignment: .leading) } }.padding(.top, 4) }.font(.footnote) }
                     }
                 }
             }
@@ -69,7 +69,7 @@ struct UctyView: View {
                         r {
                             Text(x.email ?? "email neznámý").lineLimit(1).minimumScaleFactor(0.5).font(.subheadline).foregroundStyle(Barva.slabsi).textSelection(.enabled).layoutPriority(1)
                             if !velke { Spacer() }
-                            if let dnu { Text(dnu < 0 ? "už proběhla" : dnu == 0 ? "dnes" : dnu == 1 ? "zítra" : "za \(Cesky.pocet(dnu, "den", "dny", "dní"))").font(.caption).foregroundStyle((0...3).contains(dnu) ? Barva.pozor : Barva.slabsi) }
+                            if let dnu { Text(dnu < 0 ? "už proběhla" : dnu == 0 ? "dnes" : dnu == 1 ? "zítra" : "za \(Cesky.pocet(dnu, "den", "dny", "dní"))").font(.footnote).foregroundStyle((0...3).contains(dnu) ? Barva.pozor : Barva.slabsi) }
                         }
                     }
                 }
@@ -164,7 +164,7 @@ struct NastaveniView: View {
                 } header: { hl("Připojení") }
                 if let x = v.obnova { Section { KartaObnovy(x: x) } }
                 if !v.cekajiciTelefony.isEmpty { Section { ForEach(v.cekajiciTelefony) { KartaTelefonu(t: $0) } } header: { hl("Čeká na potvrzení") } }
-                Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
+                Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.footnote.monospaced()).padding() }.navigationTitle("Licence") } }
             }.listRowBackground(Barva.plocha) }
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)

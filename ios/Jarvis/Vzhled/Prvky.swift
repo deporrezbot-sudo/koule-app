@@ -12,10 +12,8 @@ struct Prepinac: ToggleStyle { func makeBody(configuration: Configuration) -> so
 struct Ikona: View {
     let znak: String
     var strana: CGFloat = 36
-    var bila = false
     var body: some View {
-        Image(systemName: znak.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.42, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(Barva.text)
-            .frame(width: strana, height: strana).background(bila ? Barva.dlazdice : Barva.plocha2, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)).accessibilityHidden(true)
+        DlazdiceLoga(obsah: .znak(znak), strana: strana)
     }
 }
 struct Sipka: View { var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).accessibilityHidden(true) } }
@@ -52,7 +50,7 @@ struct Prazdno: View {
     var pod: String?
     var body: some View {
         VStack(spacing: 10) {
-            Ikona(znak: znak, strana: 64, bila: true).shadow(color: Barva.stin, radius: 10, y: 5).padding(.bottom, 6)
+            Ikona(znak: znak, strana: 64).shadow(color: Barva.stin, radius: 10, y: 5).padding(.bottom, 6)
             Text(text).font(.title3.weight(.semibold)).foregroundStyle(Barva.text)
             if let pod { Text(pod).font(.subheadline).foregroundStyle(Barva.slabsi) }
         }
@@ -197,9 +195,9 @@ private struct Kod: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(jazyk.isEmpty ? "text" : jazyk).font(.caption.monospaced().weight(.semibold))
+                Text(jazyk.isEmpty ? "text" : jazyk).font(.footnote.monospaced().weight(.semibold))
                 Spacer()
-                Button { UIPasteboard.general.string = text; zkopirovano = true } label: { Label(zkopirovano ? "Zkopírováno" : "Kopírovat", systemImage: zkopirovano ? "checkmark" : "doc.on.doc").font(.caption) }
+                Button { UIPasteboard.general.string = text; zkopirovano = true } label: { Label(zkopirovano ? "Zkopírováno" : "Kopírovat", systemImage: zkopirovano ? "checkmark" : "doc.on.doc").font(.footnote) }
             }
             .foregroundStyle(Barva.slabsi).padding(.horizontal, 12).padding(.vertical, 8).background(Barva.plocha2)
             ScrollView(.horizontal, showsIndicators: false) { Text(text).font(.footnote.monospaced()).padding(12) }

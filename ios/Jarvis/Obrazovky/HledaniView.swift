@@ -53,11 +53,11 @@ struct HledaniView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(x.kdo.map(Cesky.jmeno) ?? "Kdo, nevím").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(1); Spacer(minLength: 8)
-                    Text(x.kdy.map { Cas.stari($0, v.ted()) } ?? "kdy, nevím").font(.caption).foregroundStyle(Barva.slabsi).fixedSize()
+                    Text(x.kdy.map { Cas.stari($0, v.ted()) } ?? "kdy, nevím").font(.footnote).foregroundStyle(Barva.slabsi).fixedSize()
                 }
                 if let t = x.nadpis { Text(t).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(2) }
                 zvyraznene(x).font(.subheadline).lineLimit(4).multilineTextAlignment(.leading)
-                if !x.kde.isEmpty { Text(x.kde).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
+                if !x.kde.isEmpty { Text(x.kde).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
             }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).sklo(22).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }

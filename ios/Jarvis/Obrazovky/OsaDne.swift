@@ -28,7 +28,7 @@ struct DenPoHodinach: View {
     private func radek(_ x: Udalost, bylo: Bool) -> some View {
         let s = stav(x, bylo)
         return HStack(spacing: 10) {
-            Text(x.celyDen ? "celý den" : Cas.hodiny(x.od)).font(x.celyDen ? .caption.weight(.semibold) : .body.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(width: sirkaCasu, alignment: .trailing)
+            Text(x.celyDen ? "celý den" : Cas.hodiny(x.od)).font(x.celyDen ? .footnote.weight(.semibold) : .body.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(width: sirkaCasu, alignment: .trailing)
             Group { if bylo { Circle().fill(Barva.slabsi) } else { Circle().strokeBorder(Barva.slabsi, lineWidth: 2) } }.frame(width: 11, height: 11)
                 .background { Rectangle().fill(Barva.okraj).frame(width: 1.5, height: 54) }
             LogoVeci(vec: x.stranka.map(Vec.stranka) ?? (x.druh == .hokej ? Vec.domena("treninky") : Vec(znak: "calendar")), strana: 32)

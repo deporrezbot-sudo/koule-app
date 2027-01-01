@@ -50,7 +50,7 @@ struct Pozadi: View {
         }.frame(width: w, height: h)
     }
     @ViewBuilder private func znak(_ v: Vec, _ w: CGFloat) -> some View {
-        if let l = v.logo.flatMap(Loga.obrazek) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: w * 0.95).opacity(0.075) }
+        if let l = v.logo.flatMap(Loga.obrazek) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: w * 0.95).opacity(0.06) }
         else { Image(systemName: v.znak).resizable().scaledToFit().fontWeight(.semibold).foregroundStyle(v.barva).frame(width: w * 0.72).opacity(0.065) }
     }
 }

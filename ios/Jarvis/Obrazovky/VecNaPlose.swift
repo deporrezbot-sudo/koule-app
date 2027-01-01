@@ -14,7 +14,7 @@ struct VecNaPlose: View {
                 obraz.frame(width: ikona, height: ikona)
                     .background { if cil { RoundedRectangle(cornerRadius: ikona * 0.3, style: .continuous).fill(Barva.text.opacity(0.28)).padding(-9) } }
                     .overlay(alignment: .topTrailing) { if !uprava, let o = OdznakPlochy.pro(p, v) { Odznacek(o: o).offset(x: 9, y: -9) } }
-                Text(Self.nazev(p, v)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.85).truncationMode(.tail).shadow(color: .black.opacity(0.5), radius: 2, y: 1).padding(.horizontal, 2)
+                Text(Self.nazev(p, v)).font(.plocha(13, .semibold)).foregroundStyle(Barva.text).lineLimit(1).truncationMode(.tail).shadow(color: .black.opacity(0.5), radius: 2, y: 1).padding(.horizontal, 2)
                 Spacer(minLength: 0)
             }.padding(.top, Self.nad).frame(width: velikost.width, height: velikost.height)
         }
@@ -22,7 +22,7 @@ struct VecNaPlose: View {
     @ViewBuilder private var obraz: some View {
         if let o = p.obsah {
             let m = ikona * 0.25, mezera = ikona * 0.06
-            RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).fill(Color(white: 0.34).opacity(0.75))
+            RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).fill(Color(white: 0.34).opacity(0.75)).overlay { RoundedRectangle(cornerRadius: ikona * IkonaPlochy.roh, style: .continuous).strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
                 .overlay { VStack(alignment: .leading, spacing: mezera) { ForEach(0..<3, id: \.self) { r in HStack(spacing: mezera) { ForEach(0..<3, id: \.self) { s in if o.indices.contains(r * 3 + s) { IkonaPlochy(id: o[r * 3 + s], strana: m) } else { Color.clear.frame(width: m, height: m) } } } } } }
         } else { IkonaPlochy(id: p.id, strana: ikona).shadow(color: .black.opacity(0.4), radius: 5, y: 3).rozvin(p.id, ikona * IkonaPlochy.roh) }
     }
@@ -30,26 +30,21 @@ struct VecNaPlose: View {
 
 struct IkonaPlochy: View {
     let id: String, strana: CGFloat
-    static let roh: CGFloat = 0.235
+    static let roh = DlazdiceLoga.roh
     @EnvironmentObject var v: Velin
-    private static let barvy: [String: UInt32] = ["vic:prace": 0x8ab8ff, "vic:oblasti": 0xb99bff, "vic:souhrn": 0xffb35c, "vic:vysledky": 0x8ab8ff, "vic:email": 0x5cc8ff, "vic:rutiny": 0x63d59b, "vic:ucty": 0x63d59b, "vic:doplnek": 0x5cd6e8, "vec:platby": 0x63d59b, "domena:vyroba": 0xff7ab8, "domena:lide": 0xcbb8ff, "domena:kredity": 0xffcf5c, "domena:vypadky": 0xffb35c, "domena:schvalovani": 0xf7f5f6]
+    private static let barvy: [String: String] = ["vic:prace": "5b5fe0", "vic:oblasti": "8560ea", "vic:souhrn": "e08a1e", "vic:vysledky": "1296a8", "vic:email": "1e9bd6", "vic:rutiny": "7d951c", "vic:ucty": "2c9f63", "vic:doplnek": "96694a", "vec:platby": "2c9f63", "vec:schvalit": "e5383b",
+        "domena:vyroba": "dd4a8e", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
     private static let znaky = ["vic:oblasti": "photo.stack.fill", "vic:souhrn": "sun.horizon.fill", "vic:prace": "checklist", "domena:vyroba": "film.fill", "vec:schvalit": "checkmark.circle.fill", "vec:hledat": "magnifyingglass", "vec:vyuziti": "gauge.with.needle.fill"]
     var body: some View {
-        let vec = ObrazDilu.vec(id, v)
-        Group {
-            if id == "vec:kalendar" { podklad { VStack(spacing: -strana * 0.03) { Text(Self.den(v.ted())).font(.system(size: strana * 0.17, weight: .bold)).foregroundStyle(Barva.prubeh); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.52, weight: .regular)).foregroundStyle(Barva.text) } } }
-            else if vec.logo.flatMap(Loga.obrazek) != nil { LogoVeci(vec: vec, strana: strana, bila: true, roh: Self.roh) }
-            else {
-                let c = Self.barvy[id] ?? 0xe6e1e4
-                podklad { Image(systemName: Self.znaky[id] ?? vec.znak).font(.system(size: strana * 0.46, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(LinearGradient(colors: [Self.b(c), Self.b(c).opacity(0.78)], startPoint: .top, endPoint: .bottom)) }
-            }
-        }.frame(width: strana, height: strana).accessibilityHidden(true)
+        if id == "vec:kalendar" {
+            DlazdiceLoga(obsah: .prazdno, strana: strana, barva: Color(red: 0.88, green: 0.2, blue: 0.19))
+                .overlay { VStack(spacing: -strana * 0.05) { Text(Self.den(v.ted())).font(.system(size: strana * 0.2, weight: .bold)).foregroundStyle(.white.opacity(0.92)); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.6, weight: .medium)).foregroundStyle(.white) } }
+                .environment(\.colorScheme, .dark).accessibilityHidden(true)
+        } else {
+            let x = ObrazDilu.vec(id, v)
+            LogoVeci(vec: Vec(logo: x.logo, znak: Self.znaky[id] ?? x.znak, barva: Barva.hex(Self.barvy[id]) ?? x.barva), strana: strana)
+        }
     }
-    private func podklad<O: View>(@ViewBuilder _ o: () -> O) -> some View {
-        let t = RoundedRectangle(cornerRadius: strana * Self.roh, style: .continuous)
-        return t.fill(LinearGradient(colors: [Self.b(0x37323a), Self.b(0x171417)], startPoint: .top, endPoint: .bottom)).overlay { o() }.overlay { t.strokeBorder(Barva.hrana, lineWidth: 1) }.environment(\.colorScheme, .dark)
-    }
-    private static func b(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     private static func den(_ d: Date) -> String { ["NE", "PO", "ÚT", "ST", "ČT", "PÁ", "SO"][Cas.kalendar.component(.weekday, from: d) - 1] }
 }
 
@@ -89,7 +84,7 @@ private struct Odznacek: View {
     let o: OdznakPlochy
     var body: some View {
         Group { switch o { case .cislo(let n): Text("\(min(n, 99))").monospacedDigit().contentTransition(.numericText()); case .hori: Text("!") } }
-            .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 25, minHeight: 25).background(Color(red: 0.90, green: 0.16, blue: 0.14), in: Capsule())
+            .font(.plocha(15, .semibold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 25, minHeight: 25).background(Color(red: 0.90, green: 0.16, blue: 0.14), in: Capsule())
     }
 }
 
@@ -103,15 +98,15 @@ struct WidgetPlochy: View {
         Group { switch druh { case "ceka": ceka; case "dnes": dnes; case "hokej": hokej; case "hodiny": hodiny; case "pocasi": predpoved; case "vydani": vydani; default: Text("Tenhle widget appka nezná.").font(.footnote).foregroundStyle(Barva.slabsi) } }
             .padding(17).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).foregroundStyle(Barva.text).sklo(24)
     }
-    private func hlava(_ t: String) -> some View { Text(t).font(.system(size: 13, weight: .semibold)).foregroundStyle(Barva.slabsi).lineLimit(1) }
+    private func hlava(_ t: String) -> some View { Text(t).font(.plocha(13, .semibold)).foregroundStyle(Barva.slabsi).lineLimit(1) }
 
     private var hodiny: some View {
         TimelineView(.everyMinute) { t in
             let d = Self.cas(t.date, v)
             VStack(alignment: .leading, spacing: 0) {
                 hlava(Self.denTydne(d)); Spacer(minLength: 0)
-                Text(Cas.hodiny(d)).font(.system(size: siroky ? 72 : 46, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                Text(Self.datum(d, rok: siroky)).font(.system(size: siroky ? 16 : 14, weight: .medium)).foregroundStyle(Barva.slabsi).lineLimit(1)
+                Text(Cas.hodiny(d)).font(.plocha(siroky ? 72 : 46, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                Text(Self.datum(d, rok: siroky)).font(.plocha(siroky ? 16 : 14, .medium)).foregroundStyle(Barva.slabsi).lineLimit(1)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
@@ -132,21 +127,21 @@ struct WidgetPlochy: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 0) {
                             hlava(m.name)
-                            Text("\(p.stupne)°").font(.system(size: siroky ? 44 : 46, weight: .bold)).monospacedDigit().lineLimit(1)
+                            Text("\(p.stupne)°").font(.plocha(siroky ? 44 : 46, .bold)).monospacedDigit().lineLimit(1)
                         }
                         Spacer(minLength: 4)
-                        if siroky { VStack(alignment: .trailing, spacing: 3) { znak(p.kod, p.den, 24); Text(Pocasi.slovo(p.kod)).font(.system(size: 14, weight: .semibold)).lineLimit(1); Text(Self.rozsah(p, ted)).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+                        if siroky { VStack(alignment: .trailing, spacing: 3) { znak(p.kod, p.den, 24); Text(Pocasi.slovo(p.kod)).font(.plocha(14, .semibold)).lineLimit(1); Text(Self.rozsah(p, ted)).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
                         else { znak(p.kod, p.den, 22) }
                     }
                     Spacer(minLength: 0)
-                    if siroky { HStack(spacing: 0) { ForEach(p.dalsi(ted, 6)) { h in VStack(spacing: 4) { Text("\(Cas.kalendar.component(.hour, from: h.kdy))").foregroundStyle(Barva.slabsi); znak(h.kod, h.den, 15).frame(height: 17); Text("\(h.stupne)°").fontWeight(.semibold) }.font(.system(size: 13)).monospacedDigit().frame(maxWidth: .infinity) } } }
-                    else { Text(Pocasi.slovo(p.kod)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8); Text(Self.rozsah(p, ted)).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.8) }
+                    if siroky { HStack(spacing: 0) { ForEach(p.dalsi(ted, 6)) { h in VStack(spacing: 4) { Text("\(Cas.kalendar.component(.hour, from: h.kdy))").foregroundStyle(Barva.slabsi); znak(h.kod, h.den, 15).frame(height: 17); Text("\(h.stupne)°").fontWeight(.semibold) }.font(.plocha(13)).monospacedDigit().frame(maxWidth: .infinity) } } }
+                    else { Text(Pocasi.slovo(p.kod)).font(.plocha(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8); Text(Self.rozsah(p, ted)).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.8) }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     hlava(pocasi.mesto?.name ?? "Počasí"); Spacer(minLength: 0)
-                    Image(systemName: "cloud.sun.fill").font(.system(size: 26)).foregroundStyle(Barva.slabsi)
-                    Text(pocasi.mesto == nil ? "Vyber město" : pocasi.chyba ? "Počasí se nenačetlo" : "Načítám…").font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                    Image(systemName: "cloud.sun.fill").font(.plocha(26)).foregroundStyle(Barva.slabsi)
+                    Text(pocasi.mesto == nil ? "Vyber město" : pocasi.chyba ? "Počasí se nenačetlo" : "Načítám…").font(.plocha(15, .semibold)).lineLimit(2)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
         }.task { while !Task.isCancelled { await pocasi.obnov(); try? await Task.sleep(for: .seconds(60)) } }
@@ -163,16 +158,16 @@ struct WidgetPlochy: View {
     private var vydani: some View {
         let u = Self.vydani(v), zle = Self.nevyslo(v), zna = v[kalendar: Mrizka.klic(v.ted())].data != nil
         return VStack(alignment: .leading, spacing: siroky ? 9 : 2) {
-            HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.system(size: 13, weight: .semibold)).foregroundStyle(Barva.chyba).lineLimit(1) } }
+            HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.plocha(13, .semibold)).foregroundStyle(Barva.chyba).lineLimit(1) } }
             if let x = u.first {
-                if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.system(size: 15, weight: .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.system(size: 15)).lineLimit(1); Spacer(minLength: 0) } } }
+                if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } } }
                 else {
                     Spacer(minLength: 0)
-                    HStack(spacing: 8) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 28) }; Text(Cas.hodiny(x.od)).font(.system(size: 34, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6) }
-                    Text(x.titulek).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                    Text(Cas.den(x.od, v.ted())).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1)
+                    HStack(spacing: 8) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 28) }; Text(Cas.hodiny(x.od)).font(.plocha(34, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6) }
+                    Text(x.titulek).font(.plocha(14, .medium)).lineLimit(1)
+                    Text(Cas.den(x.od, v.ted())).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1)
                 }
-            } else { Spacer(minLength: 0); Text(zna ? "Do deseti dnů nic nečeká." : "Kalendář teď nevím.").font(.system(size: 15, weight: .medium)).lineLimit(3) }
+            } else { Spacer(minLength: 0); Text(zna ? "Do deseti dnů nic nečeká." : "Kalendář teď nevím.").font(.plocha(15, .medium)).lineLimit(3) }
             Spacer(minLength: 0)
         }
     }
@@ -183,8 +178,8 @@ struct WidgetPlochy: View {
         return HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 0) {
                 hlava("Čeká na tebe"); Spacer(minLength: 0)
-                Text(zna ? "\(n)" : "–").font(.system(size: 58, weight: .bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).contentTransition(.numericText())
-                if !siroky { Text(zna ? (n == 0 ? "nic nečeká" : u.first.map(Self.nazev) ?? "v okně na PC") : "bez spojení").font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1) }
+                Text(zna ? "\(n)" : "–").font(.plocha(58, .bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).contentTransition(.numericText())
+                if !siroky { Text(zna ? (n == 0 ? "nic nečeká" : u.first.map(Self.nazev) ?? "v okně na PC") : "bez spojení").font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) }
             }.frame(maxWidth: siroky ? 92 : .infinity, maxHeight: .infinity, alignment: .leading)
             if siroky {
                 VStack(alignment: .leading, spacing: 11) {
@@ -196,7 +191,7 @@ struct WidgetPlochy: View {
             }
         }
     }
-    private func radek(_ t: String, _ p: String?) -> some View { VStack(alignment: .leading, spacing: 2) { Text(t).font(.system(size: 15, weight: .semibold)).lineLimit(1); if let p { Text(p).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1) } } }
+    private func radek(_ t: String, _ p: String?) -> some View { VStack(alignment: .leading, spacing: 2) { Text(t).font(.plocha(15, .semibold)).lineLimit(1); if let p { Text(p).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) } } }
     private static func druh(_ o: Otazka) -> String { o.oVideu ? "video" : o.oKreditech ? "kredity" : "otázka" }
     static func nazev(_ o: Otazka) -> String {
         if o.oKreditech, let u = o.ucel, !u.isEmpty { return Tajne.zakryj(u) }
@@ -210,11 +205,11 @@ struct WidgetPlochy: View {
         return VStack(alignment: .leading, spacing: siroky ? 8 : 7) {
             hlava(Cas.denDatum(v.ted()))
             ForEach(u) { x in
-                if siroky { HStack(spacing: 10) { Text(Self.cas(x, v)).font(.system(size: 15, weight: .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.system(size: 15)).lineLimit(1); Spacer(minLength: 0) } }
-                else { VStack(alignment: .leading, spacing: 1) { Text(Self.cas(x, v)).font(.system(size: 14, weight: .semibold)).monospacedDigit(); Text(x.titulek).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+                if siroky { HStack(spacing: 10) { Text(Self.cas(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } }
+                else { VStack(alignment: .leading, spacing: 1) { Text(Self.cas(x, v)).font(.plocha(14, .semibold)).monospacedDigit(); Text(x.titulek).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
-            if let t = vyhrada ?? (u.isEmpty ? "Dnes ani zítra už nic." : nil) { Text(t).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(u.isEmpty ? 3 : 1) }
-            else if vse.count > u.count { Text("a další \(vse.count - u.count)").font(.system(size: 13)).foregroundStyle(Barva.slabsi) }
+            if let t = vyhrada ?? (u.isEmpty ? "Dnes ani zítra už nic." : nil) { Text(t).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(u.isEmpty ? 3 : 1) }
+            else if vse.count > u.count { Text("a další \(vse.count - u.count)").font(.plocha(13)).foregroundStyle(Barva.slabsi) }
             Spacer(minLength: 0)
         }
     }
@@ -229,10 +224,10 @@ struct WidgetPlochy: View {
             VStack(alignment: .leading, spacing: 2) {
                 hlava("Hokej"); Spacer(minLength: 0)
                 if let h = Self.dalsi(v) {
-                    Text(Cas.den(h.od, v.ted())).font(.system(size: 14, weight: .medium)).foregroundStyle(Barva.slabsi).lineLimit(1)
-                    Text(h.celyDen ? "celý den" : Cas.hodiny(h.od)).font(.system(size: 34, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    Text(h.neovereno ? "neověřeno" : h.trenink ?? h.titulek).font(.system(size: 14)).lineLimit(1)
-                } else { Text(v[kalendar: Mrizka.klic(v.ted())].data == nil ? "Kalendář teď nevím." : "Do deseti dnů nic.").font(.system(size: 15, weight: .medium)).lineLimit(2); Spacer(minLength: 0) }
+                    Text(Cas.den(h.od, v.ted())).font(.plocha(14, .medium)).foregroundStyle(Barva.slabsi).lineLimit(1)
+                    Text(h.celyDen ? "celý den" : Cas.hodiny(h.od)).font(.plocha(34, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text(h.neovereno ? "neověřeno" : h.trenink ?? h.titulek).font(.plocha(14)).lineLimit(1)
+                } else { Text(v[kalendar: Mrizka.klic(v.ted())].data == nil ? "Kalendář teď nevím." : "Do deseti dnů nic.").font(.plocha(15, .medium)).lineLimit(2); Spacer(minLength: 0) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if siroky { IkonaPlochy(id: "domena:treninky", strana: 84) }
         }
@@ -314,7 +309,7 @@ struct Knihovna: View {
                     Button { pridej(NaPlose(id: "widget:" + k, siroky: s)) } label: {
                         VStack(spacing: 8) {
                             WidgetPlochy(druh: k, siroky: s).frame(width: s ? 330 : 156, height: 152).allowsHitTesting(false).overlay(alignment: .topTrailing) { znacka(je).offset(x: 6, y: -6) }
-                            Text(WidgetPlochy.nazev(k)).font(.caption.weight(.medium))
+                            Text(WidgetPlochy.nazev(k)).font(.footnote.weight(.medium))
                         }.contentShape(Rectangle())
                     }.buttonStyle(Stisk()).disabled(je).accessibilityElement(children: .ignore).accessibilityLabel("Přidat widget \(WidgetPlochy.nazev(k)), \(s ? "široký" : "malý")").accessibilityValue(je ? "už na ploše" : "").accessibilityAddTraits(.isButton)
             }.padding(.horizontal, 10)
@@ -324,9 +319,9 @@ struct Knihovna: View {
     private func ikona(_ id: String) -> some View {
         let je = ma.contains(id)
         return Button { pridej(NaPlose(id: id)) } label: {
-            VStack(spacing: 6) { IkonaPlochy(id: id, strana: 60).opacity(je ? 0.5 : 1).overlay(alignment: .topTrailing) { znacka(je).offset(x: 8, y: -8) }; Text(DilDnes.nazev(id, v)).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+            VStack(spacing: 6) { IkonaPlochy(id: id, strana: 60).opacity(je ? 0.5 : 1).overlay(alignment: .topTrailing) { znacka(je).offset(x: 8, y: -8) }; Text(DilDnes.nazev(id, v)).font(.plocha(13, .medium)).lineLimit(1).minimumScaleFactor(0.8) }
                 .padding(.top, 8).frame(maxWidth: .infinity).contentShape(Rectangle())
         }.buttonStyle(Stisk()).disabled(je).accessibilityElement(children: .ignore).accessibilityLabel("Přidat \(DilDnes.nazev(id, v))").accessibilityValue(je ? "už na ploše" : "").accessibilityAddTraits(.isButton)
     }
-    private func znacka(_ je: Bool) -> some View { Image(systemName: je ? "checkmark" : "plus").font(.system(size: 12, weight: .heavy)).foregroundStyle(je ? Barva.text : Barva.naBarve).frame(width: 24, height: 24).background(je ? Barva.plocha2 : Barva.akcent, in: Circle()) }
+    private func znacka(_ je: Bool) -> some View { Image(systemName: je ? "checkmark" : "plus").font(.plocha(12, .heavy)).foregroundStyle(je ? Barva.text : Barva.naBarve).frame(width: 24, height: 24).background(je ? Barva.plocha2 : Barva.akcent, in: Circle()) }
 }

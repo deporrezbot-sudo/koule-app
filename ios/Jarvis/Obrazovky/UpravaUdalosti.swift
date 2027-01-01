@@ -128,7 +128,7 @@ struct SmazaneUdalosti: View {
                     if let u {
                         if u.isEmpty { Prazdno(znak: "trash", text: "Nic smazaného") }
                         ForEach(u) { x in
-                            Karta { HStack { VStack(alignment: .leading, spacing: 2) { Text(Cesky.nelamat(x.nazev)).font(.headline); Text("\(Cas.datum(x.od)) \(x.celyDen ? "celý den" : Cas.hodiny(x.od))").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer()
+                            Karta { HStack { VStack(alignment: .leading, spacing: 2) { Text(Cesky.nelamat(x.nazev)).font(.headline); Text("\(Cas.datum(x.od)) \(x.celyDen ? "celý den" : Cas.hodiny(x.od))").font(.footnote).foregroundStyle(Barva.slabsi) }; Spacer()
                                 Button("Vrátit") { vrat(x) }.buttonStyle(Tlacitko()).disabled(vraci != nil) } }
                         }
                         Poznamka("Smazané jde vrátit 30 dní.")

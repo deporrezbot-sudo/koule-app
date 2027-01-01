@@ -98,8 +98,8 @@ struct Lista: View {
         return Button { if je { v.cil = z == .dnes ? .prehled : nil; if z == .vic { v.vicNahoru += 1 } } else { v.zalozka = z } } label: {
             VStack(spacing: 3) {
                 Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).frame(height: 26)
-                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
-                Text(t).font(.system(size: 11, weight: je ? .semibold : .medium)).lineLimit(1)
+                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
+                Text(t).font(.system(size: 13, weight: je ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(je ? Barva.text : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(Stisk()).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
     }

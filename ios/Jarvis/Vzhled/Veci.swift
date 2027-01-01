@@ -50,18 +50,8 @@ extension EnvironmentValues {
 struct LogoVeci: View {
     let vec: Vec
     var strana: CGFloat = 36
-    var bila = false
-    var roh: CGFloat = 0.29
     var body: some View {
-        Group {
-            if let n = vec.logo, let l = Loga.obrazek(n) {
-                let s = Soukrome.stylLog[n] ?? ("ffffff", 0.8)
-                Image(uiImage: l).resizable().interpolation(.high).scaledToFit().scaleEffect(s.1).frame(width: strana, height: strana).background(Barva.hex(s.0) ?? .white)
-                    .clipShape(RoundedRectangle(cornerRadius: strana * roh, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: strana * roh, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) }
-                    .overlay { if s.0 == "ffffff", !bila { RoundedRectangle(cornerRadius: strana * roh, style: .continuous).strokeBorder(Barva.okraj, lineWidth: 1) } }
-            } else { Ikona(znak: vec.znak, strana: strana, bila: bila) }
-        }.accessibilityHidden(true)
+        if let n = vec.logo, Loga.obrazek(n) != nil { DlazdiceLoga(obsah: .logo(n), strana: strana) } else { DlazdiceLoga(obsah: .znak(vec.znak), strana: strana, barva: vec.barva) }
     }
 }
 
@@ -83,7 +73,7 @@ struct HlavickaVeci: View {
             LogoVeci(vec: vec, strana: 36)
             VStack(alignment: .leading, spacing: 0) {
                 Text(nazev).font(.headline).foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.72)
-                if let pod { HStack(spacing: 5) { if let tecka { Circle().fill(tecka).frame(width: 7, height: 7) }; Text(pod).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+                if let pod { HStack(spacing: 5) { if let tecka { Circle().fill(tecka).frame(width: 7, height: 7) }; Text(pod).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             Spacer(minLength: 0)
         }.frame(idealWidth: 310, maxWidth: .infinity, alignment: .leading).dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -136,4 +126,7 @@ struct MistnostView: View {
 }
 extension Barva {
     static func agenta(_ s: String) -> Color { switch s { case "pracuje": return akcent; case "potrebuje_te": return pozor; case "stoji": return chyba; default: return nevim } }
+}
+extension Font {
+    static func plocha(_ s: CGFloat, _ w: Font.Weight = .regular) -> Font { .system(size: min(max(13, UIFontMetrics.default.scaledValue(for: s)), s * 1.25), weight: w) }
 }

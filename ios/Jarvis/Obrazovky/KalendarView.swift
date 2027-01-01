@@ -88,7 +88,7 @@ struct KalendarView: View {
     }
 
     private var nazvyDnu: some View {
-        HStack(spacing: 0) { ForEach(["Po", "Út", "St", "Čt", "Pá", "So", "Ne"], id: \.self) { Text($0).font(.caption2.weight(.semibold)).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity) } }
+        HStack(spacing: 0) { ForEach(["Po", "Út", "St", "Čt", "Pá", "So", "Ne"], id: \.self) { Text($0).font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity) } }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge).accessibilityHidden(true)
     }
     private var mrizka: some View {
@@ -152,13 +152,13 @@ struct KalendarView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Cesky.nelamat(x.titulek)).foregroundStyle(Barva.text).multilineTextAlignment(.leading)
                     let p = [x.konec, x.stranka, x.trenink, x.misto].compactMap { $0 }
-                    if !p.isEmpty { Text(p.joined(separator: " · ")).font(.caption).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
+                    if !p.isEmpty { Text(p.joined(separator: " · ")).font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
                     if x.neovereno { StitekNeovereno() }
-                    if x.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(Barva.pozor) }
+                    if x.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor) }
                 }
             }
             Spacer(minLength: 4)
-            if let s = x.vydani(v.ted()) { Label(s.slovo, systemImage: s.znak).font(.caption.weight(.semibold)).foregroundStyle(s.barva).labelStyle(.titleAndIcon) }
+            if let s = x.vydani(v.ted()) { Label(s.slovo, systemImage: s.znak).font(.footnote.weight(.semibold)).foregroundStyle(s.barva).labelStyle(.titleAndIcon) }
         }
         .font(.subheadline).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44).contentShape(Rectangle()).accessibilityElement(children: .combine)
     }
@@ -169,13 +169,13 @@ extension StavVydani {
     var barva: Color { switch self { case .vyslo: return Barva.ok; case .ceka: return Barva.slabsi; case .nevyslo: return Barva.chyba; case .nevim: return Barva.nevim } }
 }
 private struct StitekNeovereno: View {
-    var body: some View { Text("neověřeno").font(.caption2.weight(.semibold)).foregroundStyle(Barva.slabsi).padding(.horizontal, 7).padding(.vertical, 2).background(Barva.plocha2, in: Capsule()) }
+    var body: some View { Text("neověřeno").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi).padding(.horizontal, 7).padding(.vertical, 2).background(Barva.plocha2, in: Capsule()) }
 }
 
 private struct OsaDne: View {
     let osa: Osa, dnesni: Bool, ted: Date
     let klepnuto: (Udalost) -> Void
-    @ScaledMetric(relativeTo: .caption) private var hodina: CGFloat = 76
+    @ScaledMetric(relativeTo: .footnote) private var hodina: CGFloat = 76
     private let leva: CGFloat = 44
     private func y(_ m: Int) -> CGFloat { CGFloat(m - osa.prvni * 60) / 60 * hodina }
     var body: some View {
@@ -183,7 +183,7 @@ private struct OsaDne: View {
             let w = g.size.width - leva
             ZStack(alignment: .topLeading) {
                 ForEach(osa.prvni...osa.posledni, id: \.self) { h in
-                    HStack(spacing: 6) { Text("\(h):00").font(.caption2).monospacedDigit().foregroundStyle(Barva.slabsi).frame(width: leva - 8, alignment: .trailing); Rectangle().fill(Barva.okraj).frame(height: 0.5) }
+                    HStack(spacing: 6) { Text("\(h):00").font(.footnote).monospacedDigit().foregroundStyle(Barva.slabsi).frame(width: leva - 8, alignment: .trailing); Rectangle().fill(Barva.okraj).frame(height: 0.5) }
                         .frame(height: 14).offset(y: y(h * 60) - 7).accessibilityHidden(true)
                 }
                 ForEach(osa.bloky, id: \.u.id) { b in
@@ -205,13 +205,13 @@ private struct OsaDne: View {
         return HStack(alignment: .top, spacing: 6) {
             Capsule().fill(barva).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
-                Text(Cesky.nelamat(u.titulek)).font(.caption.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(b.do - b.od > 50 ? 2 : 1)
+                Text(Cesky.nelamat(u.titulek)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(b.do - b.od > 50 ? 2 : 1)
                 HStack(spacing: 4) {
                     if let s = u.vydani(ted) { Image(systemName: s.znak).foregroundStyle(s.barva).accessibilityLabel(s.slovo) }
                     Text(([Cas.hodiny(u.od)] + [b.sloupcu < 3 ? u.stranka ?? u.trenink : nil, b.sloupcu < 2 ? u.misto : nil].compactMap { $0 }).joined(separator: " · ")).lineLimit(1)
-                }.font(.caption2).foregroundStyle(Barva.slabsi)
+                }.font(.footnote).foregroundStyle(Barva.slabsi)
                 if u.neovereno, b.do - b.od >= 45 { StitekNeovereno() }
-                if u.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.caption2).foregroundStyle(Barva.pozor).lineLimit(1) }
+                if u.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor).lineLimit(1) }
             }
             Spacer(minLength: 0)
         }

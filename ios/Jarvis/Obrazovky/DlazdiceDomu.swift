@@ -151,8 +151,8 @@ struct DlazdiceDomu: View {
             ForEach(pracuji.prefix(2)) { a in
                 let p = v.ukoly.first { !$0.hotovy && $0.procent != nil && $0.agent.lowercased() == a.jmeno.lowercased() }?.procent
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) { Text(Cesky.jmeno(a.jmeno)).lineLimit(1); Spacer(minLength: 0); if let p { Text("\(min(100, max(0, p))) %").monospacedDigit().fixedSize() } }.font(.caption.weight(.semibold)).foregroundStyle(Barva.text)
-                    if let p { CaraPrace(podil: Double(p) / 100) } else if !a.dela.isEmpty { Text(Tajne.zakryj(a.dela)).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
+                    HStack(spacing: 6) { Text(Cesky.jmeno(a.jmeno)).lineLimit(1); Spacer(minLength: 0); if let p { Text("\(min(100, max(0, p))) %").monospacedDigit().fixedSize() } }.font(.footnote.weight(.semibold)).foregroundStyle(Barva.text)
+                    if let p { CaraPrace(podil: Double(p) / 100) } else if !a.dela.isEmpty { Text(Tajne.zakryj(a.dela)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 }
             }
         }
@@ -160,7 +160,7 @@ struct DlazdiceDomu: View {
     private var kancelar: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 4) { Text("\(pracuji.count)").font(.largeTitle.weight(.bold)).foregroundStyle(Barva.text); Text("z \(lide.count) pracuje").font(.subheadline).foregroundStyle(Barva.slabsi) }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            HStack(spacing: 5) { ForEach(pracuji.prefix(siroka ? 9 : 4)) { LogoVeci(vec: .agent($0.jmeno), strana: 26) }; if pracuji.count > (siroka ? 9 : 4) { Text("+\(pracuji.count - (siroka ? 9 : 4))").font(.caption.weight(.semibold)).foregroundStyle(Barva.slabsi).fixedSize() } }
+            HStack(spacing: 5) { ForEach(pracuji.prefix(siroka ? 9 : 4)) { LogoVeci(vec: .agent($0.jmeno), strana: 26) }; if pracuji.count > (siroka ? 9 : 4) { Text("+\(pracuji.count - (siroka ? 9 : 4))").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi).fixedSize() } }
         }
     }
 

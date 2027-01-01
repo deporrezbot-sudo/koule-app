@@ -47,7 +47,7 @@ struct PraceView: View {
         else { seznam(bezi) }
         if let o = v.odlozene, !o.isEmpty {
             Button { withAnimation { odlozene.toggle() } } label: {
-                HStack(spacing: 6) { Text("Odložené \(o.count)"); Image(systemName: "chevron.down").font(.caption.weight(.semibold)).rotationEffect(.degrees(odlozene ? 180 : 0)).accessibilityHidden(true) }
+                HStack(spacing: 6) { Text("Odložené \(o.count)"); Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).rotationEffect(.degrees(odlozene ? 180 : 0)).accessibilityHidden(true) }
             }.buttonStyle(Textove()).font(.footnote).accessibilityHint(odlozene ? "Skrýt" : "Ukázat").id("odlozene")
             if odlozene { Karta { VStack(spacing: 12) { ForEach(o) { u in
                 (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
@@ -135,7 +135,7 @@ struct KartaOtazky: View {
                 else {
                     ScrollView { TextOdpovedi(text: o.text).font(.callout).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyskaTextu = $0 } }
                         .scrollBounceBehavior(.basedOnSize).frame(height: min(vyskaTextu, stropTextu))
-                    if vyskaTextu > stropTextu + 1 { Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.caption).foregroundStyle(Barva.pozor) }
+                    if vyskaTextu > stropTextu + 1 { Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.footnote).foregroundStyle(Barva.pozor) }
                 }
                 if let otevri, let id = o.vystupId {
                     Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "eye") }
@@ -160,11 +160,11 @@ struct KartaOtazky: View {
         let prosla = o.vyprsela(v.ted())
         Label(o.castka.map { "Nejvýš \($0)" } ?? "Částku nejde přečíst", systemImage: "creditcard").font(.title3.weight(.semibold))
         if let a = o.proAgenta { Text("Utratí \(Cesky.jmeno(a))").font(.subheadline).foregroundStyle(Barva.slabsi) }
-        if let p = o.platiDo { Text(prosla ? "Žádost vypršela, agent se musí zeptat znovu." : "Platí \(Cas.platnost(p, v.ted())).").font(.caption).foregroundStyle(Barva.slabsi) }
+        if let p = o.platiDo { Text(prosla ? "Žádost vypršela, agent se musí zeptat znovu." : "Platí \(Cas.platnost(p, v.ted())).").font(.footnote).foregroundStyle(Barva.slabsi) }
         if !prosla, o.kPodpisu == nil || !v.smiKredity { Label("Schval v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
         if o.kPodpisu != nil {
-            if !v.smiKredity, !prosla { Text(v.cekamNaPotvrzeni ? KartaTelefonu.vetaCekam : KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.caption).foregroundStyle(Barva.slabsi) }
-            if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.caption).foregroundStyle(Barva.pozor) }
+            if !v.smiKredity, !prosla { Text(v.cekamNaPotvrzeni ? KartaTelefonu.vetaCekam : KlicSchvaleni.duvod.isEmpty ? "Aby to šlo i tady: Nastavení → Přihlásit znovu, kódem z okna Kanceláře." : KlicSchvaleni.duvod).font(.footnote).foregroundStyle(Barva.slabsi) }
+            if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.pozor) }
             VStack(spacing: 4) {
                 Moznosti {
                     if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: !vlastni, siroke: true, vyska: vyskaTlacitka)).disabled(prosla) }
@@ -175,7 +175,7 @@ struct KartaOtazky: View {
             .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
             if vlastni {
                 pole("Proč ne, co jinak", "Zamítnout") { spust { await v.zamitni(o, text) } }
-                Text("Poznámkou se nic neschválí, žádost se s ní zamítne.").font(.caption).foregroundStyle(Barva.slabsi)
+                Text("Poznámkou se nic neschválí, žádost se s ní zamítne.").font(.footnote).foregroundStyle(Barva.slabsi)
             }
         }
     }

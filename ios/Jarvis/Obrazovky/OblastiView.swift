@@ -52,7 +52,7 @@ struct OblastiView: View {
             }
             Spacer()
             if o.ztisenoDo.map({ $0 > v.ted() }) ?? false { Image(systemName: "bell.slash").foregroundStyle(Barva.slabsi).accessibilityLabel("Ztišeno") }
-            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(Barva.naBarve).background(Barva.akcent, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
+            if o.neprectene > 0 { Text("\(o.neprectene)").font(.footnote.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(Barva.naBarve).background(Barva.akcent, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
             Sipka()
         }.frame(minHeight: 44).contentShape(Rectangle())
     }
@@ -178,11 +178,11 @@ struct DlazdiceVystupu: View {
             }
             .frame(height: 130).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .rozvin(v.id, 18)
-            .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
+            .overlay(alignment: .bottomTrailing) { if let s = v.stopaz { Text(s).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 2).background(.black.opacity(0.65), in: Capsule()).padding(6) } }
             Text(Cesky.nelamat(v.popis)).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
-            if v.cekaNaTebe { Text("čeká na tebe").font(.caption.weight(.semibold)).foregroundStyle(Barva.akcent) }
-            else if let r = v.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.caption2).foregroundStyle(Barva.slabsi).lineLimit(1) }
-            if let c = v.cas { Text(Cas.stari(c, velin.ted())).font(.caption2).foregroundStyle(Barva.slabsi) }
+            if v.cekaNaTebe { Text("čeká na tebe").font(.footnote.weight(.semibold)).foregroundStyle(Barva.akcent) }
+            else if let r = v.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) }
+            if let c = v.cas { Text(Cas.stari(c, velin.ted())).font(.footnote).foregroundStyle(Barva.slabsi) }
         }
         .task(id: v.nahled) {
             guard nahled == nil, let n = v.nahled, let s = velin.spojeni, let d = try? await s.volej("GET", n, nil), let u = UIImage(data: d) else { return }
@@ -283,7 +283,7 @@ struct Prohlizec: View {
                         .onChange(of: pripominka) { v.koncepty["vystup" + vystup.id] = pripominka.isEmpty ? nil : pripominka; if !pripominka.isEmpty { pisePripominku = true } }
                     Button("Poslat") { posli() }.buttonStyle(Tlacitko(hlavni: true)).disabled(pripominka.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                if ceka != nil { Text("Připomínka se jen pošle agentovi, otázka zůstane otevřená.").font(.caption).foregroundStyle(Barva.slabsi) }
+                if ceka != nil { Text("Připomínka se jen pošle agentovi, otázka zůstane otevřená.").font(.footnote).foregroundStyle(Barva.slabsi) }
             }
             if let d = vystup.disk { Link(destination: d) { Label("Otevřít na Disku", systemImage: "arrow.up.right.square") }.buttonStyle(Tlacitko(naPozadi: true)) }
         }.padding(.horizontal, 16).padding(.vertical, 10)
