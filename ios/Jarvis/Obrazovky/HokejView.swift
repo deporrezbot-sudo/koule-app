@@ -17,7 +17,10 @@ struct HokejView: View {
                 if v.kalendarHokejeNejde { Text("Kalendář teď nejde přečíst, vidíš jen uložené tréninky.").font(.footnote).foregroundStyle(Barva.pozor) }
                 if let t = dalsi.first {
                     hlavni(t)
-                    if dalsi.count > 1 { Nadpis("Další"); seznam(Array(dalsi.dropFirst().prefix(12))) }
+                    let druhy = t.probehl(v.ted()) ? dalsi.dropFirst().first { Cas.dnu(od: v.ted(), do: $0.kdy) == 0 } : nil
+                    if let druhy { hlavni(druhy) }
+                    let zbytek = dalsi.dropFirst().filter { $0.id != druhy?.id }
+                    if !zbytek.isEmpty { Nadpis("Další"); seznam(Array(zbytek.prefix(12))) }
                 } else if v.treninky.data != nil { Prazdno(znak: "calendar", text: "Nic v plánu", pod: "V nejbližších dvou měsících není žádný trénink.") }
                 else if let c = v.treninky.chyba { VStack(spacing: 12) { Prazdno(znak: "wifi.slash", text: "Tréninky nejdou načíst", pod: c); Button("Zkusit znovu") { Task { await v.obnovTreninky() } }.buttonStyle(Tlacitko()) }.frame(maxWidth: .infinity) }
                 else { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
@@ -146,7 +149,7 @@ struct PripravaTreninku: View {
                     if !predNavrhem.isEmpty, zmena {
                         VStack(alignment: .leading, spacing: 4) { Text("Návrh od Jarvise, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
                     }
-                    if let p = predNavrhem.first, p.skrytych > plan.skrytych { Text("Návrh vynechal řádek se jménem hráče. Uložením by z tréninku zmizel.").font(.footnote).foregroundStyle(Barva.pozor) }
+                    if puvodni.skrytych > plan.skrytych { Text("V přípravě chybí řádek se jménem hráče. Uložením by z tréninku zmizel.").font(.footnote).foregroundStyle(Barva.pozor) }
                     if v.umi.contains("hokej-navrh") { Button { schovejKlavesnici(); radi = false; navrhuje = true } label: { Label(predNavrhem.isEmpty ? "Navrhnout od Jarvise" : "Navrhnout jinak", systemImage: "sparkles").frame(minHeight: 32) }.disabled(!v.spojeno); if !v.spojeno { Text("Návrh potřebuje spojení.").font(.footnote).foregroundStyle(Barva.slabsi) } }
                 }.listRowBackground(Barva.plocha)
                 if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor).id("chyba"); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
@@ -172,7 +175,7 @@ struct PripravaTreninku: View {
         .sheet(item: $kam) { c in VyberCviceni(cast: c) { x in plan[c].append(.init(popis: x.nazev)) }.zakryt(list: true) }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
         .sheet(isPresented: $navrhuje) {
-            NavrhTreninku(t: t, rozdelany: plan.radky.isEmpty ? nil : plan, text: $zadani) { n in predNavrhem = (predNavrhem + [plan]).suffix(5); withAnimation { plan = plan.sNavrhem(n) }; zadani = "" }.zakryt(list: true)
+            NavrhTreninku(t: t, rozdelany: plan.radky.isEmpty ? nil : plan, text: $zadani) { n in predNavrhem = Array(predNavrhem.prefix(1)) + (predNavrhem.dropFirst() + (predNavrhem.isEmpty ? [] : [plan])).suffix(4) + (predNavrhem.isEmpty ? [plan] : []); withAnimation { plan = plan.sNavrhem(n) }; zadani = "" }.zakryt(list: true)
         }
         .confirmationDialog("Vrátit přípravu před posledním návrhem?", isPresented: $vratit, titleVisibility: .visible) { Button("Vrátit", role: .destructive) { if let p = predNavrhem.last { withAnimation { plan = p; predNavrhem.removeLast() } } }; Button("Zpět", role: .cancel) {} } message: { Text("Návrh i úpravy po něm zmizí.") }
         .confirmationDialog("Zahodit rozdělané úpravy?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { if zmeneny { Task { await navazat(svoje: false) } } else { plan = puvodni; predNavrhem = []; chyba = nil } }; Button("Zpět", role: .cancel) {} }

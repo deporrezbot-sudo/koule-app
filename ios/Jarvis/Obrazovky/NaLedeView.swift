@@ -70,7 +70,7 @@ struct NaLedeView: View {
                 Button { schema = c } label: { Label("Schéma", systemImage: "figure.hockey").font(.headline).padding(.horizontal, 22).frame(minHeight: 52).background(.white.opacity(0.12), in: Capsule()) }.buttonStyle(.plain)
             }
             Spacer(minLength: 0)
-            Text(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted()))).font(.system(size: 92, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle((pres ? Barva.pozor : .white).opacity(p.bezi == nil ? 0.45 : 1))
+            Text(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted()))).font(.system(size: 92, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle((pres ? Barva.pozor : .white).opacity(p.bezi == nil ? 0.65 : 1))
                 .accessibilityLabel(pres ? "přetahuje se" : z == nil ? "běží" : "zbývá").accessibilityValue(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted())))
             Text(p.bezi == nil ? "Čas stojí" : pres ? "přes čas" : z == nil ? "bez minut, jen měřím" : " ").font(.title2.weight(.semibold)).foregroundStyle(p.bezi == nil ? .white : pres ? Barva.pozor : .white.opacity(0.7))
             if let s = k.vterin { Capsule().fill(.white.opacity(0.16)).frame(height: 8).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(pres ? Barva.pozor : .white).frame(width: g.size.width * min(1, p.ubehlo(v.ted()) / s)) } }.accessibilityHidden(true) }

@@ -112,6 +112,14 @@ struct KonceptTreninku: Codable, Equatable {
     var plan: PlanTreninku, verze: String?
     var pred: [PlanTreninku]?
 }
+extension KonceptTreninku {
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(plan: try c.decode(PlanTreninku.self, forKey: .plan), verze: try c.decodeIfPresent(String.self, forKey: .verze), pred: try? c.decodeIfPresent([PlanTreninku].self, forKey: .pred))
+    }
+    private struct Mozna: Decodable { let k: KonceptTreninku?; init(from d: Decoder) throws { k = try? KonceptTreninku(from: d) } }
+    static func nacti(_ d: Data) -> [String: KonceptTreninku] { ((try? JSONDecoder().decode([String: Mozna].self, from: d)) ?? [:]).compactMapValues(\.k) }
+}
 
 struct Cviceni: Identifiable, Equatable {
     var id: String, nazev: String, led: Bool, nahled: Bool, zamereni: String?

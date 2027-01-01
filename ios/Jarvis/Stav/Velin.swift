@@ -566,7 +566,7 @@ final class Velin: ObservableObject {
     private func nactiFrontu() {
         zapisy = Self.ctiZapisy()
         naLede = Uloziste.nacti("hokej-na-lede").flatMap { try? JSONDecoder().decode(PrubehTreninku?.self, from: $0.data) } ?? nil
-        konceptyTreninku = Uloziste.nacti("hokej-koncepty").flatMap { try? JSONDecoder().decode([String: KonceptTreninku].self, from: $0.data) } ?? [:]
+        konceptyTreninku = Uloziste.nacti("hokej-koncepty").map { KonceptTreninku.nacti($0.data) } ?? [:]
         dnes = Uloziste.nacti("dnes").flatMap { try? JSONDecoder().decode(UlozeneDnes.self, from: $0.data) } ?? UlozeneDnes()
         rozhodnuti = Uloziste.nacti("rozhodnuti").flatMap { try? JSONDecoder().decode([Rozhodnuti].self, from: $0.data) } ?? []
         zadosti = Uloziste.nacti("zadosti").flatMap { try? JSONDecoder().decode([ZadostPredani].self, from: $0.data) } ?? []
