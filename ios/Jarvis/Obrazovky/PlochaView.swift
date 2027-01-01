@@ -19,6 +19,7 @@ struct PlochaView: View {
     @State private var schovanaKarta = false
     @State private var tik = Date()
     @State private var pusteno = Date.distantPast
+    @State private var stisk: (od: Date, vUprave: Bool)?
     @GestureState private var drzeno: Drzeno?
     @GestureState(wrappedValue: 0, resetTransaction: Transaction(animation: .snappy(duration: 0.34))) private var posun: CGFloat
     private struct Tah: Equatable { var p: NaPlose, zaklad: Plocha, uchop: CGSize }
@@ -58,7 +59,7 @@ struct PlochaView: View {
                 }
                 .coordinateSpace(name: "plocha")
                 .simultaneousGesture(listovani(m, pocet(p)))
-                .onChange(of: drzeno?.zvednuto == true) { _, je in if !je { pust(m) } }
+                .onChange(of: drzeno?.zvednuto == true) { _, je in if !je { stisk = nil; pust(m) } }
                 .onChange(of: strana >= pocet(p) - 1, initial: true) { _, k in v.plochaNaKonci = k }
                 .onChange(of: uprava || slozka != nil, initial: true) { _, z in v.plochaZaneprazdnena = z }
                 .onChange(of: v.plochaNaPosledni) { strana = max(0, pocet(p) - 1) }
@@ -152,19 +153,28 @@ struct PlochaView: View {
     }
 
     private func drzeni(_ p: NaPlose, _ m: Miry) -> some Gesture {
-        LongPressGesture(minimumDuration: uprava ? 0.13 : 0.42, maximumDistance: 12)
+        LongPressGesture(minimumDuration: uprava ? Prst.zvednuti : Prst.podrzeni, maximumDistance: 12)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("plocha")))
             .updating($drzeno) { h, s, _ in
                 switch h { case .first: s = Drzeno(id: p.id, zvednuto: false); case .second: s = Drzeno(id: p.id, zvednuto: true) }
             }
             .onChanged { h in
                 guard case .second(true, let d) = h else { return }
+                if stisk == nil { stisk = (Date(), uprava) }
                 if !uprava { zacni() }
                 guard let d else { return }
-                if tah == nil { zvedni(p, d.startLocation, m) }
+                if tah == nil {
+                    guard Prst.pohnul(d) || !Prst.kratce(stisk) else { return }
+                    zvedni(p, d.startLocation, m)
+                }
                 hybej(d.location, m)
             }
-            .onEnded { _ in pust(m) }
+            .onEnded { h in
+                var d: DragGesture.Value?; if case .second(_, let x) = h { d = x }
+                let klep = tah == nil && !Prst.pohnul(d) && Prst.kratce(stisk)
+                stisk = nil
+                if klep { klepni(p) } else { pust(m) }
+            }
             .exclusively(before: TapGesture().onEnded { klepni(p) })
     }
     private func listovani(_ m: Miry, _ n: Int) -> some Gesture {
@@ -181,6 +191,7 @@ struct PlochaView: View {
             }
     }
     private func klepni(_ p: NaPlose) {
+        guard slozka == nil else { return }
         if p.slozka { withAnimation(.snappy(duration: 0.28)) { slozka = p.id }; return }
         guard !uprava else { return }
         otevri(p.id)
@@ -203,6 +214,11 @@ struct PlochaView: View {
         guard let p = prace else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         zapis(p.srovnana(radku: m.radku).pridano(x, strana: strana, radku: m.radku))
+    }
+    private func prejmenuj(_ id: String, _ t: String) {
+        if let p = prace { zapis(p.uprava(id) { $0.nazev = t }); return }
+        var p = v.plochaDomu; guard p.kde(id) != nil else { return }
+        p.zname = Array(Set(p.zname + v.domeny)).sorted(); v.plocha = p.uprava(id) { $0.nazev = t }
     }
     private func vychozi() { knihovna = false; hotovo(); withAnimation(.snappy) { strana = 0; v.plocha = nil } }
     private func posunO(_ x: NaPlose, _ o: Int, _ m: Miry) {
@@ -274,12 +290,18 @@ struct PlochaView: View {
 
     private func otevrenaSlozka(_ x: NaPlose, _ m: Miry) -> some View {
         SlozkaPlochy(x: x, ikona: m.ikona, uprava: uprava, zacni: zacni, zavri: { withAnimation(.snappy(duration: 0.25)) { slozka = nil } }, otevri: { id in otevri(id) },
-                     prejmenuj: { t in if let p = prace { zapis(p.uprava(x.id) { $0.nazev = t }) } },
+                     prejmenuj: { t in prejmenuj(x.id, t) },
                      serad: { ids in if let p = prace { zapis(p.uprava(x.id) { $0.obsah = ids }) } },
                      ven: { id in if let p = prace { zapis(p.vyndano(id, ze: x.id).srovnana(radku: m.radku)) }; withAnimation(.snappy(duration: 0.25)) { slozka = nil } },
                      odeber: odeber)
             .transition(.scale(scale: 0.7).combined(with: .opacity))
     }
+}
+
+private enum Prst {
+    static let podrzeni = 0.5, zvednuti = 0.15
+    static func kratce(_ s: (od: Date, vUprave: Bool)?) -> Bool { s.map { $0.vUprave && Date().timeIntervalSince($0.od) < 0.3 } ?? false }
+    static func pohnul(_ d: DragGesture.Value?) -> Bool { d.map { hypot($0.translation.width, $0.translation.height) > 8 } ?? false }
 }
 
 private struct Chveni: ViewModifier {
@@ -310,14 +332,14 @@ private struct SlozkaPlochy: View {
             let w = min(g.size.width - 48, 360), bunka = (w - 24) / CGFloat(sloupcu), radku = max(1, (ids.count + sloupcu - 1) / sloupcu), vyska: CGFloat = min(ikona + 38, (g.size.height - 110) / CGFloat(radku))
             let h = CGFloat(radku) * vyska + 28
             ZStack {
-                Color.black.opacity(0.62).ignoresSafeArea().padding(-60).contentShape(Rectangle()).onTapGesture { uloz(); zavri() }.accessibilityLabel("Zavřít složku").accessibilityAddTraits(.isButton)
+                Color.black.opacity(0.62).ignoresSafeArea().padding(-60).contentShape(Rectangle()).onTapGesture { if pise { pise = false } else { uloz(); zavri() } }.accessibilityLabel("Zavřít složku").accessibilityAddTraits(.isButton)
                 VStack(spacing: 14) {
-                    if uprava {
-                        HStack(spacing: 8) {
-                            TextField("Název složky", text: $nazev).focused($pise).multilineTextAlignment(.center).submitLabel(.done).onSubmit(uloz)
-                            if pise, !nazev.isEmpty { Button { nazev = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Barva.slabsi).frame(width: 34, height: 44) }.accessibilityLabel("Smazat název") }
-                        }.font(.title3.weight(.semibold)).padding(.horizontal, 14).frame(height: 48).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 15, style: .continuous)).frame(width: w * 0.8)
-                    } else { Text(x.nazev ?? "Složka").font(.title2.weight(.semibold)).lineLimit(1).frame(height: 48) }
+                    HStack(spacing: 8) {
+                        TextField("Název složky", text: $nazev).focused($pise).multilineTextAlignment(.center).submitLabel(.done).onSubmit(uloz).accessibilityLabel("Název složky")
+                        if pise, !nazev.isEmpty { Button { nazev = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Barva.slabsi).frame(width: 34, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Smazat název") }
+                    }.font(.title3.weight(.semibold)).padding(.horizontal, 14).frame(width: w * 0.8, height: 48)
+                        .background(Barva.plocha2.opacity(uprava || pise ? 1 : 0), in: RoundedRectangle(cornerRadius: 15, style: .continuous)).contentShape(Rectangle())
+                        .simultaneousGesture(TapGesture().onEnded { pise = true }).animation(.snappy(duration: 0.2), value: pise)
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(ids.enumerated()), id: \.element) { i, id in
                             let t = tazena == id
@@ -336,14 +358,14 @@ private struct SlozkaPlochy: View {
                 }.foregroundStyle(Barva.text)
             }.frame(width: g.size.width, height: g.size.height)
         }
-        .onAppear { nazev = x.nazev ?? "" }.onDisappear(perform: uloz)
+        .onAppear { nazev = x.nazev ?? "Složka" }.onDisappear(perform: uloz)
         .onChange(of: pise) { _, p in if !p { uloz() } }
         .onChange(of: drzi) { _, d in if !d, tazena != nil { withAnimation(.snappy) { tazena = nil; poradi = nil } } }
         .accessibilityAction(.escape) { uloz(); zavri() }
     }
-    private func uloz() { let t = nazev.trimmingCharacters(in: .whitespacesAndNewlines); if uprava, !t.isEmpty, t != x.nazev { prejmenuj(String(t.prefix(40))) } }
+    private func uloz() { let t = nazev.trimmingCharacters(in: .whitespacesAndNewlines); if t.isEmpty { nazev = x.nazev ?? "Složka" } else if t != x.nazev ?? "Složka" { prejmenuj(String(t.prefix(40))) } }
     private func drzeni(_ id: String, _ bunka: CGFloat, _ vyska: CGFloat, _ w: CGFloat, _ h: CGFloat) -> some Gesture {
-        LongPressGesture(minimumDuration: uprava ? 0.13 : 0.42, maximumDistance: 12)
+        LongPressGesture(minimumDuration: uprava ? Prst.zvednuti : Prst.podrzeni, maximumDistance: 12)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("slozka")))
             .updating($drzi) { s, d, _ in if case .second = s { d = true } }
             .onChanged { s in
