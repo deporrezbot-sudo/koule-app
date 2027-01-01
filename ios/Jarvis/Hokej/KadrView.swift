@@ -244,8 +244,8 @@ struct UpravaHrace: View {
                     Picker("Skupina", selection: $h.skupina) { Text("Nevím").tag(Skupina?.none); ForEach(Skupina.allCases) { Text($0.nazev).tag(Skupina?.some($0)) } }
                 }
                 Section {
-                    HStack { Text("Číslo dresu"); Spacer(); TextField("–", text: $cislo).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80) }
-                    HStack { Text("Věk"); Spacer(); TextField("–", text: $vek).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80) }
+                    HStack { Text("Číslo dresu"); Spacer(); TextField("–", text: $cislo).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80).accessibilityLabel("Číslo dresu") }
+                    HStack { Text("Věk"); Spacer(); TextField("–", text: $vek).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80).accessibilityLabel("Věk") }
                 }
                 Section {
                     Toggle("Trénuje s týmem", isOn: $h.trenuje).toggleStyle(Prepinac())

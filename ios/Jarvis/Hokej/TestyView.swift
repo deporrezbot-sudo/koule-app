@@ -146,6 +146,7 @@ struct ZadaniTestu: View {
                             TextField("–", text: Binding(get: { hodnoty[h.id] ?? "" }, set: { hodnoty[h.id] = $0 }))
                                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90).focused($pole, equals: h.id)
                                 .foregroundStyle(PrehledTestu.cti(hodnoty[h.id] ?? "") == nil && !(hodnoty[h.id] ?? "").isEmpty ? Barva.chyba : Barva.text)
+                                .accessibilityLabel("Výsledek, \(h.kratce)")
                         }
                     }
                 }

@@ -1,0 +1,116 @@
+import XCTest
+
+final class DotykyHokej: XCTestCase {
+    let app = XCUIApplication()
+    override func setUp() { continueAfterFailure = false; Self.necekej }
+    private static let necekej: Void = {
+        guard let t = NSClassFromString("XCUIApplicationProcess") else { return }
+        if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) { let b: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }
+        if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) { let b: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }
+    }()
+
+    private var tecky: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Stránka ' AND label CONTAINS ' z '")).firstMatch }
+    private func vsude(_ format: String, _ co: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: format, co)).firstMatch }
+    private func tlacitka(_ format: String, _ co: String) -> XCUIElementQuery { app.buttons.matching(NSPredicate(format: format, co)) }
+    private func vrchni(_ q: XCUIElementQuery) -> XCUIElement? { q.allElementsBoundByIndex.last { $0.exists && $0.isHittable } }
+    private func najdi(_ q: XCUIElementQuery, _ co: String, rolovat: Int = 6) -> XCUIElement {
+        _ = q.firstMatch.waitForExistence(timeout: 6)
+        for _ in 0..<rolovat { if let e = vrchni(q) { return e }; app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 0.5) }
+        if let e = vrchni(q) { return e }
+        XCTFail("\(co): není na obrazovce nebo na něj nejde klepnout")
+        return q.firstMatch
+    }
+    private func klepni(_ e: XCUIElement) {
+        Thread.sleep(forTimeInterval: 0.7)
+        for _ in 0..<12 where !e.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssert(e.isEnabled, "tlačítko „\(e.label)“ zůstalo šedé")
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15)
+    }
+    private func klep(_ n: String) { klepni(najdi(tlacitka("label == %@", n), n)) }
+    private func je(_ n: String, _ co: String) { XCTAssert(app.buttons[n].firstMatch.waitForExistence(timeout: 6), "\(co): neukázalo se „\(n)“") }
+    private func pryc(_ n: String, _ co: String) { XCTAssert(app.buttons[n].firstMatch.waitForNonExistence(timeout: 8), "\(co): „\(n)“ nezmizelo") }
+    private func nadpis(_ n: String, _ co: String) { XCTAssert(app.navigationBars[n].waitForExistence(timeout: 6), "\(co): neotevřela se obrazovka „\(n)“") }
+    private func zalozka(_ n: String) { klep(n) }
+    private func otevriHokej() {
+        app.launchArguments = ["-ukazka", "plochadotyky", "-stisk", ProcessInfo.processInfo.environment["STISK"] ?? "1"]; app.launch()
+        XCTAssert(app.buttons["Hokej"].firstMatch.waitForExistence(timeout: 25), "na ploše není Hokej")
+        klep("Hokej"); je("Zavřít Hokej", "otevření z plochy")
+    }
+
+    func test1OtevreniZalozkyZavreni() {
+        otevriHokej()
+        for (z, n) in [("Trénink", "Trénink"), ("Kádr", "Kádr"), ("Dresy", "Dresy a pětky"), ("Testy", "Testy"), ("Dnes", "Dnes")] { zalozka(z); nadpis(n, "záložka \(z)") }
+        klep("Zavřít Hokej")
+        XCTAssert(tecky.waitForExistence(timeout: 6), "po zavření se neukázala plocha")
+        klep("Hokej"); je("Zavřít Hokej", "druhé otevření"); klep("Zavřít Hokej")
+    }
+
+    func test2Dochazka() {
+        otevriHokej(); zalozka("Dnes")
+        let dlazdice = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Přijde' OR label ENDSWITH ', Omluven' OR label ENDSWITH ', Nepřijde' OR label ENDSWITH ', neví se'"))
+        let prvni = najdi(dlazdice, "dlaždice hráče")
+        let pred = prvni.label
+        klepni(prvni); Thread.sleep(forTimeInterval: 1)
+        XCTAssertNotEqual(dlazdice.firstMatch.label, pred, "klepnutí na hráče nezměnilo docházku")
+    }
+    func test3Dresy() {
+        otevriHokej(); zalozka("Dresy")
+        for zpusob in ["Jako vždy", "Náhodně"] {
+            klep(zpusob); je("Uložit rozdělení", zpusob)
+            klep("Uložit rozdělení"); pryc("Uložit rozdělení", "uložení po „\(zpusob)“")
+        }
+    }
+
+    func test4TreninkZVetyAzNaLed() {
+        otevriHokej(); zalozka("Dnes")
+        klep("Napsat trénink větou")
+        nadpis("Trénink z věty", "trénink z věty")
+        let pole = vsude("label == %@ OR placeholderValue == 'Co se bude dělat'", "Co se bude dělat")
+        XCTAssert(pole.waitForExistence(timeout: 6), "není pole na větu")
+        klepni(pole); app.typeText("Začnem bruslením přes kužely, pak kačenky, na konec hra na malý")
+        klep("Hotovo")
+        klep("Dát do přípravy")
+        XCTAssert(vsude("label == %@", "Návrh, zatím neuložený").waitForExistence(timeout: 6), "návrh se nedostal do přípravy")
+        klep("Uložit"); pryc("Uložit", "uložení přípravy")
+
+        klep("Spustit trénink")
+        je("Start", "režim na ledě")
+        klep("Start"); je("Pauza", "spuštění času")
+        klep("Další")
+        XCTAssert(vsude("label CONTAINS %@", "2 z ").waitForExistence(timeout: 4), "Další nepřepnulo na druhé cvičení")
+        klep("Pauza"); je("Start", "pauza")
+        for _ in 0..<12 where !app.buttons["Konec"].exists { klep("Další") }
+        klep("Konec"); klep("Ukončit")
+        pryc("Celý trénink", "ukončení tréninku"); je("Spustit trénink", "po ukončení")
+    }
+
+    func test5Animace() {
+        otevriHokej(); zalozka("Trénink")
+        klepni(najdi(tlacitka("label CONTAINS %@", "neověřeno"), "připravený trénink v seznamu"))
+        klep("Schéma cvičení")
+        klep("Pustit"); je("Pauza", "přehrávání")
+        let cas = app.sliders["Čas"].firstMatch
+        XCTAssert(cas.waitForExistence(timeout: 4), "není posuvník času")
+        let pred = cas.value as? String
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertNotEqual(cas.value as? String, pred, "animace se nehýbe")
+        klep("Pauza"); je("Pustit", "zastavení")
+    }
+
+    func test6KartaHrace() {
+        otevriHokej(); zalozka("Kádr")
+        klepni(najdi(tlacitka("label CONTAINS %@", " let"), "řádek hráče"))
+        je("Upravit", "karta hráče")
+        XCTAssert(app.staticTexts["Docházka"].firstMatch.waitForExistence(timeout: 6), "karta hráče se nenačetla")
+        zalozka("Kádr"); nadpis("Kádr", "zpátky z karty")
+    }
+    func test7VysledekTestu() {
+        otevriHokej(); zalozka("Testy")
+        klepni(najdi(tlacitka("label CONTAINS %@", "líp"), "test v seznamu"))
+        klep("Zadat měření"); nadpis("Měření", "zadání měření")
+        let pole = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Výsledek'"))
+        klepni(najdi(pole, "pole pro výsledek", rolovat: 3)); app.typeText("5,1")
+        klep("Uložit")
+        XCTAssert(app.navigationBars["Měření"].waitForNonExistence(timeout: 8), "výsledek se neuložil")
+    }
+}
