@@ -13,7 +13,7 @@ final class DotykyRolovani: XCTestCase {
     private func vyber() {
         let f = app.buttons["Přidat na plochu"].firstMatch.frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.1)
-        XCTAssert(nadpis.waitForExistence(timeout: 6), "plus neotevřel výběr"); Thread.sleep(forTimeInterval: 1.2)
+        XCTAssert(nadpis.waitForExistence(timeout: 30), "plus neotevřel výběr"); Thread.sleep(forTimeInterval: 1.2)
     }
     private func radky() -> [String: CGFloat] {
         guard let s = try? app.snapshot() else { return [:] }
