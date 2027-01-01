@@ -41,11 +41,12 @@ struct MistoNalezu: Equatable {
     }
 }
 enum Tajne {
-    private static let slovo = #"(?i)(?<![\p{L}\p{N}])(?:[a-z0-9]+[_-])*(?:hesl(?:o|a|u|e|em|y|ům|ech)|hesel|password|passwd|passphrase|pwd|token(?:u|em|y|ů|s)?|secret|api[ _-]?key|(?:api[ _-]?)?klíč(?:e|i|em|ů)?|key|pin(?:u|em)?|kód ke? [^\s:]+)(?![\p{L}\p{N}])"#
+    private static let slovo = #"(?i)(?<![\p{L}\p{N}])(?:[a-z0-9]{1,20}[_-]){0,4}(?:hesl(?:o|a|u|e|em|y|ům|ech)|hesel|password(?:em|u|y)?|passwd|passphrase|pass|pwd|(?:access|refresh|auth|id)?token(?:u|em|y|ů|s)?|(?:client)?secret|(?:api|private|access|auth|secret)[ _-]?key|(?<=[_-])key|(?:api[ _-]?)?klíč(?:e|i|em|ů)?|pin(?:u|em)?|(?:ověřovací|přihlašovací|jednorázový) kód|kód ke? [^\s:]{1,30})(?![\p{L}\p{N}])"#
     private static let vzory: [(NSRegularExpression, Int)] = [
-        (slovo + #"(?:[ \t]+[^\s:=]{1,20}){0,3}["'„“”`]?\s*(?:je|is)?\s*[:=]\s*["'„“”`]?([^\s"'“”`]{3,})"#, 1),
-        (slovo + #"\s+(?:je|is|zní)\s+["'„“”`]?(?!(?:špatn|správn|uložen|potřeba|potřeb|nov|star|stejn|jin|prázdn|v |na |u )\p{L}*)([^\s"'“”`]{4,})"#, 1),
-        (slovo + #"(?:\s+[\p{L}-]{1,15}){0,3}?\s+["'„“”`]?(?!\d{1,2}[:.]\d{2}(?!\d))((?=[^\s"'“”`]*\d)[^\s"'“”`]{4,})"#, 1),
+        (slovo + #"(?:[ \t]+[^\s:=]{1,20}){0,3}["'„“”`]?\s*(?:je|is|zní)?\s*[:=–]?\s*["„“]([^"„“”\n]{3,80})["“”]"#, 1),
+        (slovo + #"(?:[ \t]+[^\s:=]{1,20}){0,3}["'„“”`]?\s*(?:je|is)?\s*[:=–]\s*["'„“”`]?([^\s"'“”`]{3,})"#, 1),
+        (slovo + #"(?:\s+[\p{L}-]{1,15}){0,3}?\s+(?:je|is|zní)\s+["'„“”`]?(?!(?:špatn|správn|uložen|potřeb|povinn|zapom|nov|star|stejn|jin|prázdn)\p{L}*)([^\s"'“”`]{4,})"#, 1),
+        (slovo + #"(?:\s+[\p{L}-]{1,15}){0,3}?\s+["'„“”`]?(?!\d{1,2}[:.]\d{2}(?!\d))(?!\d{4}-\d{2}-\d{2})((?=[^\s"'“”`]{0,200}\d)[^\s"'“”`]{4,})"#, 1),
         (#"(?i)\bbearer\s+([A-Za-z0-9._~+/=-]{8,})"#, 1),
         (#"\b((?:sk|pk|rk|ghp|gho|ghs|github_pat|xox[abprs]|tskey|AKIA|AIza|glpat|hf)[-_A-Za-z0-9]{12,})"#, 1),
         (#"\b(eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]{10,})"#, 1),

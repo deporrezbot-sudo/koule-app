@@ -464,7 +464,7 @@ final class Velin: ObservableObject {
     func obnovPosledni() async { await napln(\.poslednich, "api/vystupy") { Array($0.pole("vystupy").compactMap(Vystup.init).filter { $0.druh == "video" && $0.nahled != nil }.prefix(3)) } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
     func obnovUcty() async {
-        guard penizeZive else { if penize.data == nil { await obnovStareUcty() }; return }
+        guard penizeZive else { if umiZive { penize = Zdroj() }; if penize.data == nil { await obnovStareUcty() }; return }
         await napln(\.penize, "api/velin/penize", Penize.init); prevezmiPlatby()
     }
     private func prevezmiPlatby() { if let p = penize.data { ucty = Zdroj(data: Ucet.serad(p.predplatna.filter { !$0.zrusene }.map(Ucet.init)), kdy: penize.kdy, pcSpi: penize.pcSpi) } }
