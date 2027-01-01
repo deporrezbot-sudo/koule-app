@@ -34,6 +34,12 @@ final class DotykyHokej: XCTestCase {
     private func otevriHokej() {
         app.launchArguments = ["-ukazka", "plochadotyky", "-stisk", ProcessInfo.processInfo.environment["STISK"] ?? "1"]; app.launch()
         XCTAssert(app.buttons["Hokej"].firstMatch.waitForExistence(timeout: 25), "na ploše není Hokej")
+        for p in 1...3 where !app.buttons["Hokej"].firstMatch.isHittable {
+            Thread.sleep(forTimeInterval: 3)
+            if app.buttons["Hokej"].firstMatch.isHittable { break }
+            XCTContext.runActivity(named: "START nevidět \(p), stav appky \(app.state.rawValue), plocha telefonu \(XCUIApplication(bundleIdentifier: "com.apple.springboard").state.rawValue)") { _ in }
+            app.activate(); Thread.sleep(forTimeInterval: 2)
+        }
         klep("Hokej"); je("Zavřít Hokej", "otevření z plochy")
     }
 
@@ -88,10 +94,11 @@ final class DotykyHokej: XCTestCase {
         otevriHokej(); zalozka("Trénink")
         klepni(najdi(tlacitka("label CONTAINS %@", "neověřeno"), "připravený trénink v seznamu"))
         klep("Schéma cvičení")
-        klep("Pustit"); je("Pauza", "přehrávání")
         let cas = app.sliders["Čas"].firstMatch
         XCTAssert(cas.waitForExistence(timeout: 4), "není posuvník času")
+        klep("0,25×")   // pomalu, ať přehrávání neskončí dřív, než se zkouška podívá
         let pred = cas.value as? String
+        klep("Pustit"); je("Pauza", "přehrávání")
         Thread.sleep(forTimeInterval: 3)
         XCTAssertNotEqual(cas.value as? String, pred, "animace se nehýbe")
         klep("Pauza"); je("Pustit", "zastavení")

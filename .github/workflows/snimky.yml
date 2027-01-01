@@ -77,7 +77,7 @@ jobs:
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build $CO test-without-building > /tmp/t.log 2>&1 & T=$!
             for i in $(seq 48); do kill -0 $T 2>/dev/null || break; sleep 10; done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
             kill -INT $N; wait $N || true
-            grep -E "error:|Test Case .*(passed|failed)|Executed" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
+            grep -E "error:|START nevidět|Test Case .*(passed|failed)|Executed" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
             cp /tmp/t.log snimky/dotyky.txt; tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
             exit 0   # výsledek je v záznamu, snímky se mají nahrát i po neúspěchu
           fi
