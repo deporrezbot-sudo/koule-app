@@ -12,8 +12,10 @@ struct Prepinac: ToggleStyle { func makeBody(configuration: Configuration) -> so
 struct Ikona: View {
     let znak: String
     var strana: CGFloat = 36
+    private static let barvy: [(String, String)] = [("checklist", "5e5ce6"), ("rectangle.stack", "a067f5"), ("photo.stack", "a067f5"), ("sun.horizon", "ff9f0a"), ("chart.bar", "20a8bd"), ("envelope", "0a84ff"), ("arrow.triangle.2.circlepath", "7d951c"), ("creditcard", "30b859"), ("gear", "8e8e93"), ("magnifyingglass", "8e8e93"), ("figure.hockey", "1f6fd0"), ("film", "d6409f"), ("play", "a067f5"), ("calendar", "ff453a"), ("checkmark", "ff453a")]
     var body: some View {
-        DlazdiceLoga(obsah: .znak(znak), strana: strana)
+        if let b = Self.barvy.first(where: { znak.hasPrefix($0.0) }).flatMap({ Barva.hex($0.1) }) { DlazdiceLoga(obsah: .znak(znak), strana: strana, barva: b) }
+        else { DlazdiceLoga(obsah: .znak(znak), strana: strana) }
     }
 }
 struct Sipka: View { var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).accessibilityHidden(true) } }
