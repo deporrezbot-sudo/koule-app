@@ -4,7 +4,7 @@ on:
     inputs:
       mac:
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, xcode-27]
         default: macos-15
       varianta:
         type: choice

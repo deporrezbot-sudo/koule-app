@@ -92,26 +92,19 @@ struct Plocha: Codable, Equatable {
         }
         return vlozeno(p, .konec(stranky.count))
     }
-    func sNovymi(_ domeny: [String], hlavni: [[String]] = []) -> Plocha {
-        let ma = ids; var nove = domeny.filter { !zname.contains($0) && !ma.contains("domena:" + $0) }
+    func sNovymi(_ domeny: [String]) -> Plocha {
+        let ma = ids, nove = domeny.filter { !zname.contains($0) && !ma.contains("domena:" + $0) }
         guard !nove.isEmpty else { return self }
         var n = self; if n.stranky.isEmpty { n.stranky = [[]] }
-        if zname.isEmpty {
-            let prvni = Self.hlavniOblasti(hlavni, domeny).filter(nove.contains); nove.removeAll(where: prvni.contains)
-            let kde = n.stranky[0].lastIndex { $0.id.hasPrefix("stranka:") }.map { $0 + 1 } ?? n.stranky[0].count
-            n.stranky[0].insert(contentsOf: prvni.map { NaPlose(id: "domena:" + $0) }, at: kde)
-        }
         n.stranky[n.stranky.count - 1] += nove.map { NaPlose(id: "domena:" + $0) }
         return n
     }
-    private static func hlavniOblasti(_ hlavni: [[String]], _ domeny: [String]) -> [String] {
-        [3, 4, 2, 1].compactMap { hlavni.indices.contains($0) ? hlavni[$0].first(where: domeny.contains) : nil }
-    }
     static func vychozi(domeny: [String], hlavni: [[String]], stranky: [String], agent: String, vic: [String], vlastni: [String]?) -> Plocha {
         let vydavani = Set(hlavni.first ?? [])
+        func oblast(_ i: Int) -> [String] { hlavni.indices.contains(i) ? [hlavni[i].first(where: domeny.contains)].compactMap { $0 }.map { "domena:" + $0 } : [] }
         var prvni = stranky.map { "stranka:" + $0 }
         if let v = vlastni { prvni += v.filter { !["vec:ceka", "vec:kalendar"].contains($0) && !($0.hasPrefix("domena:") && vydavani.contains(String($0.dropFirst(7)))) } }
-        else { prvni += hlavniOblasti(hlavni, domeny).map { "domena:" + $0 } + ["vic:ucty"] }
+        else { prvni += oblast(3) + oblast(4) + oblast(2) + oblast(1) + ["vic:ucty"] }
         prvni += (agent.isEmpty ? [] : ["agent:" + agent]) + (vic.contains("vic:doplnek") ? ["vic:doplnek"] : []) + ["vic:ucty", "vic:oblasti", "vec:hledat"]
         var videno = Set<String>()
         prvni = prvni.filter { videno.insert($0).inserted }

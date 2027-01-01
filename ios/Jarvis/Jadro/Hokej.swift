@@ -11,7 +11,6 @@ struct PlanTreninku: Equatable, Codable {
         var cislo: String?
         var popis = "", opakovani = "", minuty = ""
         var cviceni: String?
-        var otazka: String?
         var id = UUID()
         var prazdny: Bool { [popis, opakovani, minuty].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
         var kolik: Double? { Double(minuty.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite && $0 >= 0 && $0 < 1000 ? $0 : nil } }
@@ -20,14 +19,11 @@ struct PlanTreninku: Equatable, Codable {
     }
     static let skryte = "▒▒▒"
     static func citelne(_ t: String) -> String { t.replacingOccurrences(of: skryte, with: "(jméno)") }
-    static func naLede(_ t: String) -> String {
-        t.replacingOccurrences(of: "s " + skryte + " v (bráně|brance)", with: "na brankáře", options: .regularExpression).replacingOccurrences(of: skryte, with: "hráč")
-    }
     var meta: [String: String] = [:], casti: [CastTreninku: [Radek]] = [:], pomucky = ""
     init() {}
     init(_ j: J) {
         meta = j.o("meta").d.compactMapValues { $0 as? String }; pomucky = j.s("pomucky") ?? ""
-        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "", cviceni: $0.s("cviceni"), otazka: $0.s("otazka")) } }
+        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "", cviceni: $0.s("cviceni")) } }
     }
     subscript(_ c: CastTreninku) -> [Radek] { get { casti[c] ?? [] } set { casti[c] = newValue } }
     var zamereni: String { get { meta["zamereni"] ?? "" } set { meta["zamereni"] = newValue } }
@@ -97,14 +93,6 @@ struct Trenink: Identifiable, Equatable {
     var minut: Int? { guard let od, let k = self.do else { return nil }; let m = Int(k.timeIntervalSince(od) / 60); return m > 0 ? m : nil }
     func probehl(_ ted: Date) -> Bool { (od == nil ? Cas.kalendar.date(byAdding: .day, value: 1, to: Cas.cti(datum) ?? kdy) ?? kdy : self.do ?? kdy) < ted }
     init(datum: String, druh: Druh) { self.datum = datum; self.druh = druh; neovereno = false; vKalendari = false; pripraveno = false }
-    static func naRade(_ vse: [Trenink], jede: String?, vybrany: Trenink?, _ ted: Date) -> (trenink: Trenink?, nabidka: [Trenink]) {
-        let v = vse.filter { $0.druh != .zapas }.sorted { $0.kdy < $1.kdy }, zbyva = v.filter { !$0.probehl(ted) }
-        let bezi = jede.flatMap { k in zbyva.first { $0.klic == k } ?? v.last { $0.klic == k } }
-        let vychozi = bezi.map { b in b.probehl(ted) ? zbyva.first { $0.datum == b.datum } ?? b : b } ?? zbyva.first
-        guard let vychozi else { return (nil, []) }
-        let den = zbyva.filter { $0.datum == vychozi.datum }, n = den.isEmpty ? [vychozi] : den
-        return (vybrany.flatMap { x in n.first { $0.id == x.id } ?? n.first { $0.klic == x.klic } } ?? vychozi, n)
-    }
     var klic: String { datum + "-" + druh.rawValue }
     func prijal(_ p: PlanTreninku, od verze: String?) -> Bool { self.verze != verze && plan.map(p.ulozeneJako) == true }
     func najdi(_ v: [Trenink]) -> Int? {
