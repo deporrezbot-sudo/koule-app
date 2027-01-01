@@ -41,7 +41,8 @@ struct Rozlozeni: Codable, Equatable {
             return r.zname.contains(znackaDomu) || d.contains { $0.id == penize.id } ? d : d + [penize]
         }
         let d = vychoziDomu(domeny, hlavni: hlavni), ma = Set(d.map(\.id))
-        return Array(d.prefix(1)) + problemy.filter { domeny.contains($0) && !ma.contains("domena:" + $0) }.map { Dil(id: "domena:" + $0, velikost: .mala) } + d.dropFirst()
+        let kde = d.firstIndex { $0.id == "vec:kalendar" } ?? d.count
+        return d.prefix(kde) + problemy.filter { domeny.contains($0) && !ma.contains("domena:" + $0) }.map { Dil(id: "domena:" + $0, velikost: .mala) } + d.dropFirst(kde)
     }
     static func kUlozeni(_ d: [Dil], zacatek: [Dil], puvodni r: Rozlozeni?, domeny: [String]) -> Rozlozeni {
         var n = d

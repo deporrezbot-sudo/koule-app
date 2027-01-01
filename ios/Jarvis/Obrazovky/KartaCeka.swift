@@ -25,7 +25,7 @@ struct KartaCeka: View {
                 Button { jdi(o) } label: { if akce, o.oVideu { sVideem(o) } else if o.vystupId != nil { velka(o) } else { slovem(o) } }.buttonStyle(Stisk())
                     .accessibilityElement(children: .ignore).accessibilityLabel("Čeká na tebe \(v.cekaNaTebe): \(nazev(o))").accessibilityAddTraits(.isButton)
                     .overlay(alignment: .bottomTrailing) { if akce, o.oVideu, !pismo.isAccessibilitySize { tlacitkaVidea(o).frame(maxWidth: .infinity).padding(.leading, Self.sirkaVidea + 28).padding([.trailing, .bottom], 14) } }
-                if akce, !o.oVideu || pismo.isAccessibilitySize { rozhodnout(o).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16) }
+                if akce, !o.oVideu || pismo.isAccessibilitySize { rozhodnout(o).padding(.horizontal, 16).padding(.top, o.vystupId != nil && !o.oVideu ? 14 : 4).padding(.bottom, 16) }
             }
             if veci.count > 1 { radek(veci[1]) }
             if zbytek > 0 { konec }
@@ -118,7 +118,7 @@ struct KartaCeka: View {
                     Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize ? 5 : o.oVideu ? 2 : 3).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.cerna).frame(width: 50, height: 50).background(.white, in: Circle())
+                if !akce { Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.cerna).frame(width: 50, height: 50).background(.white, in: Circle()) }
             }.padding(18)
         }.frame(height: pismo.isAccessibilitySize ? 400 : 238).frame(maxWidth: .infinity).contentShape(Rectangle())
     }

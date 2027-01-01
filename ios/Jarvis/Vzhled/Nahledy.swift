@@ -3,6 +3,7 @@ import SwiftUI
 struct NahledVic: View {
     let x: Vic
     @EnvironmentObject var v: Velin
+    @Environment(\.dynamicTypeSize) private var pismo
     static let vyska: CGFloat = 78
     var body: some View {
         Group {
@@ -19,7 +20,7 @@ struct NahledVic: View {
     }
     private var zive: Bool { v.spojeno && !v.pcSpi && !v.staryPrehled }
 
-    private var bezi: [Ukol] { Array(v.ukoly.filter { !$0.hotovy && $0.procent != nil }.prefix(2)) }
+    private var bezi: [Ukol] { Array(v.ukoly.filter { !$0.hotovy && $0.procent != nil }.prefix(pismo.isAccessibilitySize ? 1 : 2)) }
     private var prace: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(bezi) { u in

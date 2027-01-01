@@ -497,25 +497,33 @@ final class Velin: ObservableObject {
         }
     }
     func obnovCviceni() async { guard umi.contains("hokej") else { return }; await napln(\.cviceni, "api/velin/hokej/cviceni", klic: "hokej-cviceni") { $0.pole("cviceni").compactMap(Cviceni.init) } }
-    private func klicKonceptu(_ t: Trenink) -> String { t.datum + "-" + t.druh.rawValue + "-" + (t.od.map(Cas.hodiny) ?? "") }
-    func konceptTreninku(_ t: Trenink) -> KonceptTreninku? { konceptyTreninku[klicKonceptu(t)] }
+    func konceptTreninku(_ t: Trenink) -> KonceptTreninku? { konceptyTreninku[t.klic] }
     func ulozKoncept(_ t: Trenink, _ k: KonceptTreninku?) {
-        guard konceptyTreninku[klicKonceptu(t)] != k else { return }
-        konceptyTreninku[klicKonceptu(t)] = k
+        guard konceptyTreninku[t.klic] != k else { return }
+        konceptyTreninku[t.klic] = k
         if let d = try? JSONEncoder().encode(konceptyTreninku) { Uloziste.uloz("hokej-koncepty", d) }
+    }
+    var osireleKoncepty: [Trenink] {
+        guard !kalendarHokejeNejde, treninky.chyba == nil else { return [] }
+        let ma = Set((treninky.data ?? []).map(\.klic))
+        return konceptyTreninku.keys.filter { !ma.contains($0) }.sorted().compactMap { k in Trenink.Druh(rawValue: String(k.dropFirst(11))).map { Trenink(datum: String(k.prefix(10)), druh: $0) } }
+    }
+    func prenesKoncept(_ z: Trenink, na n: Trenink) {
+        guard let k = konceptTreninku(z), konceptTreninku(n) == nil, n.plan == nil else { return }
+        ulozKoncept(n, KonceptTreninku(plan: k.plan.kopie(), verze: n.verze)); ulozKoncept(z, nil)
     }
     enum VysledekUlozeni { case ulozeno, zmeneno(String), neulozeno(String) }
     func ulozTrenink(_ t: Trenink, _ plan: PlanTreninku, verze: String?) async -> VysledekUlozeni {
-        func prevezmi(_ n: Trenink) { if let i = treninky.data?.firstIndex(where: { $0.stejny(n) }) { treninky.data?[i] = n } else { treninky.data?.append(n) } }
+        func prevezmi(_ n: Trenink) { if let i = t.najdi(treninky.data ?? []) { treninky.data?[i] = n } else { treninky.data?.append(n) } }
         do {
-            guard let n = Trenink(try await posli("PUT", "api/velin/hokej/trenink", t.telo(plan, verze: verze))), n.plan?.stejnyObsah(plan) == true else { await obnovTreninky(); return .neulozeno("Server uložil něco jiného, než je tady. Otevři trénink znovu a zkontroluj ho.") }
+            guard let n = Trenink(try await posli("PUT", "api/velin/hokej/trenink", t.telo(plan, verze: verze))), n.plan.map(plan.ulozeneJako) == true else { await obnovTreninky(); return .neulozeno("Server uložil něco jiného, než je tady. Otevři trénink znovu a zkontroluj ho.") }
             prevezmi(n); return .ulozeno
         } catch is CancellationError { return .neulozeno("Ukládání se přerušilo.") }
         catch Chyba.konflikt(let c) { await obnovTreninky(); return .zmeneno((c ?? "Trénink se mezitím změnil jinde.") + " Tvoje úpravy zůstaly v telefonu.") }
         catch Chyba.sit {
             await obnovTreninky()
             guard treninky.chyba == nil else { return .neulozeno("Nevím, jestli se to uložilo, server se neozývá. Úpravy zůstaly v telefonu, uložit jde bezpečně znovu.") }
-            return treninky.data?.first(where: { $0.stejny(t) })?.plan?.stejnyObsah(plan) == true ? .ulozeno : .neulozeno("Neuložilo se. Úpravy zůstaly v telefonu, zkus to za chvíli znovu.")
+            return t.najdi(treninky.data ?? []).flatMap { treninky.data?[$0].plan }.map(plan.ulozeneJako) == true ? .ulozeno : .neulozeno("Neuložilo se. Úpravy zůstaly v telefonu, zkus to za chvíli znovu.")
         }
         catch { return .neulozeno("Neuloženo. " + error.localizedDescription) }
     }
@@ -888,7 +896,8 @@ final class Velin: ObservableObject {
         var k = zapisy
         if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
         let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : []
-        vycisti(nechat: stejny ? idPoznamek : []); fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; spojeni = s; prihlasit = false; predvyplneno = nil
+        let z = stejny ? Self.odloz() : [:], h = konceptyTreninku
+        vycisti(nechat: stejny ? idPoznamek : []); vrat(z); if stejny { vratKoncepty(h) }; fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
@@ -897,7 +906,8 @@ final class Velin: ObservableObject {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
-        vycisti(nechat: volat ? [] : idPoznamek); ukazPrihlaseni(po: 0.7)
+        let z = volat ? [:] : Self.odloz(), h = konceptyTreninku
+        vycisti(nechat: volat ? [] : idPoznamek); vrat(z); if !volat { vratKoncepty(h) }; ukazPrihlaseni(po: 0.7)
         if !volat { fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y }
     }
     func ukazPrihlaseni(po: Double = 0) {
@@ -910,6 +920,11 @@ final class Velin: ObservableObject {
         fronta.map { var z = $0; if z.klic == posilaSe, !umi.contains("klic") { z.stav = .nejiste }; return z }
     }
     private var idPoznamek: Set<String> { Set((rozhodnuti.flatMap(\.poznamky) + poznamky.values.flatMap { $0 }).map(\.id)) }
+    private static func odloz() -> [String: Data] { Dictionary(uniqueKeysWithValues: ["dnes-ikony", "dnes-dlazdice"].compactMap { k in Uloziste.nacti(k).map { (k, $0.data) } }) }
+    private func vratKoncepty(_ h: [String: KonceptTreninku]) { guard !h.isEmpty else { return }; konceptyTreninku = h; if let d = try? JSONEncoder().encode(h) { Uloziste.uloz("hokej-koncepty", d) } }
+    private func vrat(_ z: [String: Data]) {
+        for (k, d) in z { Uloziste.uloz(k, d) }
+    }
     private func vycisti(nechat: Set<String> = []) {
         generace += 1; spojeno = false; pracovniciZkus = nil
         zastavBeh(); Widgety.zapomen(); odesilani?.cancel(); odesilani = nil; posilaSe = nil

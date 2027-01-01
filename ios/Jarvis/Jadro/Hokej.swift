@@ -32,19 +32,34 @@ struct PlanTreninku: Equatable, Codable {
         var s: [String: Any] = [:]
         for c in CastTreninku.allCases {
             s[c.rawValue] = self[c].filter { !$0.prazdny }.map { r -> [String: Any] in
-                var x: [String: Any] = ["popis": r.popis, "opakovani": r.opakovani, "minuty": r.minuty]
+                var x: [String: Any] = ["popis": Self.orez(r.popis), "opakovani": Self.orez(r.opakovani), "minuty": Self.orez(r.minuty)]
                 if let i = r.cislo { x["id"] = i }
                 return x
             }
         }
-        return ["meta": meta, "sections": s, "pomucky": pomucky]
+        return ["meta": meta.mapValues(Self.orez), "sections": s, "pomucky": Self.orez(pomucky)]
     }
+    static func orez(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
     func stejnyObsah(_ b: PlanTreninku) -> Bool {
-        func cisty(_ m: [String: String]) -> [String: String] { m.filter { !$0.value.isEmpty } }
-        return cisty(meta) == cisty(b.meta) && pomucky == b.pomucky && CastTreninku.allCases.allSatisfy { c in
+        func cisty(_ m: [String: String]) -> [String: String] { m.mapValues(Self.orez).filter { !$0.value.isEmpty } }
+        return cisty(meta) == cisty(b.meta) && Self.orez(pomucky) == Self.orez(b.pomucky) && stejneRadky(b) { $0 == $1 }
+    }
+    func ulozeneJako(_ b: PlanTreninku) -> Bool {
+        meta.allSatisfy { Self.sedi(Self.orez($0.value), Self.orez(b.meta[$0.key] ?? "")) } && Self.sedi(Self.orez(pomucky), Self.orez(b.pomucky)) && stejneRadky(b, Self.sedi)
+    }
+    private func stejneRadky(_ b: PlanTreninku, _ jako: (String, String) -> Bool) -> Bool {
+        CastTreninku.allCases.allSatisfy { c in
             let x = self[c].filter { !$0.prazdny }, y = b[c].filter { !$0.prazdny }
-            return x.count == y.count && zip(x, y).allSatisfy { $0.stejny($1) }
+            return x.count == y.count && zip(x, y).allSatisfy { a, b in jako(Self.orez(a.popis), Self.orez(b.popis)) && jako(Self.orez(a.opakovani), Self.orez(b.opakovani)) && Self.orez(a.minuty) == Self.orez(b.minuty) }
         }
+    }
+    static func sedi(_ poslane: String, _ vracene: String) -> Bool {
+        if poslane == vracene { return true }
+        let k = vracene.components(separatedBy: skryte)
+        guard k.count > 1, poslane.hasPrefix(k[0]) else { return false }
+        var zbytek = poslane.dropFirst(k[0].count)
+        for x in k.dropFirst().dropLast() where !x.isEmpty { guard let r = zbytek.range(of: x) else { return false }; zbytek = zbytek[r.upperBound...] }
+        return zbytek.hasSuffix(k[k.count - 1])
     }
     func kopie() -> PlanTreninku {
         func bez(_ t: String) -> String { t.replacingOccurrences(of: Self.skryte, with: "hráč") }
@@ -67,11 +82,18 @@ struct Trenink: Identifiable, Equatable {
     }
     var kdy: Date { od ?? Cas.cti(datum) ?? .distantPast }
     var minut: Int? { guard let od, let k = self.do else { return nil }; let m = Int(k.timeIntervalSince(od) / 60); return m > 0 ? m : nil }
-    func probehl(_ ted: Date) -> Bool { (self.do ?? od ?? Cas.kalendar.date(byAdding: .day, value: 1, to: kdy) ?? kdy) < ted }
-    func stejny(_ b: Trenink) -> Bool { if let cislo, let c = b.cislo { return cislo == c }; return datum == b.datum && druh == b.druh && (od == nil || b.od == nil || od == b.od) }
+    func probehl(_ ted: Date) -> Bool { (od == nil ? Cas.kalendar.date(byAdding: .day, value: 1, to: Cas.cti(datum) ?? kdy) ?? kdy : self.do ?? kdy) < ted }
+    init(datum: String, druh: Druh) { self.datum = datum; self.druh = druh; neovereno = false; vKalendari = false; pripraveno = false }
+    var klic: String { datum + "-" + druh.rawValue }
+    func najdi(_ v: [Trenink]) -> Int? {
+        if let cislo { return v.firstIndex { $0.cislo == cislo } }
+        let k = v.indices.filter { v[$0].klic == klic }
+        return k.first { v[$0].od == od } ?? (k.count == 1 ? k[0] : nil)
+    }
+    func nemaMisto(_ v: [Trenink]) -> Bool { cislo == nil && v.contains { $0.klic == klic && $0.cislo != nil } }
     func telo(_ p: PlanTreninku, verze: String?) -> [String: Any] {
         var t: [String: Any] = ["id": cislo ?? NSNull(), "datum": datum, "druh": druh.rawValue, "verze": verze ?? NSNull(), "plan": p.telo]
-        if cislo == nil { if let od { t["od"] = Cas.iso(od) }; if let k = self.do { t["do"] = Cas.iso(k) } }
+        if cislo == nil, let od { t["od"] = Cas.iso(od); if let k = self.do { t["do"] = Cas.iso(k) } }
         return t
     }
 }
