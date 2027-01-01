@@ -121,10 +121,12 @@ struct Otazka: Identifiable, Equatable {
 
 struct Agent: Identifiable, Equatable {
     var jmeno: String, stav: String, dela: String, cekaNa: String?
+    var spi: Bool?, pracuje: Bool?, zmenen: Date?
     var id: String { jmeno }
     init?(_ j: J) {
         guard let n = j.s("jmeno") ?? j.s("id") else { return nil }
         jmeno = n; stav = j.s("stav") ?? ""; dela = j.s("dela") ?? ""; cekaNa = j.s("ceka_na")
+        spi = j.b("spi"); pracuje = j.b("pracuje"); zmenen = j.cas("zmenen")
     }
     var slovo: String {
         switch stav {

@@ -114,6 +114,7 @@ final class Velin: ObservableObject {
     private(set) var podepisuje = false
     @Published var vysledky = Zdroj<VysledkyVidei>()
     @Published var strankyUgc = Zdroj<[StrankaUgc]>()
+    @Published var krokyAgentu = Zdroj<[String: PohybAgenta]>()
     subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
     @Published var rutiny = Zdroj<[Rutina]>()
     @Published var ucty = Zdroj<[Ucet]>()
@@ -205,6 +206,27 @@ final class Velin: ObservableObject {
         catch Chyba.neumi { self[keyPath: kam] = Zdroj(neumi: true) }
         catch { self[keyPath: kam].chyba = error.localizedDescription }
     }
+
+    var umiKroky: Bool { umi.contains("agenti-kroky") }
+    func obnovKroky() async {
+        guard umiKroky else { return }
+        do {
+            let j = try await nacti("api/agenti/kroky", uloz: false)
+            krokyAgentu = Zdroj(data: PohybAgenta.vsichni(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false)
+        } catch is CancellationError { return }
+        catch { krokyAgentu.chyba = error.localizedDescription }
+    }
+    func sledujKroky() async {
+        while !Task.isCancelled {
+            await obnovKroky()
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+    func pohyb(_ jmeno: String) -> PohybAgenta? {
+        guard agentiZive, krokyAgentu.chyba == nil, !krokyAgentu.pcSpi, let k = krokyAgentu.kdy, ted().timeIntervalSince(k) < 60 else { return nil }
+        return krokyAgentu.data?[jmeno]
+    }
+    var agentiZive: Bool { spojeno && !staryPrehled && !pcSpi }
 
     func obnovPrehled() async {
         do {
@@ -311,7 +333,7 @@ final class Velin: ObservableObject {
         Plocha.vychozi(domeny: naPlochu, hlavni: Soukrome.hlavni, stranky: Soukrome.strankyPlochy, agent: Soukrome.agentPlochy, vic: Vic.vse(self).map { "vic:" + $0.rawValue }, vlastni: dnes.rozlozeni?.dily.map(\.id))
     }
     func naDomu(_ id: String) -> Bool { bezPlochy ? dilyDnes.contains { $0.id == id } : plochaDomu.ids.contains(id) }
-    var naPlochu: [String] { domeny + (umi.contains("ugc-stranky") || strankyUgc.data != nil ? ["@ugc"] : []) }
+    var naPlochu: [String] { domeny + (umi.contains("ugc-stranky") || strankyUgc.data != nil ? ["@ugc"] : []) + (agenti.isEmpty ? [] : ["@agenti"]) }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
     @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
     var dilyDnes: [Dil] { stareDnes ? Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) : Rozlozeni.domu(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy, hlavni: Soukrome.hlavni) }
@@ -1017,7 +1039,7 @@ final class Velin: ObservableObject {
         kadr.vycisti()
         Uloziste.smazVse(nechat: nechat)
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; poslaneOdpovedi = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
-        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); strankyUgc = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
+        odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); strankyUgc = Zdroj(); krokyAgentu = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; hokejOtevren = false; koncepty = [:]; novyKoncept = nil
     }

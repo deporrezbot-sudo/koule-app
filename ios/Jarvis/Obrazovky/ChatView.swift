@@ -38,6 +38,7 @@ struct ChatView: View {
             seznam
             if let c = chat.chyba { Label(c, systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.slabsi).padding(.horizontal, 16).padding(.vertical, 6) }
             PruhPrubehu(prubehy: v.prubehy(chat.kontext), nejvys: pise ? 1 : 4)
+            if chat.kontext == "jarvis", !pise { PraveDela() }
             vstup
         }
         .background(Pozadi())

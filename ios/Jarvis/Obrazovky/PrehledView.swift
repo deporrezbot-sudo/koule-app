@@ -156,6 +156,7 @@ struct PrehledView: View {
         case ("domena", "treninky") where v.otevriHokej(), ("widget", "hokej") where v.otevriHokej(): break
         case ("domena", let k): cesty.dnes.append(k)
         case ("vec", "ugc"): cesty.dnes.append(UgcAppka())
+        case ("vec", "agenti"): cesty.dnes.append(AgentiAppka())
         case ("vec", "hledat"): cesty.dnes.append(Hledat())
         case ("vec", "schvalit"): v.zalozka = .schvalit
         case ("widget", "ceka"): if let o = v.keSchvaleni.first { v.cil = .otazka(o.id) }; v.zalozka = .schvalit
