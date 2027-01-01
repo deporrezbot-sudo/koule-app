@@ -14,8 +14,7 @@ final class Chat: ObservableObject, Identifiable {
     @Published var koncept = ""
     @Published var prilohy: [ChatView.Priloha] = []
     private weak var velin: Velin?
-    private var kusy: [Int: String] = [:]
-    private var kusyK = ""
+    private var prichozi = Rozepsane()
 
     init(_ kontext: String, _ velin: Velin) {
         self.kontext = kontext
@@ -60,15 +59,18 @@ final class Chat: ObservableObject, Identifiable {
             for z in nove { if let k = z.klic { velin.idZprav[k] = z.id } }
             velin.fronta = Rozhovor.zbyva(velin.fronta.filter { $0.kontext == kontext }, zpravy) + velin.fronta.filter { $0.kontext != kontext }
         }
-        if !pracuje { rozepsane = ""; kusy = [:] }
+        if !pracuje { prichozi.smaz() }
+        prekresliRozepsane()
     }
 
     func kus(_ j: J) {
-        let k = j.s("zprava_id") ?? ""
-        if k != kusyK { kusy = [:]; kusyK = k }
-        kusy[j.i("poradi") ?? kusy.count] = j.d["kus"] as? String ?? ""
-        rozepsane = kusy.keys.sorted().map { kusy[$0]! }.joined()
-        pracuje = true
+        prichozi.pridej(j.d["kus"] as? String ?? "", na: j.s("zprava_id") ?? "", poradi: j.i("poradi"))
+        prekresliRozepsane()
+        if !rozepsane.isEmpty { pracuje = true }
+    }
+    private func prekresliRozepsane() {
+        let t = prichozi.text(zpravy)
+        if t != rozepsane { rozepsane = t }
     }
     func hotovo(_ j: J) {
         let jak = j.s("jak") ?? "ok"

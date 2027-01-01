@@ -13,6 +13,7 @@ struct Zprava: Identifiable, Equatable, Codable {
     var odpovedel: String?
     var odpovedNa: String?
     var prilohy: [String] = []
+    var otazka: Int?
     var moje: Bool
     var cizi = false
 
@@ -24,7 +25,7 @@ struct Zprava: Identifiable, Equatable, Codable {
         id = i; klic = j.s("klic"); zpravaId = j.s("zprava_id"); ode = j.s("kdo") ?? j.s("od") ?? ""; text = j.s("text") ?? ""; cas = j.cas("cas")
         moje = !uzivatel.isEmpty && ode.lowercased() == uzivatel
         stav = StavZpravy(rawValue: j.s("stav") ?? "") ?? ((j.b("ceka") ?? false) ? .ceka : .odeslano)
-        odpovedel = j.s("odpovedel"); odpovedNa = j.s("odpoved_na")
+        odpovedel = j.s("odpovedel"); odpovedNa = j.s("odpoved_na"); otazka = j.i("otazka")
         cizi = !(j.b(klicPro) ?? true)
         prilohy = j.pole("prilohy").compactMap { $0.s("nazev") }
     }
@@ -60,6 +61,42 @@ struct KOdeslani: Identifiable, Equatable, Codable {
         if umiPokyny { return ("api/pokyny/\(n)/odpoved", udelal && text == Self.udelano ? "" : text) }
         let nazev = (pokynNazev ?? "").count > 120 ? (pokynNazev ?? "").prefix(120) + "…" : pokynNazev ?? ""
         return ("api/jarvis/zprava", "K pokynu č. \(n)" + (nazev.isEmpty ? "" : " „\(nazev)“") + ": " + (udelal && text != Self.udelano ? Self.udelano + " " : "") + text)
+    }
+}
+
+struct Rozepsane: Equatable {
+    private(set) var na = ""
+    private(set) var kusy: [Int: String] = [:]
+    mutating func pridej(_ kus: String, na k: String, poradi: Int?) {
+        if k != na { kusy = [:]; na = k }
+        kusy[poradi ?? kusy.count] = kus
+    }
+    mutating func smaz() { kusy = [:] }
+
+    private static func holy(_ t: String) -> String { String(t.filter { !$0.isWhitespace }) }
+    private func hotove(_ zpravy: [Zprava]) -> [String] {
+        let i = zpravy.lastIndex { $0.moje && ($0.id == na || $0.zpravaId == na) }
+        let ids = Set([na] + (i.map { [zpravy[$0].id, zpravy[$0].zpravaId].compactMap { $0 } } ?? []))
+        return zpravy.enumerated().filter { n, z in
+            guard !z.moje else { return false }
+            if let o = z.odpovedNa, ids.contains(o) { return true }
+            guard let i, n > i else { return false }
+            return z.odpovedNa == nil || zpravy[i].otazka != nil
+        }.map(\.element.text)
+    }
+    func text(_ zpravy: [Zprava]) -> String {
+        let k = kusy.keys.sorted().map { kusy[$0]! }, h = k.map(Self.holy)
+        var volne = hotove(zpravy).map { (text: Self.holy($0), useknuta: $0.count >= 8000 && $0.hasSuffix("…")) }.filter { !$0.text.isEmpty }
+        var zbylo: [String] = [], i = 0
+        while i < k.count {
+            var slozeno = "", nalez: (konec: Int, zprava: Int)?
+            for j in i..<k.count where !h[i].isEmpty {
+                slozeno += h[j]
+                if let z = volne.firstIndex(where: { $0.text == slozeno || ($0.useknuta && slozeno.hasPrefix($0.text.dropLast())) || (j == k.count - 1 && $0.text.hasPrefix(slozeno)) }) { nalez = (j, z) }
+            }
+            if let n = nalez { volne.remove(at: n.zprava); i = n.konec + 1 } else { zbylo.append(k[i]); i += 1 }
+        }
+        return zbylo.joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
