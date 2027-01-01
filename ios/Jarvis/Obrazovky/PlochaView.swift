@@ -416,3 +416,4 @@ private struct SlozkaPlochy: View {
     }
     private func uvnitr(_ w: CGFloat, _ h: CGFloat, _ o: CGFloat) -> Bool { CGRect(x: -o, y: -o, width: w + 2 * o, height: h + 2 * o).contains(bod) }
 }
+

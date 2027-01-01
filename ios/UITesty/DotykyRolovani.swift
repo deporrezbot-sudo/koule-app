@@ -15,10 +15,11 @@ final class DotykyRolovani: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.1)
         XCTAssert(nadpis.waitForExistence(timeout: 30), "plus neotevřel výběr"); Thread.sleep(forTimeInterval: 1.2)
     }
+    private var dotyk: [Int] = []
     private func radky() -> [String: CGFloat] {
         guard let s = try? app.snapshot() else { return [:] }
         var v: [String: CGFloat] = [:], fronta: [XCUIElementSnapshot] = [s]
-        while let x = fronta.popLast() { if x.label.hasPrefix("Přidat ") && x.label != "Přidat na plochu" || x.label == "Vrátit výchozí plochu" { v[x.label] = x.frame.minY }; fronta += x.children }
+        while let x = fronta.popLast() { if x.identifier.hasPrefix("dotyk:") { dotyk = x.identifier.split(separator: ":").dropFirst().compactMap { Int($0) } }; if x.label.hasPrefix("Přidat ") && x.label != "Přidat na plochu" || x.label == "Vrátit výchozí plochu" { v[x.label] = x.frame.minY }; fronta += x.children }
         return v
     }
     private func klid() -> [String: CGFloat] {
@@ -32,7 +33,7 @@ final class DotykyRolovani: XCTestCase {
     }
     private func tahy(_ zpusoby: [(String, TimeInterval, XCUIGestureVelocity)]) {
         otevri(); let okno = app.frame.height
-        var ted = klid(), dolu = true, spatne: [String] = [], n = 0
+        var ted = klid(), dolu = true, spatne: [String] = [], n = 0, nedorazilo = 0
         XCTAssertFalse(ted.isEmpty, "ve výběru nejsou řádky")
         for (jak, drz, rychlost) in zpusoby {
             for y in [0.36, 0.52, 0.68, 0.82] as [CGFloat] {
@@ -40,16 +41,25 @@ final class DotykyRolovani: XCTestCase {
                     if let k = ted["Vrátit výchozí plochu"], k < okno { dolu = false }
                     if let k = ted["Přidat widget Hodiny, malý"], k > okno * 0.1 { dolu = true }
                     let cil = dolu ? max(0.14, y - 0.24) : min(0.95, y + 0.24)
-                    tah(x, y, cil, drz, rychlost); let po = klid(); n += 1
-                    let d = posun(ted, po), ok = !po.isEmpty && (d.map { dolu ? $0 < -25 : $0 > 25 } ?? true)
-                    print("TAH \(n) \(jak) x\(x) y\(y) \(dolu ? "dolů" : "nahoru") \(d.map { String(Int($0)) } ?? "celá") \(ok ? "ok" : "NEPOSUNUL")")
+                    var po: [String: CGFloat] = [:], d: CGFloat?, ok = false
+                    while true {
+                        let pred = dotyk
+                        tah(x, y, cil, drz, rychlost); po = klid()
+                        d = posun(ted, po); ok = !po.isEmpty && (d.map { dolu ? $0 < -25 : $0 > 25 } ?? true)
+                        XCTAssertEqual(dotyk.count, 3, "chybí měření dotyků")
+                        let dorazil = pred.count == 3 && dotyk.count == 3 && dotyk[0] > pred[0] && dotyk[2] == pred[2] && CGFloat(dotyk[1]) > abs(cil - y) * okno * 0.6
+                        if ok || dorazil || nedorazilo >= 4 { break }
+                        nedorazilo += 1; print("NEDORAZIL \(jak) x\(x) y\(y) před \(pred) po \(dotyk)"); ted = klid()
+                    }
+                    n += 1
+                    print("TAH \(n) \(jak) x\(x) y\(y) \(dolu ? "dolů" : "nahoru") \(d.map { String(Int($0)) } ?? "celá") \(ok ? "ok" : "NEPOSUNUL") dotyk \(dotyk)")
                     if !ok { spatne.append("\(jak) x\(x) y\(y) \(dolu ? "dolů" : "nahoru")") }
                     if !nadpis.exists { spatne.append("zavřelo se: \(jak) x\(x) y\(y)"); vyber() }
                     ted = nadpis.exists ? klid() : [:]
                 }
             }
         }
-        print("TAHY \(n - spatne.count)/\(n)")
+        print("TAHY \(n - spatne.count)/\(n), nedorazilo \(nedorazilo)")
         XCTAssert(spatne.isEmpty, "neposunulo se \(spatne.count) z \(n): \(spatne.joined(separator: "; "))")
     }
     func test1Rychle() { tahy([("rychle", 0.02, .fast)]) }
