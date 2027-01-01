@@ -93,16 +93,15 @@ struct RadekHrace: View {
         HStack(spacing: 12) {
             HracKolecko(h: h, strana: 42)
             VStack(alignment: .leading, spacing: 3) {
-                Text(h.jmeno).font(.body.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(1)
+                Text(h.jmeno).font(.body.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(2).multilineTextAlignment(.leading)
                 HStack(spacing: 5) {
                     if let s = h.skupina { Stitek(s.nazev, barva: KadrBarvy.skupina(s)) }
                     if let p = h.post { Stitek(p.nazev) }
                     if h.chybiUdaje { Stitek("doplnit", barva: Barva.pozor) }
                     if !h.aktivni { Stitek("skončil") } else if !h.trenuje { Stitek("jen testy") }
                 }
-            }
-            Spacer(minLength: 0)
-            if let v = h.vek { Text("\(v) let").font(.subheadline).foregroundStyle(Barva.slabsi) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if let v = h.vek { Text("\(v) let").font(.subheadline).foregroundStyle(Barva.slabsi).fixedSize() }
             Sipka()
         }.padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
         .accessibilityElement(children: .combine)

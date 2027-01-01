@@ -15,18 +15,18 @@ struct StrankaUgc: Identifiable, Equatable {
         }
     }
     struct Radek: Identifiable, Equatable {
-        var c: Int, koncept: String, viral: Bool, stav: String?, kdy: Date?, vyslo: Bool, rucne: Bool, predloha: URL?, popisPredlohy: String?, vystup: String?, otazka: Int?
+        var c: Int, koncept: String, viral: Bool, stav: String?, kdy: Date?, vyslo: Bool, rucne: Bool, predloha: URL?, popisPredlohy: String?, vystup: String?, otazka: Int?, ceka: [String]?
         var id: Int { c }
         init?(_ j: J) {
             guard let n = j.i("c") else { return nil }
             c = n; koncept = j.s("koncept") ?? "Bez konceptu"; viral = j.s("skupina") == "viral"; stav = j.s("stav"); kdy = j.cas("datum"); vyslo = j.b("vyslo") ?? false; rucne = j.s("zdroj") == Soukrome.uzivatel
-            predloha = StrankaUgc.odkaz(j.o("predloha").s("url")); popisPredlohy = j.o("predloha").s("popis"); vystup = j.s("vystup"); otazka = j.i("otazka")
+            predloha = StrankaUgc.odkaz(j.o("predloha").s("url")); popisPredlohy = j.o("predloha").s("popis"); vystup = j.s("vystup"); otazka = j.i("otazka"); ceka = j.ma("ceka_na") ? j.texty("ceka_na") : nil
         }
-        var naTebe: Bool { !vyslo && (otazka != nil || stav == "ceka_" + Soukrome.uzivatel) }
+        var naTebe: Bool { !vyslo && (otazka != nil || stav == "ceka_" + Soukrome.uzivatel || ceka?.contains(Soukrome.uzivatel) == true) }
         var slovo: String {
             if vyslo { return "vyšlo" }
             if naTebe { return "čeká na tebe" }
-            switch stav { case "nezacato": return "nezačato"; case "vyrabi": return "vyrábí se"; case "ceka_" + Soukrome.prijemce: return "čeká na \(Soukrome.kdo)a"; case "schvaleno": return "schváleno, bez termínu"; case "naplanovano": return "naplánováno"; default: return "neznámé" }
+            switch stav { case "nezacato": return "nezačato"; case "vyrabi": return "vyrábí se"; case "ceka_" + Soukrome.prijemce: return "čeká na \(Soukrome.kdo)a"; case "schvaleno": return "schváleno, bez termínu"; case "naplanovano": return "naplánováno" + (ceka?.first.map { $0 == Soukrome.prijemce ? ", čeká na \(Soukrome.kdo)a" : $0 == "kontrola" ? ", čeká na kontrolu" : "" } ?? ""); default: return "neznámé" }
         }
     }
     struct Test: Equatable {
