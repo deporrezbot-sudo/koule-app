@@ -41,7 +41,26 @@ struct KOdeslani: Identifiable, Equatable, Codable {
     var stav: StavZpravy = .ceka
     var idServeru: String?
     var pokusu = 0
+    var pokyn: Int?
+    var pokynNazev: String?
+    var hotovo: Bool?
     var id: String { klic }
+
+    static let udelano = "Hotovo, udělal jsem to."
+    static func naPokyn(_ p: Pokyn, _ text: String, hotovo: Bool, klic: String, cas: Date) -> KOdeslani? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard hotovo || !t.isEmpty, t.count <= 8000 else { return nil }
+        var z = KOdeslani(klic: klic, text: t.isEmpty ? udelano : t, kontext: "jarvis", cas: cas)
+        z.pokyn = p.id; z.pokynNazev = p.nazev; z.hotovo = hotovo
+        return z
+    }
+    func cesta(umiPokyny: Bool) -> (cesta: String, text: String) {
+        guard let n = pokyn else { return ("api/jarvis/zprava", text) }
+        let udelal = hotovo ?? false
+        if umiPokyny { return ("api/pokyny/\(n)/odpoved", udelal && text == Self.udelano ? "" : text) }
+        let nazev = (pokynNazev ?? "").count > 120 ? (pokynNazev ?? "").prefix(120) + "…" : pokynNazev ?? ""
+        return ("api/jarvis/zprava", "K pokynu č. \(n)" + (nazev.isEmpty ? "" : " „\(nazev)“") + ": " + (udelal && text != Self.udelano ? Self.udelano + " " : "") + text)
+    }
 }
 
 enum Rozhovor {
@@ -96,7 +115,7 @@ enum Rozhovor {
     }
     static func znovu(_ z: KOdeslani, klic: String) -> KOdeslani {
         var n = z; n.stav = .ceka; n.pokusu = 0; n.idServeru = nil
-        if z.stav == .nejiste { n.klic = klic; n.nahrazuje = z.klic }
+        if z.stav == .nejiste, z.pokyn == nil { n.klic = klic; n.nahrazuje = z.klic }
         return n
     }
 }

@@ -70,11 +70,12 @@ jobs:
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           if [[ "$DIL" = dotyky* ]]; then   # skutečné dotyky, ne jen obrázky
-            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotykyP) T="2DruhaStranka 5PoPresunu 6PoZalozce";; dotykyH*|dotykyW*|dotykyU*) T="";; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
+            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotykyP) T="2DruhaStranka 5PoPresunu 6PoZalozce";; dotykyH*|dotykyW*|dotykyU*|dotykyO) T="";; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
             CO=""; for t in $T; do CO="$CO -only-testing:Dotyky/Dotyky/test$t"; done
             case "$DIL" in dotykyH1) H="1OtevreniZalozkyZavreni 2Dochazka";; dotykyH2) H="4TreninkZVetyAzNaLed";; dotykyH3) H="5Animace 6KartaHrace";; dotykyH4) H="3Dresy 9DvaTreninky";; dotykyH5) H="7VysledekTestu 8Beh";; *) H="";; esac
             case "$DIL" in dotykyW1) W="1Widgety 2Pocasi";; dotykyWh) W="1Widgety";; dotykyWp) W="2Pocasi";; dotykyWx) W="8Plus";; dotykyW0) W="0Rolovani";; dotykyW2) W="3Ikony 4PlnaStranka";; dotykyW3) W="5Slozka 6ZVic 7Mezi";; *) W="";; esac
             [ "$DIL" != dotykyU ] || CO="$CO -only-testing:Dotyky/DotykyUgc"
+            [ "$DIL" != dotykyO ] || CO="$CO -only-testing:Dotyky/DotykyPokyny"
             for t in $W; do CO="$CO -only-testing:Dotyky/DotykyPridani/test$t"; done
             for t in $H; do CO="$CO -only-testing:Dotyky/DotykyHokej/test$t"; done
             mkdir -p snimky; xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/dotyky.mp4 >/dev/null 2>&1 & N=$!
@@ -138,9 +139,9 @@ jobs:
             sudo -n chown -R "$(id -u)" snimky; echo "startu $N, zaseknutych $Z"; set -e
           fi
           case "$DIL" in   # tři díly běží najednou
-            oprava) VSE="widget jede chat nastaveni kalnova potvrzeni upravavidea premysli zastaveno ucty prace vic dnesuprava sdileni emka";;   # jen to, co se měnilo
+            oprava) VSE="pokyny pokyn pokyn2 pokyn3 chat";;   # jen to, co se měnilo
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
-            svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
+            svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 pokyn3 odlozene prubeh prubeh2";;
             nove) VSE="prehled domusvetla domudole domuvideo jede vypadek dnesvlastni dnesuprava vic osa hokej hokejpriprava hokejvyber hokejrazeni";;
             odkaz) VSE="plochaodkaz";;
             widgety) VSE="widgetyvelke widgetymale widgetybez plochaknihovna";;
@@ -152,8 +153,8 @@ jobs:
             start) VSE="dnesvlastni jede dnesvlastni domusvetla dnesvlastni";;   # naběhne pokaždé, nebo se zasekne?
             doba) VSE="emka widget prehled schvalit chat vic nastaveni kalnova prihlaseni sdileni potvrzeni kalendar ucty";;   # barevný den, pak noc
             velke|obri) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large
-              VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 odlozene prubeh prubeh2"
-              if [ "$DIL" = obri ]; then VSE="domusvetla hokej hokejpriprava ukol schvalit fronta potvrzeni prehled prace2 vic ucty hledani misto"; fi;;   # jen to, co se měnilo
+              VSE="prehled pracovnici souhrn vysledkycisla telefon obnova fronta mistnost videogalerie domenaklub dnesuprava dnesvlastni jede schvalit upravavidea videovratit vratit neposlano neposlanovic schvaleni potvrzeni vic hlas kalendar kaltyden kalnova chat prace prace2 nastaveni ucty oblasti hotove vystup vystupdlouhy ukol pokyny pokyn pokyn2 pokyn3 odlozene prubeh prubeh2"
+              if [ "$DIL" = obri ]; then VSE="domusvetla hokej hokejpriprava ukol schvalit fronta potvrzeni prehled prace2 vic ucty hledani misto pokyny pokyn3"; fi;;   # jen to, co se měnilo
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null

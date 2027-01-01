@@ -67,6 +67,7 @@ final class Velin: ObservableObject {
             }
         }
     }
+    @Published private var poslaneOdpovedi: [OdpovedPokynu] = [] { didSet { if poslaneOdpovedi != oldValue, let d = try? JSONEncoder().encode(poslaneOdpovedi) { Uloziste.uloz("pokyny-odpovedi", d) } } }
     @Published private(set) var pokynySePosunuly = false
     private var uklidPokynu: Task<Void, Never>?
     @Published var psatelni: Set<String> = []
@@ -255,7 +256,18 @@ final class Velin: ObservableObject {
     private func prevezmiPokyny(_ j: J) {
         let n = j.ma("pokyny") ? j.pole("pokyny").compactMap(Pokyn.init) : nil
         if n != pokyny { pokyny = n }
+        if let n { poslaneOdpovedi = OdpovedPokynu.uklid(poslaneOdpovedi, n) }
     }
+    func odpovezPokyn(_ p: Pokyn, _ text: String, hotovo: Bool) -> Bool {
+        guard let z = KOdeslani.naPokyn(p, text, hotovo: hotovo, klic: UUID().uuidString.lowercased(), cas: ted()) else {
+            if text.count > 8000 { hlaska = "Odpověď je moc dlouhá, zkrať ji prosím." }
+            return false
+        }
+        fronta.append(z)
+        Task { await odesli() }
+        return true
+    }
+    func odpovediNa(_ p: Pokyn) -> [OdpovedPokynu] { OdpovedPokynu.vse(p, poslaneOdpovedi, fronta) }
     var pokynyZive: Bool { spojeno && !pcSpi }
     var pokynyTed: Date { pokynyZive ? ted() : prehledKdy ?? ted() }
     func obnovOblasti() async { await napln(\.oblasti, "api/oblasti") { $0.pole("oblasti").compactMap(Oblast.init).sorted { ($0.poradi, $0.nazev) < ($1.poradi, $1.nazev) } } }
@@ -600,6 +612,7 @@ final class Velin: ObservableObject {
         rozhodnuti = Uloziste.nacti("rozhodnuti").flatMap { try? JSONDecoder().decode([Rozhodnuti].self, from: $0.data) } ?? []
         zadosti = Uloziste.nacti("zadosti").flatMap { try? JSONDecoder().decode([ZadostPredani].self, from: $0.data) } ?? []
         poznamky = Uloziste.nacti("poznamky").flatMap { try? JSONDecoder().decode([String: [PoznamkaVidea]].self, from: $0.data) } ?? [:]
+        poslaneOdpovedi = Uloziste.nacti("pokyny-odpovedi").flatMap { try? JSONDecoder().decode([OdpovedPokynu].self, from: $0.data) } ?? []
         guard let u = Uloziste.nacti("fronta"), var f = try? JSONDecoder().decode([KOdeslani].self, from: u.data) else { return }
         let znaKlic = Uloziste.nacti("api/prehled").map { J(data: $0.data).texty("umi").contains("klic") } ?? false
         if !znaKlic { for i in f.indices where f[i].stav == .ceka && f[i].pokusu > 0 { f[i].stav = .nejiste } }
@@ -689,7 +702,7 @@ final class Velin: ObservableObject {
     }
     func znovu(_ klic: String) {
         guard let i = fronta.firstIndex(where: { $0.klic == klic }), [.nejiste, .selhalo].contains(fronta[i].stav) else { return }
-        fronta[i] = Rozhovor.znovu(fronta[i], klic: UUID().uuidString.lowercased())
+        fronta[i] = Rozhovor.znovu(fronta[i], klic: fronta[i].pokyn == nil ? UUID().uuidString.lowercased() : klic)
         Task { await odesli() }
     }
     func znovu(_ z: Zprava, kontext: String) {
@@ -722,7 +735,9 @@ final class Velin: ObservableObject {
     private func odesliVse() async {
         let znaKlic = umi.contains("klic")
         while let z = fronta.first(where: { $0.stav == .ceka && ($0.kontext == "jarvis" || umi.contains("agent")) }) {
-            var telo: [String: Any] = ["text": z.text, "klic": z.klic]
+            let (cesta, text) = z.cesta(umiPokyny: umi.contains("pokyny-odpoved")), pokyn = cesta.hasPrefix("api/pokyny/")
+            var telo: [String: Any] = ["text": text, "klic": z.klic]
+            if pokyn { telo["hotovo"] = z.hotovo ?? false }
             if z.kontext.hasPrefix("oblast:") { telo["oblast"] = String(z.kontext.dropFirst(7)) }
             if z.kontext.hasPrefix("agent:") { telo["agent"] = String(z.kontext.dropFirst(6)) }
             if !z.prilohy.isEmpty { telo["prilohy"] = z.prilohy }
@@ -732,7 +747,13 @@ final class Velin: ObservableObject {
             defer { if posilaSe == z.klic { posilaSe = nil } }
             let v: Rozhovor.Vysledek
             do {
-                let j = try await posli("POST", "api/jarvis/zprava", telo)
+                let j = try await posli("POST", cesta, telo)
+                if let n = z.pokyn { poslaneOdpovedi.append(OdpovedPokynu(pokyn: n, klic: z.klic, text: z.hotovo == true && z.text == KOdeslani.udelano ? "" : z.text, hotovo: z.hotovo ?? false, cas: z.cas)) }
+                if pokyn {
+                    if let n = Pokyn(j.o("pokyn")), let i = pokyny?.firstIndex(where: { $0.id == n.id }) { pokyny?[i] = n }
+                    fronta.removeAll { $0.klic == z.klic }
+                    await chaty[z.kontext]?.obnov(); continue
+                }
                 if let i = j.s("id") { idZprav[z.klic] = i }
                 if let n = z.nahrazuje { chaty[z.kontext]?.zpravy.removeAll { $0.klic == n } }
                 v = .prijato(j.s("id") ?? "")
@@ -942,7 +963,7 @@ final class Velin: ObservableObject {
     func pripoj(_ s: Spojeni, stejny: Bool) {
         if let stare = spojeni { Task { _ = try? await stare.volej("POST", "api/odhlaseni", [:]) } }
         var f = frontaBezJistoty()
-        if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo } }
+        if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo }; for i in f.indices where f[i].pokyn != nil { f[i].text = f[i].cesta(umiPokyny: false).text; f[i].pokyn = nil } }
         var k = zapisy
         if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
         let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : [], pl = stejny ? plocha : nil
@@ -981,7 +1002,7 @@ final class Velin: ObservableObject {
         spojeni = nil; chaty = [:]; fronta = []; zapisy = []; idZprav = [:]
         kadr.vycisti()
         Uloziste.smazVse(nechat: nechat)
-        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
+        otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; poslaneOdpovedi = []; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); strankyUgc = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
         poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; hokejOtevren = false; koncepty = [:]; novyKoncept = nil

@@ -254,7 +254,7 @@ struct ChatView: View {
     }
 }
 
-private struct Kolecko: View {
+struct Kolecko: View {
     let znak: String, barva: Color
     @Environment(\.isEnabled) private var jde
     var body: some View {

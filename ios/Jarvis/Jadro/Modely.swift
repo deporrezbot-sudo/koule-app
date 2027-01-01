@@ -219,14 +219,31 @@ struct Prubeh: Identifiable, Equatable {
     }
 }
 
+struct OdpovedPokynu: Codable, Equatable {
+    var pokyn: Int, klic: String, text: String, hotovo: Bool, cas: Date?
+    var stav: StavZpravy = .odeslano
+    func cerstva(_ ted: Date) -> Bool { stav != .odeslano || (cas.map { ted.timeIntervalSince($0) < 600 } ?? false) }
+    static func vse(_ p: Pokyn, _ poslane: [OdpovedPokynu], _ fronta: [KOdeslani]) -> [OdpovedPokynu] {
+        var klice = Set(p.odpovedi.map(\.klic)), ven = p.odpovedi
+        let ceka = fronta.filter { $0.pokyn == p.id }.map { OdpovedPokynu(pokyn: p.id, klic: $0.klic, text: $0.hotovo == true && $0.text == KOdeslani.udelano ? "" : $0.text, hotovo: $0.hotovo ?? false, cas: $0.cas, stav: $0.stav) }
+        for o in ceka + poslane.filter({ $0.pokyn == p.id }) where klice.insert(o.klic).inserted { ven.append(o) }
+        return ven.enumerated().sorted { ($0.element.cas ?? .distantPast, $0.offset) < ($1.element.cas ?? .distantPast, $1.offset) }.map(\.element)
+    }
+    static func uklid(_ poslane: [OdpovedPokynu], _ pokyny: [Pokyn]) -> [OdpovedPokynu] {
+        poslane.filter { o in pokyny.first { $0.id == o.pokyn }.map { p in !p.odpovedi.contains { $0.klic == o.klic } } ?? false }
+    }
+}
+
 struct Pokyn: Identifiable, Equatable {
     struct Cast: Equatable { let id: String?; let text: String; let cas: Date?; let prilohy: Bool }
     struct Prace: Equatable { var text: String, pro: String, procent: Int?, proc: String?, hotovy: Bool }
     var id: Int, nazev: String, cas: Date?, stav: String, cekaOd: Date?, kdy: Date?, pripomenuto: Int, cekaNa: String?, kdo: [String], procent: Int?
     var zpravy: [Cast], odpoved: String?, odpovedCas: Date?, ukoly: [Prace]
+    var odpovedi: [OdpovedPokynu]
     private var po: Bool
     init?(_ j: J) {
         guard let i = j.i("id") else { return nil }
+        odpovedi = j.pole("odpovedi").map { OdpovedPokynu(pokyn: i, klic: $0.s("klic") ?? "", text: $0.s("text") ?? "", hotovo: $0.b("hotovo") ?? false, cas: $0.cas("cas")) }
         id = i; cas = j.cas("cas"); stav = j.s("stav") ?? ""; cekaOd = j.cas("ceka_od"); kdy = j.cas("kdy"); pripomenuto = j.i("pripomenuto") ?? 0
         cekaNa = j.s("ceka_na"); kdo = j.texty("kdo"); procent = j.i("procent"); odpoved = j.s("odpoved"); odpovedCas = j.cas("odpoved_cas"); po = j.b("po") ?? false
         zpravy = j.pole("zpravy").map { Cast(id: $0.s("id"), text: $0.s("text") ?? "", cas: $0.cas("cas"), prilohy: $0.b("prilohy") ?? false) }
@@ -243,6 +260,11 @@ struct Pokyn: Identifiable, Equatable {
         if let z = stejne.first(where: cislo) { return z.id }
         guard !t.isEmpty, let z = stejne.min(by: { rozdil($0) < rozdil($1) }), !presne || rozdil(z) < 180 else { return nil }
         return z.id
+    }
+    var coChce: String? {
+        guard stav == "na_tebe" else { return nil }
+        let t = (cekaNa ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "Jarvis čeká na tebe, ale nenapsal na co. Zeptej se ho tady." : t.prefix(1).uppercased() + t.dropFirst()
     }
     func dlouho(_ ted: Date) -> Bool { bezOdpovedi && (po || cekaOd.map { ted.timeIntervalSince($0) > 900 } ?? false) }
     func popis(_ ted: Date) -> String {
