@@ -237,7 +237,7 @@ struct OkoloVidea: View {
     }
 }
 
-private struct Platno: UIViewRepresentable {
+struct Platno: UIViewRepresentable {
     let hrac: AVPlayer
     final class Okno: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
     func makeUIView(context: Context) -> Okno { let o = Okno(); (o.layer as? AVPlayerLayer)?.videoGravity = .resizeAspect; (o.layer as? AVPlayerLayer)?.player = hrac; return o }

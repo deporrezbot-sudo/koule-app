@@ -47,17 +47,24 @@ struct VicView: View {
                     }.buttonStyle(Stisk()).padding(.horizontal, 16).padding(.top, 6)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                    ForEach(Vic.vse(v)) { x in
+                    ForEach(Vic.vse(v).filter { v.stareDnes || $0 == .nastaveni || !naDnes($0) }) { x in
                         NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
                             .contextMenu {
                                 if naDnes(x) { Label("Už je na Dnes", systemImage: "checkmark") }
                                 else { Button { v.pridejNaDnes("vic:" + x.rawValue); v.hlaska = "\(x.kratce) je na Dnes." } label: { Label("Přidat na Dnes", systemImage: "plus.square.on.square") } }
                             }
                     }
+                    if !v.stareDnes {
+                        ForEach(zbyleOblasti) { d in
+                            NavigationLink(value: d.klic) { DlazdiceDomu(d: d, upravuje: true).allowsHitTesting(false) }.buttonStyle(Stisk())
+                                .contextMenu { Button { v.pridejNaDnes(d.id); v.hlaska = "\(DilDnes.nazev(d.id, v)) je na Dnes." } label: { Label("Přidat na Dnes", systemImage: "plus.square.on.square") } }
+                        }
+                    }
                 }.padding(.horizontal, 16).padding(.top, 8)
                 Text("Podrž dlaždici a přidej ji na Dnes.").font(.footnote).foregroundStyle(Barva.slabsi).padding(.top, 14).padding(.bottom, 24)
             }
             .mekkyDole().background(Pozadi()).navigationTitle("Víc").toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
             .cile()
         }
         .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.vic.count)
@@ -68,11 +75,12 @@ struct VicView: View {
     private func cil() {
         switch v.cil { case .ukol?: cesty.vic = NavigationPath([Vic.prace]); case .penize?: cesty.vic = NavigationPath([Vic.ucty]); v.cil = nil; case .vystup?: cesty.vic = NavigationPath([Vic.oblasti]); case .souhrn(let k)?: v.souhrnKdy = k; cesty.vic = NavigationPath([Vic.souhrn]); v.cil = nil; default: break }
     }
-    private func naDnes(_ x: Vic) -> Bool { v.dnes.rozlozeni?.dily.contains { $0.id == "vic:" + x.rawValue } ?? false }
+    private func naDnes(_ x: Vic) -> Bool { v.dilyDnes.contains { $0.id == "vic:" + x.rawValue } }
+    private var zbyleOblasti: [Dil] { let ma = Set(v.dilyDnes.map(\.id)); return v.domeny.map { Dil(id: "domena:" + $0, velikost: .mala) }.filter { !ma.contains($0.id) } }
     private func dlazdice(_ x: Vic) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             NahledVic(x: x)
             VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
-        }.padding(15).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
+        }.padding(15).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
     }
 }

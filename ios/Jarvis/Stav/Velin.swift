@@ -269,11 +269,12 @@ final class Velin: ObservableObject {
         Task { await srovnejDnes() }
     }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
-    var dilyDnes: [Dil] { Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) }
+    @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
+    var dilyDnes: [Dil] { stareDnes ? Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) : Rozlozeni.domu(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy, hlavni: Soukrome.hlavni) }
     func pridejNaDnes(_ id: String, _ v: Velikost = .mala) {
-        var d = dnes.rozlozeni?.dily ?? Rozlozeni.vychozi(domeny)
+        var d = dnes.rozlozeni?.dily ?? (stareDnes ? Rozlozeni.vychozi(domeny) : Rozlozeni.vychoziDomu(domeny, hlavni: Soukrome.hlavni))
         guard !d.contains(where: { $0.id == id }) else { return }
-        d.append(Dil(id: id, velikost: v)); ulozDnes(Rozlozeni(dily: d, zname: Array(Set((dnes.rozlozeni?.zname ?? []) + domeny)).sorted()))
+        d.append(Dil(id: id, velikost: v)); ulozDnes(Rozlozeni(dily: d, zname: Array(Set((dnes.rozlozeni?.zname ?? (stareDnes ? [] : [Rozlozeni.znackaDomu])) + domeny)).sorted()))
     }
     func srovnejDnes() async {
         guard umi.contains("rozlozeni"), !dnesSrovnano || !dnes.odeslano, let j = try? await nacti("api/telefon/rozlozeni", uloz: false) else { return }
@@ -302,7 +303,7 @@ final class Velin: ObservableObject {
     @Published var vicNahoru = 0
     @Published var potvrzeno = 0
     @Published var poslednich = Zdroj<[Vystup]>()
-    var posledniVidea: [Vystup] { poslednich.data ?? [] }
+    var posledniVidea: [Vystup] { Array((poslednich.data ?? []).prefix(3)) }
     private var odesilaRozhodnuti = false
     var keSchvaleni: [Otazka] { Zasobnik.poradi(otazky, rozhodnuto: Set(rozhodnuti.map(\.otazka)), pozdeji: pozdeji) }
     var jdouVratit: [Rozhodnuti] { rozhodnuti.filter { $0.odejde > Date() } }
@@ -461,7 +462,7 @@ final class Velin: ObservableObject {
     private static func ctiZapisy() -> [ZapisKalendare] { Uloziste.nacti("kalendar-zapisy").flatMap { try? JSONDecoder().decode([ZapisKalendare].self, from: $0.data) } ?? [] }
 
     func obnovEmaily() async { await napln(\.emaily, "api/velin/email") { $0.pole("emaily").compactMap(CekajiciEmail.init).sorted { ($0.cekaOd ?? .distantFuture) < ($1.cekaOd ?? .distantFuture) } } }
-    func obnovPosledni() async { await napln(\.poslednich, "api/vystupy") { Array($0.pole("vystupy").compactMap(Vystup.init).filter { $0.druh == "video" && $0.nahled != nil }.prefix(3)) } }
+    func obnovPosledni() async { await napln(\.poslednich, "api/vystupy") { Array($0.pole("vystupy").compactMap(Vystup.init).filter { $0.druh == "video" && $0.nahled != nil }.prefix(60)) } }
     func obnovRutiny() async { await napln(\.rutiny, "api/velin/rutiny") { $0.pole("rutiny").compactMap(Rutina.init) } }
     func obnovUcty() async {
         guard penizeZive else { if umiZive { penize = Zdroj() }; if penize.data == nil { await obnovStareUcty() }; return }

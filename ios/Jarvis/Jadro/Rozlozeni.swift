@@ -30,6 +30,19 @@ struct Rozlozeni: Codable, Equatable {
         let chybi = problemy.filter { p in domeny.contains(p) && !d.contains { $0.id == "domena:" + p } }
         return chybi.map { Dil(id: "domena:" + $0, velikost: .mala) } + d
     }
+    static let znackaDomu = "domu:1", penize = Dil(id: "vic:ucty", velikost: .mala)
+    static func vychoziDomu(_ domeny: [String], hlavni: [[String]]) -> [Dil] {
+        func je(_ s: [String]) -> [Dil] { s.first(where: domeny.contains).map { [Dil(id: "domena:" + $0, velikost: .mala)] } ?? [] }
+        return zaklad + hlavni.prefix(4).flatMap(je) + [Dil(id: "vec:kalendar", velikost: .velka)] + hlavni.dropFirst(4).flatMap(je) + [penize]
+    }
+    static func domu(_ r: Rozlozeni?, domeny: [String], problemy: [String], hlavni: [[String]]) -> [Dil] {
+        if let r {
+            let d = kUkazani(r, domeny: domeny, problemy: problemy)
+            return r.zname.contains(znackaDomu) || d.contains { $0.id == penize.id } ? d : d + [penize]
+        }
+        let d = vychoziDomu(domeny, hlavni: hlavni), ma = Set(d.map(\.id))
+        return Array(d.prefix(1)) + problemy.filter { domeny.contains($0) && !ma.contains("domena:" + $0) }.map { Dil(id: "domena:" + $0, velikost: .mala) } + d.dropFirst()
+    }
     static func kUlozeni(_ d: [Dil], zacatek: [Dil], puvodni r: Rozlozeni?, domeny: [String]) -> Rozlozeni {
         var n = d
         if let r {

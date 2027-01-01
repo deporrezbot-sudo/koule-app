@@ -26,7 +26,7 @@ struct NahledVic: View {
                 let p = min(100, max(0, u.procent ?? 0))
                 VStack(spacing: 5) {
                     HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
-                    Capsule().fill(Barva.okraj).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: max(5, g.size.width * Double(p) / 100)) } }
+                    Cara(podil: Double(p) / 100, zive: zive)
                 }
             }
         }
@@ -88,7 +88,7 @@ struct NahledVic: View {
     }
 }
 
-private struct MaleVideo: View {
+struct MaleVideo: View {
     let x: Vystup
     @EnvironmentObject var v: Velin
     @State private var obraz: UIImage?
@@ -99,5 +99,23 @@ private struct MaleVideo: View {
                 guard obraz == nil, let n = x.nahled, let d = try? await v.spojeni?.volej("GET", n, nil), let u = UIImage(data: d) else { return }
                 obraz = await u.byPreparingThumbnail(ofSize: CGSize(width: 150, height: 150 * u.size.height / max(u.size.width, 1)))
             }
+    }
+}
+
+struct Cara: View {
+    let podil: Double
+    var zive = true
+    @Environment(\.accessibilityReduceMotion) private var bezPohybu
+    @State private var jede = false
+    var body: some View {
+        Capsule().fill(Barva.okraj).frame(height: 5).overlay(alignment: .leading) {
+            GeometryReader { g in
+                let w = max(5, g.size.width * min(1, max(0, podil)))
+                Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: w)
+                    .overlay(alignment: .leading) { if zive, !bezPohybu, w > 20 { LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26).offset(x: jede ? w : -26) } }
+                    .clipShape(Capsule()).animation(.easeOut(duration: 0.5), value: podil)
+            }
+        }
+        .onAppear { withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { jede = true } }
     }
 }

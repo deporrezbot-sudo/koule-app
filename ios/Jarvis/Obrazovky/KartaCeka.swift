@@ -1,6 +1,16 @@
 import SwiftUI
+import AVFoundation
 
 struct KartaCeka: View {
+    var akce = false
+    @EnvironmentObject var cesty: Cesty
+    @Environment(\.scenePhase) private var faze
+    @Environment(\.accessibilityReduceMotion) private var bezPohybu
+    @State private var film: FilmDomu?
+    @State private var uprava: SchvalitView.Uprava?
+    @State private var kPotvrzeni: Otazka?
+    @State private var posila = false
+    @State private var zamceno = true
     @EnvironmentObject var v: Velin
     @Environment(\.dynamicTypeSize) private var pismo
     @Environment(\.podrzeno) private var podrzeno
@@ -12,15 +22,83 @@ struct KartaCeka: View {
     var body: some View {
         VStack(spacing: 0) {
             if let o = veci.first {
-                Button { jdi(o) } label: { if o.vystupId != nil { velka(o) } else { slovem(o) } }.buttonStyle(Stisk())
+                Button { jdi(o) } label: { if akce, o.oVideu { sVideem(o) } else if o.vystupId != nil { velka(o) } else { slovem(o) } }.buttonStyle(Stisk())
                     .accessibilityElement(children: .ignore).accessibilityLabel("Čeká na tebe \(v.cekaNaTebe): \(nazev(o))").accessibilityAddTraits(.isButton)
+                    .overlay(alignment: .bottomTrailing) { if akce, o.oVideu, !pismo.isAccessibilitySize { tlacitkaVidea(o).frame(maxWidth: .infinity).padding(.leading, Self.sirkaVidea + 28).padding([.trailing, .bottom], 14) } }
+                if akce, !o.oVideu || pismo.isAccessibilitySize { rozhodnout(o).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 16) }
             }
             if veci.count > 1 { radek(veci[1]) }
             if zbytek > 0 { konec }
         }
         .sklo().clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).shadow(color: Barva.stin, radius: 12, y: 7)
         .animation(.snappy, value: veci.map(\.id))
-        .task(id: "\(veci.first?.vystupId ?? "")\(v.spojeno)") { await nacti(veci.first?.vystupId) }
+        .task(id: "\(veci.first?.vystupId ?? "")\(v.spojeno)") { await nacti(veci.first?.vystupId); await nactiFilm(veci.first) }
+        .task(id: veci.first) { zamceno = true; try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { zamceno = false } }
+        .onChange(of: smiHrat, initial: true) { _, s in if s { film?.hrac.play() } else { film?.hrac.pause() } }
+        .onDisappear { film?.hrac.pause() }.onAppear { if smiHrat { film?.hrac.play() } }
+        .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: {}).zakryt(list: true) }
+        .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
+        .onChange(of: v.zavriListy) { uprava = nil; kPotvrzeni = nil }
+    }
+    private var smiHrat: Bool { akce && v.zalozka == .dnes && cesty.dnes.isEmpty && !v.hlasOtevren && v.kPotvrzeni == nil && uprava == nil && kPotvrzeni == nil && faze == .active }
+    private func smi() -> Bool { if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return false }; return !zamceno && !posila }
+
+    private static let sirkaVidea: CGFloat = 148
+    private func sVideem(_ o: Otazka) -> some View {
+        (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))) {
+            Color(red: 0.09, green: 0.08, blue: 0.12)
+                .overlay { if let i = obraz?.obraz { Image(uiImage: i).resizable().scaledToFill().opacity(filmJe(o) ? 0.35 : 1) } }
+                .overlay { if filmJe(o), let f = film { Platno(hrac: f.hrac) } }
+                .overlay(alignment: .bottomTrailing) { Image(systemName: filmJe(o) ? "speaker.slash.fill" : "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).frame(width: 32, height: 32).background(.black.opacity(0.55), in: Circle()).padding(8) }
+                .frame(width: Self.sirkaVidea, height: Self.sirkaVidea * 16 / 9).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Čeká na tebe").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
+                Text(nazev(o)).font(.title3.weight(.bold)).foregroundStyle(Barva.text).lineLimit(4).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                Text([Cesky.jmeno(o.agent), film?.x.cas.map { Cas.stari($0, v.ted()) }].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2).multilineTextAlignment(.leading)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+    }
+    private func filmJe(_ o: Otazka) -> Bool { film != nil && film?.x.id == o.vystupId }
+    private func tlacitkaVidea(_ o: Otazka) -> some View {
+        VStack(spacing: 8) {
+            if filmJe(o) {
+                Button("Schválit") { schval(o) }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 46))
+                Button("Upravit") { if smi(), let f = film { uprava = SchvalitView.Uprava(o: o, x: f.x, cas: f.cas, md5: f.md5) } }.buttonStyle(Tlacitko(siroke: true, vyska: 46))
+            } else { Button("Otevřít video") { jdi(o) }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 46)) }
+        }.dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+    private func schval(_ o: Otazka) {
+        guard smi(), let f = film, f.x.id == o.vystupId, let volba = o.moznosti.first else { return }
+        zamceno = true
+        v.rozhodni(Rozhodnuti(otazka: o.id, vystup: f.x.id, popis: f.x.popis, volba: volba, md5: f.md5, schvaleno: true, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni)))
+    }
+    private func jdeTady(_ o: Otazka) -> Bool { !o.oKreditech && !o.vOkne && !o.oVideu && (1...3).contains(o.moznosti.count) && o.moznosti.allSatisfy { $0.count <= 28 } && celaOtazka(o) }
+    private func celaOtazka(_ o: Otazka) -> Bool { akce && !o.oKreditech && o.vystupId == nil && o.text.count <= 260 }
+    @ViewBuilder private func rozhodnout(_ o: Otazka) -> some View {
+        VStack(spacing: 8) {
+            if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading) }
+            if o.oVideu { tlacitkaVidea(o) }
+            else if o.oKreditech, o.kPodpisu != nil, v.smiKredity, !o.vyprsela(v.ted()) {
+                Moznosti {
+                    Button("Schválit…") { if smi() { kPotvrzeni = o } }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                    Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko(siroke: true))
+                }
+            } else if jdeTady(o) {
+                Moznosti { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { spust { await v.odpovez(o, m) } }.buttonStyle(Tlacitko(hlavni: m == o.moznosti.first, siroke: true)) } }
+            } else { Button("Otevřít a rozhodnout") { jdi(o) }.buttonStyle(Tlacitko(hlavni: true, siroke: true)) }
+        }.disabled(posila || !v.spojeno || v.otazkySePosunuly)
+    }
+    private func spust(_ p: @escaping () async -> Void) { guard smi() else { return }; posila = true; Task { await p(); posila = false } }
+    private func nactiFilm(_ o: Otazka?) async {
+        guard akce, !bezPohybu, v.spojeno, let o, o.oVideu, let id = o.vystupId else { film?.hrac.pause(); film = nil; return }
+        if film?.x.id == id { return }
+        film?.hrac.pause(); film = nil
+        guard let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false), let x = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }), x.souborPryc == nil,
+              let (u, cele) = try? await v.video(x) else { return }
+        let otisk = cele ? await Kino.md5(u) : x.md5
+        guard let f = await FilmDomu(x: x, soubor: u, md5: otisk), !Task.isCancelled, veci.first?.vystupId == id else { return }
+        withAnimation(.easeOut(duration: 0.25)) { film = f }
+        if smiHrat { f.hrac.play() }
     }
     private func jdi(_ o: Otazka?) {
         if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return }
@@ -49,13 +127,14 @@ struct KartaCeka: View {
             Text(o.castka != nil ? "Žádost o kredity" : "Čeká na tebe").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(Barva.text).lineLimit(4).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    if celaOtazka(o) { Text(Cesky.nelamat(o.text.replacingOccurrences(of: "**", with: ""))).font(o.text.count < 120 ? .title3.weight(.bold) : .body.weight(.semibold)).foregroundStyle(Barva.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
+                    else { Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(Barva.text).lineLimit(4).minimumScaleFactor(0.8).multilineTextAlignment(.leading) }
                     if let c = o.castka { Text("Nejvýš \(c)").font(.subheadline).foregroundStyle(Barva.slabsi) }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.naBarve).frame(width: 50, height: 50).background(Barva.hlavni, in: Circle())
+                if !akce { Image(systemName: "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.naBarve).frame(width: 50, height: 50).background(Barva.hlavni, in: Circle()) }
             }
-        }.padding(20).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }.padding(akce ? 16 : 20).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
     private func radek(_ o: Otazka) -> some View {
         Button { jdi(o) } label: {
@@ -98,5 +177,20 @@ struct KartaCeka: View {
         n.obraz = await i.byPreparingForDisplay() ?? i
         withAnimation(.easeOut(duration: 0.25)) { nacteno = n }
         Self.minule = n
+    }
+}
+
+@MainActor
+final class FilmDomu {
+    let x: Vystup, md5: String?, hrac: AVQueuePlayer
+    private let smycka: AVPlayerLooper
+    var cas: Double { let c = hrac.currentTime().seconds; return c.isFinite ? max(0, c) : 0 }
+    init?(x: Vystup, soubor: URL, md5: String?) async {
+        let a = AVURLAsset(url: soubor), k = AVMutableComposition()
+        guard let t = try? await a.loadTracks(withMediaType: .video).first, let d = try? await a.load(.duration), d.seconds > 0, let s = k.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+              (try? s.insertTimeRange(CMTimeRange(start: .zero, duration: d), of: t, at: .zero)) != nil else { return nil }
+        if let o = try? await t.load(.preferredTransform) { s.preferredTransform = o }
+        let h = AVQueuePlayer(); h.isMuted = true
+        self.x = x; self.md5 = md5; hrac = h; smycka = AVPlayerLooper(player: h, templateItem: AVPlayerItem(asset: k))
     }
 }

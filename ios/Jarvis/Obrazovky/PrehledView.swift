@@ -14,7 +14,7 @@ struct PrehledView: View {
     var body: some View {
         if let u = uprava {
             UpravaDnes(dily: Binding(get: { uprava ?? u }, set: { uprava = $0 }), sloupcu: sloupcu,
-                       hotovo: { let d = uprava ?? u; if d != zacatek { v.ulozDnes(Rozlozeni.kUlozeni(d, zacatek: zacatek, puvodni: v.dnes.rozlozeni, domeny: v.domeny)) }; withAnimation(.snappy) { uprava = nil } },
+                       hotovo: { let d = uprava ?? u; if d != zacatek { v.ulozDnes(Rozlozeni.kUlozeni(d, zacatek: zacatek, puvodni: v.dnes.rozlozeni, domeny: v.domeny + (v.stareDnes ? [] : [Rozlozeni.znackaDomu]))) }; withAnimation(.snappy) { uprava = nil } },
                        vychozi: { v.ulozDnes(nil); withAnimation(.snappy) { uprava = nil } },
                        zrus: { withAnimation(.snappy) { uprava = nil } })
                 .transition(.opacity).onChange(of: v.zavriListy) { uprava = nil }.task { await v.obnovPracovniky() }
@@ -28,7 +28,7 @@ struct PrehledView: View {
                         hlavicka
                         if let x = v.obnova { Karta { KartaObnovy(x: x) } }
                         ForEach(v.cekajiciTelefony) { t in Karta { KartaTelefonu(t: t) } }
-                        mozaika
+                        if v.stareDnes { mozaika } else { domu }
                         Button { zacniUpravu(nil) } label: { Label("Upravit", systemImage: "square.grid.2x2") }.buttonStyle(Textove()).font(.footnote).foregroundStyle(Barva.slabsi)
                     }
                     .padding(.horizontal, 16).padding(.bottom, 20)
@@ -44,8 +44,9 @@ struct PrehledView: View {
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
         .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
         .task(id: v.penizeZive) { await v.obnovUcty() }
+        .task { if !v.stareDnes || v.dilyDnes.contains(where: { $0.id == "vic:oblasti" }) { await v.obnovPosledni() } }
         .task { let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
-        .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: 1, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; try? await Task.sleep(for: .seconds(180)) } }
+        .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: v.stareDnes ? 1 : 10, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; try? await Task.sleep(for: .seconds(180)) } }
     }
     private func cil() {
         switch v.cil {
@@ -113,13 +114,23 @@ struct PrehledView: View {
         return c.isEmpty ? nil : c.joined(separator: " ")
     }
 
-    private var sloupcu: Int { pismo.isAccessibilitySize ? 2 : pismo > .xLarge ? 4 : 5 }
+    private var sloupcu: Int { !v.stareDnes ? (pismo.isAccessibilitySize ? 1 : 2) : pismo.isAccessibilitySize ? 2 : pismo > .xLarge ? 4 : 5 }
     private var mozaika: some View {
         VStack(spacing: 14) {
             ForEach(Rozlozeni.skupiny(v.dilyDnes.filter { DilDnes.jeCo($0, v) }, sloupcu: sloupcu)) { s in
                 if s.posuvna {
                     ScrollView(.horizontal, showsIndicators: false) { HStack(alignment: .top, spacing: 10) { ForEach(s.dily) { dil($0).frame(width: sirkaIkony) } }.padding(.horizontal, 16) }.padding(.horizontal, -16)
                 } else { Mozaika(sloupcu: sloupcu) { ForEach(s.dily) { d in dil(d).layoutValue(key: Mozaika.Sirka.self, value: d.velikost) } } }
+            }
+        }
+    }
+    private var domu: some View {
+        Mozaika(sloupcu: sloupcu, mezera: 12) {
+            ForEach(v.dilyDnes.filter { DlazdiceDomu.jeCo($0, v) }) { d in
+                DlazdiceDomu(d: d, otevri: { otevri(d) }, smi: { if podrzel { podrzel = false; return false }; return true })
+                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
+                    .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
+                    .layoutValue(key: Mozaika.Sirka.self, value: DlazdiceDomu.sirka(d))
             }
         }
     }
@@ -135,7 +146,8 @@ struct PrehledView: View {
     private func otevri(_ d: Dil) {
         if podrzel { podrzel = false; return }
         switch d.druh {
-        case "domena": cesty.dnes.append(d.klic)
+        case "domena":
+            if !v.stareDnes, DlazdiceDomu.agentni(d.klic), v.zdravi.data?.domeny.first(where: { $0.id == d.klic }).map({ v.stav($0) }) == .ok { cesty.dnes.append(Vic.prace) } else { cesty.dnes.append(d.klic) }
         case "vic": if let x = Vic(rawValue: d.klic) { cesty.dnes.append(x) }
         case "clovek": if v.domeny.contains("lide") { cesty.dnes.append("lide") } else { cesty.dnes.append(Vic.prace) }
         case "oblast": cesty.dnes.append(Slozka(id: d.klic))
@@ -161,6 +173,7 @@ struct UpravaDnes: View {
     @State private var velikost = Velikost.mala
     @State private var ptaSe = false
     @Environment(\.accessibilityReduceMotion) private var bezPohybu
+    @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -173,7 +186,7 @@ struct UpravaDnes: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) { Text("Uprav si Dnes").font(.largeTitle.weight(.bold)); Text("Podrž a přetáhni. Klepnutím vybereš velikost.").font(.subheadline).foregroundStyle(Barva.slabsi) }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 14)
                 Mozaika(sloupcu: sloupcu, mezera: 11) {
-                    ForEach(dily) { d in dil(d).layoutValue(key: Mozaika.Sirka.self, value: d.velikost) }
+                    ForEach(dily) { d in dil(d).layoutValue(key: Mozaika.Sirka.self, value: v.stareDnes ? d.velikost : DlazdiceDomu.sirka(d)) }
                 }.padding(.horizontal, 16).padding(.bottom, 20).animation(.snappy, value: dily)
             }
             pridat
@@ -196,10 +209,10 @@ struct UpravaDnes: View {
     }
     private func vyber(_ d: Dil) {
         tazeny = nil; vybrany = vybrany == d.id ? nil : d.id
-        if vybrany != nil { velikost = d.velikost }
+        if vybrany != nil { velikost = v.stareDnes ? d.velikost : DlazdiceDomu.sirka(d) }
     }
     private func vzhled(_ d: Dil) -> some View {
-        Group { if DilDnes.jeCo(d, v) { DilDnes(d: d) } else { Prazdny(d: d) } }
+        Group { if !v.stareDnes { if DlazdiceDomu.jeCo(d, v) { DlazdiceDomu(d: d, upravuje: true) } else { Prazdny(d: d, siroky: true) } } else if DilDnes.jeCo(d, v) { DilDnes(d: d) } else { Prazdny(d: d) } }
             .allowsHitTesting(false)
             .overlay { if vybrany == d.id { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2.5) } }
     }
@@ -213,11 +226,11 @@ struct UpravaDnes: View {
             HStack {
                 Text(vybrany.map { DilDnes.nazev($0, v) } ?? "Přidat").font(.title3.weight(.semibold)).lineLimit(1)
                 Spacer()
-                Picker("Velikost", selection: $velikost) { ForEach(Velikost.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented).frame(maxWidth: 230)
-                    .onChange(of: velikost) { _, n in if let i = dily.firstIndex(where: { $0.id == vybrany }) { dily[i].velikost = n } }
+                Picker("Velikost", selection: $velikost) { if v.stareDnes { ForEach(Velikost.allCases) { Text($0.nazev).tag($0) } } else { Text("Malá").tag(Velikost.mala); Text("Široká").tag(Velikost.velka) } }.pickerStyle(.segmented).frame(maxWidth: 230)
+                    .onChange(of: velikost) { _, n in if let i = dily.firstIndex(where: { $0.id == vybrany }), v.stareDnes || DlazdiceDomu.sirka(dily[i]) != n { dily[i].velikost = n } }
             }
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sloupcu > 4 ? 4 : sloupcu), spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: !v.stareDnes ? (pismo.isAccessibilitySize ? 2 : 4) : sloupcu > 4 ? 4 : sloupcu), spacing: 10) {
                     ForEach(nabidka, id: \.self) { id in
                         Button { withAnimation(.snappy) { dily.append(Dil(id: id, velikost: velikost)); vybrany = nil } } label: {
                             VStack(spacing: 6) { ObrazDilu(id: id, strana: 50); Text(DilDnes.nazev(id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
@@ -245,9 +258,10 @@ struct UpravaDnes: View {
 }
 private struct Prazdny: View {
     let d: Dil
+    var siroky = false
     @EnvironmentObject var v: Velin
     var body: some View {
-        HStack(spacing: 10) { ObrazDilu(id: d.id); if d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text("ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
+        HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text("ukáže se, až něco bude").font(.caption).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
             .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(22)
     }
 }
