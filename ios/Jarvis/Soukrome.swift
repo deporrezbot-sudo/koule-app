@@ -6,7 +6,7 @@ enum Soukrome {
     static let uzivatel = ""
     static let klicPro = ""
     static let klicPise = ""
-    static let prijemce = "", predat = "", kdo = "", komu = "", kam = "", zapisRozhodnuti = "zapis"
+    static let prijemce = "", predat = "", kdo = "", komu = "", kam = ""
     static let jmena: [String: String] = [:]
     static let znaky: [String: String] = [:]
     static let kratce: [String: String] = [:]

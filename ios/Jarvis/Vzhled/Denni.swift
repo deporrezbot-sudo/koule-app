@@ -14,6 +14,7 @@ final class Denni: ObservableObject {
         return .podle(Date(), v)
     }
     func srovnej() {
+        if Uloziste.zapnuto, let u = Klicenka.nacti("vzhled").flatMap(Doba.Volba.init), u != volba { volba = u; return }
         let n = Self.ted(volba)
         if n != doba { withAnimation(.easeInOut(duration: 0.6)) { doba = n }; OknoPotvrzeni.prebarvi() }
         hodiny?.cancel()

@@ -373,16 +373,14 @@ struct Vyuziti: Identifiable, Equatable {
 struct NastaveniPush: Equatable {
     var tichoOd = "22:00", tichoDo = "08:00", horiVNoci = false, vypnutoDo: Date?
     var souhrnRano: String?, souhrnVecer: String?, umiSouhrn = false
-    var penize: Bool?
     init() {}
     init(_ j: J) {
         tichoOd = j.s("ticho_od") ?? tichoOd; tichoDo = j.s("ticho_do") ?? tichoDo
         umiSouhrn = j.d["souhrn_rano"] != nil || j.d["souhrn_vecer"] != nil; souhrnRano = j.s("souhrn_rano"); souhrnVecer = j.s("souhrn_vecer")
-        penize = j.b("penize"); horiVNoci = j.b("hori_v_noci") ?? false; vypnutoDo = j.cas("vypnuto_do")
+        horiVNoci = j.b("hori_v_noci") ?? false; vypnutoDo = j.cas("vypnuto_do")
     }
     var telo: [String: Any] {
-        var s: [String: Any] = umiSouhrn ? ["souhrn_rano": souhrnRano ?? NSNull(), "souhrn_vecer": souhrnVecer ?? NSNull()] : [:]
-        if let penize { s["penize"] = penize }
+        let s: [String: Any] = umiSouhrn ? ["souhrn_rano": souhrnRano ?? NSNull(), "souhrn_vecer": souhrnVecer ?? NSNull()] : [:]
         return s.merging(["ticho_od": tichoOd, "ticho_do": tichoDo, "hori_v_noci": horiVNoci, "vypnuto_do": vypnutoDo.map { Cas.iso($0) as Any } ?? NSNull()]) { $1 }
     }
 }

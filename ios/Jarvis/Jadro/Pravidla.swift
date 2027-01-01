@@ -35,7 +35,6 @@ enum Cas {
         return "\(c.day ?? 0).\u{a0}\(c.month ?? 0)."
     }
     static func dnu(od: Date, do d: Date) -> Int { kalendar.dateComponents([.day], from: kalendar.startOfDay(for: od), to: kalendar.startOfDay(for: d)).day ?? 0 }
-    static func zkratkaDne(_ d: Date) -> String { ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"][kalendar.component(.weekday, from: d) - 1] }
     static let dny = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"]
     static func den(_ d: Date, _ ted: Date) -> String {
         switch dnu(od: ted, do: d) {
@@ -97,7 +96,7 @@ struct Souhrn: Equatable {
 }
 
 enum Odkaz: Equatable {
-    case prehled, penize, mluvit, schvalit, kalendar, souhrn(String), otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), video(String), prihlas(adresa: String, kod: String)
+    case prehled, mluvit, schvalit, kalendar, souhrn(String), otazka(Int), zprava(String), domena(String), ukol(Int), vystup(String), video(String), prihlas(adresa: String, kod: String)
 
     static func cti(_ u: URL) -> Odkaz? {
         guard u.scheme?.lowercased() == "jarvis" else { return nil }
@@ -109,7 +108,6 @@ enum Odkaz: Equatable {
         }
         if u.host == "hlas" { return .mluvit }
         if u.host == "schvalit" { return .schvalit }
-        if u.host == "penize" { return .penize }
         guard u.host == "vec" else { return nil }
         let c = u.pathComponents.filter { $0 != "/" }
         if c == ["kalendar"] { return .kalendar }

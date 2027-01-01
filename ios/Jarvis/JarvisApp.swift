@@ -50,7 +50,6 @@ struct Koren: View {
             .onChange(of: poslech.jede ? .vlni : v.stavM, initial: true) { _, p in Dychani.spolecne.nastav(\.pohyb, p) }
             .onChange(of: v.zalozka != .dnes && v.zalozka != .jarvis, initial: true) { _, j in Dychani.spolecne.nastav(\.jemne, j) }
             .onChange(of: v.zalozka == .schvalit && v.tmavaLista, initial: true) { _, h in Dychani.spolecne.nastav(\.video, h) }
-            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.6), trigger: v.potvrzeno)
             .statusBarHidden(!zamek.zamceno && v.zalozka == .schvalit && v.tmavaLista)
             .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }

@@ -98,7 +98,7 @@ struct ZiveM: View {
 }
 extension Velin {
     var stavM: Emko.Pohyb {
-        guard spojeno, !zastaveno, !pcSpi else { return .stoji }
+        guard spojeno, !zastaveno, !pcSpi, let k = prehledKdy, ted().timeIntervalSince(k) < 900 else { return .stoji }
         if souhrn.celkem == .chyba { return .hori }
         return jarvisPracuje ? .dycha : .klid
     }

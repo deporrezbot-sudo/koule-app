@@ -45,17 +45,6 @@ struct Udalost: Identifiable, Equatable {
     }
 }
 
-struct Dnesek: Equatable {
-    var pred: [Udalost], po: [Udalost], zitra: [Udalost]
-    init(_ u: [Udalost], ted: Date) {
-        let z = Cas.kalendar.date(byAdding: .day, value: 1, to: ted) ?? ted, dnes = u.filter { $0.patri(ted) }.sorted { ($0.od, $0.id) < ($1.od, $1.id) }
-        func bylo(_ x: Udalost) -> Bool { !x.celyDen && (x.probehla(ted) || x.vydani == .vyslo) }
-        pred = Array(dnes.filter(bylo).suffix(2)); let d = dnes.filter { !bylo($0) }; po = Array(d.prefix(6))
-        zitra = Array(u.filter { $0.patri(z) && !$0.patri(ted) }.sorted { ($0.od, $0.id) < ($1.od, $1.id) }.prefix(max(0, min(2, 5 - po.count))))
-    }
-    var prazdna: Bool { pred.isEmpty && po.isEmpty && zitra.isEmpty }
-}
-
 struct ZdrojKalendare: Equatable { var stav: String, veta: String? }
 
 struct ObsahKalendare: Equatable {

@@ -5,6 +5,7 @@ import CoreImage
 
 struct SchvalitView: View {
     @EnvironmentObject var v: Velin
+    @ObservedObject private var denni = Denni.spolecne
     @StateObject private var kino = Kino()
     @State private var naRade: Int?
     @State private var vystup: Vystup?
@@ -36,7 +37,7 @@ struct SchvalitView: View {
             if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
-        .environment(\.colorScheme, tmave ? .dark : Denni.spolecne.schema)
+        .environment(\.colorScheme, tmave ? .dark : denni.schema)
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { dal(po: u.o) }).zakryt(list: true) }
         .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)") { await kino.pripravit(veci, od: ted?.id, v) }
@@ -69,7 +70,7 @@ struct SchvalitView: View {
                         else {
                             ScrollView { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).padding(.horizontal, 16).padding(.top, zahlavi + 10).padding(.bottom, 90)
                                 Button("Později") { pozdeji(o) }.buttonStyle(Textove()).opacity(veci.count > 1 ? 1 : 0).disabled(veci.count < 2) }
-                                .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, Denni.spolecne.schema)
+                                .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, denni.schema)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical]).id(o.id)
@@ -106,7 +107,7 @@ struct SchvalitView: View {
                     Text(z.chyba ?? "").font(.footnote).foregroundStyle(Barva.slabsi)
                     HStack(spacing: 8) { Button("Zkusit znovu") { v.predej(z) }.buttonStyle(Tlacitko()); Button("Zahodit") { v.zadosti.removeAll { $0.vystup == z.vystup } }.buttonStyle(Tlacitko()) }
                 }
-            }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, Denni.spolecne.schema)
+            }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, denni.schema)
         }
     }
     @ViewBuilder private var prazdno: some View {
@@ -128,6 +129,7 @@ private struct Pohlti: View { var body: some View { Color.clear.contentShape(Rec
 
 struct PruhVraceni: View {
     let r: Rozhodnuti
+    @ObservedObject private var denni = Denni.spolecne
     @EnvironmentObject var v: Velin
     @State private var zbyva: CGFloat = 1
     var body: some View {
@@ -140,7 +142,7 @@ struct PruhVraceni: View {
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
         .background(alignment: .bottomLeading) { GeometryReader { g in Barva.akcent.frame(width: g.size.width * zbyva, height: 3).frame(maxHeight: .infinity, alignment: .bottom) } }
         .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).shadow(color: .black.opacity(0.25), radius: 14, y: 4)
-        .padding(.horizontal, 16).environment(\.colorScheme, Denni.spolecne.schema).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 16).environment(\.colorScheme, denni.schema).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear { withAnimation(.linear(duration: max(0, r.odejde.timeIntervalSinceNow))) { zbyva = 0 } }
         .sensoryFeedback(.success, trigger: r.klic)
     }
@@ -349,7 +351,7 @@ private struct StrankaVidea: View {
         guard jeNaRade, !zamceno, let f = film, let volba = o.moznosti.first else { return }
         konecPorovnani()
         let r = Rozhodnuti(otazka: o.id, vystup: id, popis: x?.popis ?? "", volba: volba, md5: f.md5, schvaleno: true, predat: predat, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni))
-        Odlet.pust(); dal(); v.rozhodni(r)
+        dal(); v.rozhodni(r)
     }
     private func porovnej() async {
         guard let n = x?.nahrazuje else { return }
@@ -460,7 +462,7 @@ private struct Mikrofon: View {
     let nahrava: Bool, sila: CGFloat, zacni: () -> Void, dost: () -> Void
     @GestureState private var drzi = false
     var body: some View {
-        Image(systemName: "mic.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(.white).frame(width: 78, height: 78)
+        Image(systemName: "mic.fill").font(.system(size: 30, weight: .semibold)).foregroundStyle(Barva.naBarve).frame(width: 78, height: 78)
             .background(nahrava ? Barva.chyba : Barva.akcent, in: Circle())
             .background { if nahrava { Circle().fill(Barva.chyba.opacity(0.25)).scaleEffect(1.1 + sila * 0.5) } }
             .gesture(DragGesture(minimumDistance: 0).updating($drzi) { _, d, _ in d = true })

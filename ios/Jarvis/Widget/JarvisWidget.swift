@@ -3,7 +3,7 @@ import WidgetKit
 
 @main
 struct JarvisWidgety: WidgetBundle {
-    var body: some Widget { NaPlochu(); NaZamek(); PrubehWidget() }
+    var body: some Widget { NaPlochu(); NaZamek() }
 }
 
 struct Zaznam: TimelineEntry {

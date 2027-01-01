@@ -46,12 +46,6 @@ struct Rozlozeni: Codable, Equatable {
         guard co != na, let a = d.firstIndex(where: { $0.id == co }), let b = d.firstIndex(where: { $0.id == na }) else { return d }
         var n = d; let x = n.remove(at: a); n.insert(x, at: b); return n
     }
-    struct Skupina: Identifiable, Equatable { var dily: [Dil], posuvna: Bool; var id: String { dily.first?.id ?? "" } }
-    static func skupiny(_ d: [Dil], sloupcu n: Int) -> [Skupina] {
-        var r: [[Dil]] = []
-        for x in d { if let p = r.last?.last, (p.velikost == .velka) == (x.velikost == .velka) { r[r.count - 1].append(x) } else { r.append([x]) } }
-        return r.map { Skupina(dily: $0, posuvna: $0.count > n && $0.allSatisfy { $0.velikost == .mala }) }
-    }
     static func radky(_ sirky: [Int], sloupcu n: Int) -> [[Int]] {
         var r: [[Int]] = [], volno = 0
         for (i, s) in sirky.enumerated() {
