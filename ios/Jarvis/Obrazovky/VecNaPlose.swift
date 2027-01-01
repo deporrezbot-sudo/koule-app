@@ -163,7 +163,7 @@ struct WidgetPlochy: View {
     private var vydani: some View {
         let u = Self.vydani(v), zle = Self.nevyslo(v), zna = v[kalendar: Mrizka.klic(v.ted())].data != nil
         return VStack(alignment: .leading, spacing: siroky ? 9 : 2) {
-            HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "! \(zle)").font(.system(size: 13, weight: .semibold)).foregroundStyle(Barva.chyba).lineLimit(1) } }
+            HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.system(size: 13, weight: .semibold)).foregroundStyle(Barva.chyba).lineLimit(1) } }
             if let x = u.first {
                 if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.system(size: 15, weight: .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.system(size: 15)).lineLimit(1); Spacer(minLength: 0) } } }
                 else {
@@ -206,7 +206,7 @@ struct WidgetPlochy: View {
     }
 
     private var dnes: some View {
-        let u = Array(DilDnes.udalosti(v).prefix(siroky ? 3 : 2)), vyhrada = DilDnes.vyhrady(v).first
+        let vse = DilDnes.udalosti(v), u = Array(vse.prefix(siroky ? 3 : 2)), vyhrada = DilDnes.vyhrady(v).first
         return VStack(alignment: .leading, spacing: siroky ? 8 : 7) {
             hlava(Cas.denDatum(v.ted()))
             ForEach(u) { x in
@@ -214,6 +214,7 @@ struct WidgetPlochy: View {
                 else { VStack(alignment: .leading, spacing: 1) { Text(Self.cas(x, v)).font(.system(size: 14, weight: .semibold)).monospacedDigit(); Text(x.titulek).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             if let t = vyhrada ?? (u.isEmpty ? "Dnes ani zítra už nic." : nil) { Text(t).font(.system(size: 13)).foregroundStyle(Barva.slabsi).lineLimit(u.isEmpty ? 3 : 1) }
+            else if vse.count > u.count { Text("a další \(vse.count - u.count)").font(.system(size: 13)).foregroundStyle(Barva.slabsi) }
             Spacer(minLength: 0)
         }
     }

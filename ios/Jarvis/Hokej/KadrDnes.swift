@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DnesNaLedeView: View {
     let trenink: Trenink?
+    let prepinac: PrepinacTreninku
     @EnvironmentObject var k: KadrStav
     @EnvironmentObject var v: Velin
     @State private var led: Trenink?
@@ -13,6 +14,7 @@ struct DnesNaLedeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let t = trenink {
+                    prepinac
                     karta(t)
                     DochazkaPrehled(t: t)
                     minule
@@ -25,7 +27,6 @@ struct DnesNaLedeView: View {
         .navigationTitle("Dnes")
         .refreshable { await v.obnovTreninky(); await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
         .task(id: (trenink?.id ?? "") + (v.spojeno ? "1" : "0")) { await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
-        .task(id: trenink?.id) { await v.obnovCviceni(); if let trenink, let p = plan(trenink) { await v.stahniSchemata(p) } }
         .sheet(item: $minuly) { MinulaDochazka(t: $0).zakryt(list: true) }
         .sheet(item: $priprava) { PripravaTreninku(t: $0.t, zacni: nil, zVety: $0.zVety).zakryt(list: true) }
         .fullScreenCover(item: $led) { t in NaLedeView(t: t, plan: plan(t) ?? PlanTreninku(), prubeh: rozjety(t) ?? PrubehTreninku(klic: t.klic, ted: v.ted()), kadr: k).zakryt() }
@@ -82,7 +83,6 @@ struct DnesNaLedeView: View {
 }
 
 struct DochazkaPrehled: View {
-    @State private var zahodit = false
     let t: Trenink
     var velke = false
     @EnvironmentObject var k: KadrStav
@@ -99,7 +99,7 @@ struct DochazkaPrehled: View {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Načítám docházku…").font(.footnote).foregroundStyle(Barva.slabsi) }
                 Kostra(kolik: 2)
             } else {
-                Nadpis("Kdo přijde")
+                HStack(alignment: .firstTextBaseline) { Nadpis("Kdo přijde"); stavKratce }
                 HStack(spacing: 8) {
                     Pocet(n: p.prijde, t: "přijde", barva: KadrBarvy.stav(.prijde))
                     Pocet(n: p.omluven, t: "omluven", barva: KadrBarvy.stav(.omluven))
@@ -108,17 +108,17 @@ struct DochazkaPrehled: View {
                 }
                 HStack(spacing: 14) {
                     ForEach(Post.allCases) { x in Label("\(p.pocet(x)) \(x.zkratka)", systemImage: x == .brankar ? "shield.lefthalf.filled" : x == .obrance ? "shield" : "bolt").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text).accessibilityLabel("\(x.mnozne) \(p.pocet(x))") }
-                    ForEach([Skupina.A, .B], id: \.self) { s in if let n = p.podleSkupiny[s], n > 0 { Stitek("\(s.zkratka) \(n)", barva: KadrBarvy.skupina(s)) } }
+                    ForEach([Skupina.A, .mezi, .B], id: \.self) { s in if let n = p.podleSkupiny[s], n > 0 { Stitek("\(s.zkratka) \(n)", barva: KadrBarvy.skupina(s)) } }
                     Spacer(minLength: 0)
-                }
-                Upozorneni(t: p.upozorneni())
-                stavOdeslani
+                }.frame(minHeight: 28)
                 if stav == .neznamo {
                     Label("Docházku ze serveru ještě neznám: kdo tu nic nemá, mohl být omluvený. Klepej po jednom.", systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Barva.pozor)
-                } else if p.nevi > 0 {
-                    Button("Ostatní přijdou (\(p.nevi))") { k.nastavVsem(.prijde, tym.filter { d.stavy[$0.id] == nil }.map(\.id), t) }.buttonStyle(Tlacitko(siroke: true))
+                } else {
+                    Button(p.nevi > 0 ? "Ostatní přijdou (\(p.nevi))" : "U všech je jasno") { k.nastavVsem(.prijde, tym.filter { d.stavy[$0.id] == nil }.map(\.id), t) }.buttonStyle(Tlacitko(siroke: true)).disabled(p.nevi == 0)
                 }
                 DochazkaMrizka(t: t, velke: velke)
+                Upozorneni(t: p.upozorneni())
+                StavOdeslani(t: t)
                 Poznamka("Klepnutím: přijde → omluven → nepřijde → neví se. Podržením vybereš rovnou. Důvod se nikam neukládá.")
                 uzavreni(d, p)
             }
@@ -132,11 +132,22 @@ struct DochazkaPrehled: View {
             Poznamka(p.nevi > 0 ? "Po uzavření se počítá do statistik. Ještě u \(Cesky.pocet(p.nevi, "hráče", "hráčů", "hráčů")) nevíš." : "Po uzavření se počítá do statistik.")
         }
     }
-    @ViewBuilder private var stavOdeslani: some View {
+    private var stavKratce: some View {
+        let n = k.cekaNaOdeslani(t), c = k.chybaOdeslani(t)
+        return Text(n == 0 ? " " : c == nil ? "Ukládám…" : c?.trvala == true ? "Server odmítl, viz dole" : "Neodesláno \(n)").font(.footnote.weight(.medium)).lineLimit(1).fixedSize()
+            .foregroundStyle(c == nil ? Barva.slabsi : c?.trvala == true ? Barva.chyba : Barva.pozor).accessibilityHidden(n == 0)
+    }
+}
+
+struct StavOdeslani: View {
+    let t: Trenink
+    @EnvironmentObject var k: KadrStav
+    @State private var zahodit = false
+    @ViewBuilder var body: some View {
         let n = k.cekaNaOdeslani(t)
         if n > 0, let c = k.chybaOdeslani(t), c.trvala {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Server docházku odmítl: \(c.text)", systemImage: "xmark.octagon.fill").font(.footnote.weight(.medium)).foregroundStyle(Barva.chyba)
+                Label("Server to odmítl: \(c.text)", systemImage: "xmark.octagon.fill").font(.footnote.weight(.medium)).foregroundStyle(Barva.chyba)
                 Moznosti {
                     Button("Zkusit znovu") { k.zkusOdeslat(t) }.buttonStyle(Tlacitko(siroke: true))
                     Button("Zahodit neodeslané (\(n))") { zahodit = true }.buttonStyle(Tlacitko(siroke: true))

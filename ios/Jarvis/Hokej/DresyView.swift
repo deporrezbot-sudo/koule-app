@@ -2,14 +2,17 @@ import SwiftUI
 
 struct DresyView: View {
     let trenink: Trenink?
+    let prepinac: PrepinacTreninku
     @EnvironmentObject var k: KadrStav
     @EnvironmentObject var v: Velin
     @AppStorage("hokejBarvy") private var ulozeneBarvy = BarvaDresu.vychozi.joined(separator: ",")
-    @State private var navrh: Navrh?
+    typealias Navrh = NavrhDresu
+    private var navrh: Navrh? { get { trenink.flatMap { k.navrh($0) } } nonmutating set { if let trenink { k.odloz(newValue, trenink) } } }
+    private enum Dotaz { case prepocitat(Rozdeleni.Zpusob), zahodit }
+    @State private var dotaz: Dotaz?
     @State private var vybrany: String?
     @State private var pocitam = false
     @State private var pravidlo = false
-    struct Navrh: Equatable { var dresy: [String: String], petky: [Petka], upozorneni: [String], zTelefonu: Bool }
 
     private var barvy: [String] { let b = ulozeneBarvy.split(separator: ",").map(String.init).filter { !$0.isEmpty }; return b.count >= 2 ? b : BarvaDresu.vychozi }
 
@@ -19,6 +22,7 @@ struct DresyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if let t = trenink {
+                    prepinac
                     if k.kadr.neumi { Prazdno(znak: "hourglass", text: "Server dresy zatím neumí") }
                     else if k.kadr.data == nil { if let c = k.kadr.chyba { ChybaZnovu(text: c) { await k.obnovKadr() } } else { Kostra(kolik: 4) } }
                     else { obsah(t) }
@@ -29,7 +33,12 @@ struct DresyView: View {
         }
         .mekkyDole().background(Pozadi())
         .navigationTitle("Dresy a pětky")
-        .onChange(of: trenink?.klic) { navrh = nil; vybrany = nil }
+        .onChange(of: trenink?.klic) { vybrany = nil }
+        .confirmationDialog("Pětky máš ručně upravené", isPresented: Binding(get: { dotaz != nil }, set: { if !$0 { dotaz = nil } }), titleVisibility: .visible) {
+            if let t = trenink, case .prepocitat(let z)? = dotaz { Button("Rozdělit znovu", role: .destructive) { Task { await rozdel(z, t) } } }
+            else { Button("Zahodit úpravy", role: .destructive) { navrh = nil; vybrany = nil } }
+            Button("Nechat, jak jsou", role: .cancel) {}
+        } message: { Text("Tvoje prohození by se ztratila.") }
         .toolbar { if navrh != nil, trenink != nil { ToolbarItem(placement: .topBarTrailing) { Button("Uložit") { ulozNavrh() }.fontWeight(.semibold) } } }
         .sheet(isPresented: $pravidlo) { PravidloDresuView().zakryt(list: true) }
         .refreshable { await nacti() }
@@ -53,8 +62,8 @@ struct DresyView: View {
                     vyberBarev
                 }
                 Moznosti {
-                    Button { Task { await rozdel(.jakoVzdy, t) } } label: { Label("Jako vždy", systemImage: "person.2.badge.gearshape") }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
-                    Button { Task { await rozdel(.nahodne, t) } } label: { Label("Náhodně", systemImage: "shuffle") }.buttonStyle(Tlacitko(siroke: true))
+                    Button { zkusRozdelit(.jakoVzdy, t) } label: { Label("Jako vždy", systemImage: "person.2.badge.gearshape") }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                    Button { zkusRozdelit(.nahodne, t) } label: { Label("Náhodně", systemImage: "shuffle") }.buttonStyle(Tlacitko(siroke: true))
                 }.disabled(pritomni.isEmpty || pocitam)
                 if pocitam { HStack { ProgressView(); Text("Rozděluju…").font(.footnote).foregroundStyle(Barva.slabsi) } }
                 if pritomni.isEmpty { Text("Nikdo zatím nemá „přijde“. Docházku zadáš v záložce Dnes.").font(.footnote).foregroundStyle(Barva.slabsi) }
@@ -62,13 +71,14 @@ struct DresyView: View {
         }
         if let n = navrh {
             HStack(spacing: 8) {
-                Label(n.zTelefonu ? "Návrh z telefonu (bez signálu), neuloženo" : "Návrh, zatím neuložený", systemImage: "pencil.circle").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor)
+                Label(n.zTelefonu ? "Návrh spočítaný v telefonu, neuložený" : "Návrh, zatím neuložený", systemImage: "pencil.circle").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor)
                 Spacer(minLength: 0)
-                Button("Zahodit") { navrh = nil; vybrany = nil }.font(.subheadline.weight(.medium))
+                Button("Zahodit") { if n.rucne { dotaz = .zahodit } else { navrh = nil; vybrany = nil } }.font(.subheadline.weight(.medium))
             }
             Upozorneni(t: n.upozorneni)
             Button("Uložit rozdělení") { ulozNavrh() }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
-        } else if !dresy.isEmpty {
+        } else { StavOdeslani(t: t) }
+        if !dresy.isEmpty {
             let zmena = zmenaDochazky(pritomni, dresy)
             if zmena.prisli > 0 || zmena.odesli > 0 {
                 Karta {
@@ -77,12 +87,12 @@ struct DresyView: View {
                         Text([zmena.prisli > 0 ? "+\(zmena.prisli) bez dresu" : nil, zmena.odesli > 0 ? "−\(zmena.odesli) už nepřijde" : nil].compactMap { $0 }.joined(separator: ", ")).font(.footnote).foregroundStyle(Barva.slabsi)
                         Button("Doplnit a odebrat") {
                             let x = Rozdeleni.doplnit(pritomni, barvy: barvy, dresy: dresy, petky: petky)
-                            navrh = Navrh(dresy: x.dresy, petky: x.petky, upozorneni: Rozdeleni.upozorneni(x.dresy, pritomni, barvy), zTelefonu: false)
+                            navrh = Navrh(dresy: x.dresy, petky: x.petky, upozorneni: Rozdeleni.upozorneni(x.dresy, pritomni, barvy), zTelefonu: false, rucne: navrh?.rucne ?? false)
                         }.buttonStyle(Tlacitko(siroke: true))
                     }
                 }
             }
-            Upozorneni(t: Rozdeleni.upozorneni(dresy, pritomni, barvy))
+            if navrh == nil { Upozorneni(t: Rozdeleni.upozorneni(dresy, pritomni, barvy)) }
         }
         if dresy.isEmpty, navrh == nil {
             if !pritomni.isEmpty { Prazdno(znak: "tshirt", text: "Dresy zatím nerozdělené", pod: "Klepni na „Jako vždy“ nebo „Náhodně“.") }
@@ -139,13 +149,13 @@ struct DresyView: View {
                 HStack(spacing: 10) {
                     Circle().fill(KadrBarvy.dres(b)).frame(width: 22, height: 22)
                     Text(BarvaDresu.nazev(b)).font(.title3.weight(.bold)).foregroundStyle(Barva.text)
-                    Text("\(v.count)").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(Barva.slabsi)
+                    Text("\(v.count)").font(.title3.weight(.bold)).monospacedDigit().foregroundStyle(Barva.text)
                     Spacer(minLength: 0)
-                    Text(Post.allCases.map { p in "\(v.filter { $0.post == p }.count)\(p.zkratka)" }.joined(separator: " ")).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi)
-                    let a = v.filter { $0.skupina == .A }.count, bb = v.filter { $0.skupina == .B }.count
-                    if a + bb > 0 { Text("A\(a) B\(bb)").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi) }
+                    Text(Post.allCases.map { p in "\(v.filter { $0.post == p }.count)\(p.zkratka)" }.joined(separator: " ")).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.text)
+                    let s = [Skupina.A, .mezi, .B].map { x in (x.zkratka, v.filter { $0.skupina == x }.count) }.filter { $0.1 > 0 }
+                    if !s.isEmpty { Text(s.map { "\($0.0)\($0.1)" }.joined(separator: " ")).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.text) }
                 }.padding(.top, 10).contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(vybrany == nil)
+            }.buttonStyle(.plain)
             .dropDestination(for: String.self) { ids, _ in guard let x = ids.first else { return false }; presun(x, b, t); return true }
             ForEach(petky) { p in
                 VStack(alignment: .leading, spacing: 8) {
@@ -189,6 +199,7 @@ struct DresyView: View {
         .accessibilityHint(je ? "Vybraný. Klepni na jiného hráče pro prohození." : "Klepnutím vybereš k prohození")
     }
 
+    private func zkusRozdelit(_ z: Rozdeleni.Zpusob, _ t: Trenink) { if navrh?.rucne == true { dotaz = .prepocitat(z) } else { Task { await rozdel(z, t) } } }
     private func rozdel(_ z: Rozdeleni.Zpusob, _ t: Trenink) async {
         pocitam = true; vybrany = nil
         let r = await k.rozdel(z, t, barvy: barvy)
@@ -209,14 +220,14 @@ struct DresyView: View {
         var n = aktualni(t)
         Rozdeleni.prohod(a, b, dresy: &n.dresy, petky: &n.petky)
         n.upozorneni = Rozdeleni.upozorneni(n.dresy, k.dochazka(t).pritomni(k.hraci), barvy)
-        navrh = n; vybrany = nil
+        n.rucne = true; navrh = n; vybrany = nil
     }
     private func presun(_ id: String, _ b: String, _ t: Trenink) {
         var n = aktualni(t)
         guard n.dresy[id] != b else { vybrany = nil; return }
         Rozdeleni.presun(id, do: b, dresy: &n.dresy, petky: &n.petky)
         n.upozorneni = Rozdeleni.upozorneni(n.dresy, k.dochazka(t).pritomni(k.hraci), barvy)
-        navrh = n; vybrany = nil
+        n.rucne = true; navrh = n; vybrany = nil
     }
     private func ulozNavrh() {
         guard let t = trenink, let n = navrh else { return }

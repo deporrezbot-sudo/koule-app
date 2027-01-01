@@ -21,7 +21,7 @@ struct KadrView: View {
                 else if let d = k.kadr.data {
                     if d.isEmpty {
                         VStack(spacing: 12) {
-                            Prazdno(znak: "person.3", text: "Zatím žádní hráči", pod: "Přidej prvního hráče, nebo zkontroluj soupisku v Second Brainu.")
+                            Prazdno(znak: "person.3", text: "Zatím žádní hráči", pod: "Přidej prvního hráče, nebo zkus soupisku načíst znovu tažením dolů.")
                             Button("Přidat hráče") { novy = true }.buttonStyle(Tlacitko(hlavni: true))
                         }.frame(maxWidth: .infinity)
                     } else { obsah }
@@ -141,7 +141,6 @@ struct KartaHraceView: View {
                     Text(h.jmeno).font(.title2.weight(.bold)).foregroundStyle(Barva.text)
                     Text([h.post?.nazev ?? "post nevyplněný", h.skupina?.nazev ?? "skupina nevyplněná", h.vek.map { "\($0) let" }].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Barva.slabsi)
                     HStack(spacing: 5) {
-                        if let c = h.cislo { Stitek("#\(c)") }
                         if !h.aktivni { Stitek("skončil") } else if !h.trenuje { Stitek("jen testy") }
                         if h.chybiUdaje { Stitek("doplnit údaje", barva: Barva.pozor) }
                     }
@@ -232,6 +231,7 @@ struct UpravaHrace: View {
     @State private var ukladam = false
     @State private var chyba: String?
     @State private var nacteno = false
+    @State private var zahodit = false
     private var jdeUlozit: Bool { !h.jmeno.trimmingCharacters(in: .whitespaces).isEmpty && !ukladam && (cislo.isEmpty || Int(cislo).map { (0...99).contains($0) } == true) }
     var body: some View {
         NavigationStack {
@@ -256,13 +256,15 @@ struct UpravaHrace: View {
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle(puvodni == nil ? "Nový hráč" : "Upravit hráče").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { zavri() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { if zmeneno { zahodit = true } else { zavri() } } }
                 ToolbarItem(placement: .confirmationAction) { if ukladam { ProgressView() } else { Button("Uložit") { Task { await uloz() } }.disabled(!jdeUlozit) } }
             }
             .onAppear { guard !nacteno else { return }; nacteno = true; if let puvodni { h = puvodni; cislo = puvodni.cislo.map(String.init) ?? ""; vek = puvodni.vek.map(String.init) ?? "" } }
         }
-        .interactiveDismissDisabled(ukladam)
+        .interactiveDismissDisabled(ukladam || zmeneno)
+        .confirmationDialog("Změny nejsou uložené", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit změny", role: .destructive) { zavri() }; Button("Pokračovat v úpravách", role: .cancel) {} }
     }
+    private var zmeneno: Bool { nacteno && (h != (puvodni ?? Hrac(id: "", jmeno: "", post: nil, skupina: nil)) || cislo != (puvodni?.cislo.map(String.init) ?? "") || vek != (puvodni?.vek.map(String.init) ?? "")) }
     private func uloz() async {
         ukladam = true; chyba = nil
         var n = h

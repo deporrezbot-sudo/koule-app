@@ -97,6 +97,14 @@ struct Trenink: Identifiable, Equatable {
     var minut: Int? { guard let od, let k = self.do else { return nil }; let m = Int(k.timeIntervalSince(od) / 60); return m > 0 ? m : nil }
     func probehl(_ ted: Date) -> Bool { (od == nil ? Cas.kalendar.date(byAdding: .day, value: 1, to: Cas.cti(datum) ?? kdy) ?? kdy : self.do ?? kdy) < ted }
     init(datum: String, druh: Druh) { self.datum = datum; self.druh = druh; neovereno = false; vKalendari = false; pripraveno = false }
+    static func naRade(_ vse: [Trenink], jede: String?, vybrany: Trenink?, _ ted: Date) -> (trenink: Trenink?, nabidka: [Trenink]) {
+        let v = vse.filter { $0.druh != .zapas }.sorted { $0.kdy < $1.kdy }, zbyva = v.filter { !$0.probehl(ted) }
+        let bezi = jede.flatMap { k in zbyva.first { $0.klic == k } ?? v.last { $0.klic == k } }
+        let vychozi = bezi.map { b in b.probehl(ted) ? zbyva.first { $0.datum == b.datum } ?? b : b } ?? zbyva.first
+        guard let vychozi else { return (nil, []) }
+        let den = zbyva.filter { $0.datum == vychozi.datum }, n = den.isEmpty ? [vychozi] : den
+        return (vybrany.flatMap { x in n.first { $0.id == x.id } ?? n.first { $0.klic == x.klic } } ?? vychozi, n)
+    }
     var klic: String { datum + "-" + druh.rawValue }
     func prijal(_ p: PlanTreninku, od verze: String?) -> Bool { self.verze != verze && plan.map(p.ulozeneJako) == true }
     func najdi(_ v: [Trenink]) -> Int? {

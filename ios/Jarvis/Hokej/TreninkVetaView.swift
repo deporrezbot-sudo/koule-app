@@ -6,7 +6,7 @@ struct TreninkVetaView: View {
     let hotovo: (PlanTreninku) -> Void
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
-    @State private var text = Uloziste.nacti("hokej-veta").flatMap { String(data: $0.data, encoding: .utf8) } ?? ""
+    @State private var text = ""
     @State private var neodkladat = false
     @State private var vysledek = TreninkVeta.Vysledek(delka: 60)
     @State private var rucniDelka: Int?
@@ -18,6 +18,8 @@ struct TreninkVetaView: View {
     @FocusState private var upresnuje: Bool
 
     private var zKalendare: Int? { t.minut.flatMap { (5...240).contains($0) ? $0 : nil } }
+    private var klicVety: String { "hokej-veta-" + t.klic }
+    private var sucha: Bool { t.druh == .sucha }
     private var prazdne: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -30,7 +32,7 @@ struct TreninkVetaView: View {
                     else if vysledek.cviky.isEmpty { Prazdno(znak: "text.magnifyingglass", text: "Nenašel jsem žádné cvičení", pod: "Napiš, co se bude dělat, třeba „rozbruslení, 2 na 1, hra na malý“.") }
                     else { rozlozeno }
                     if let chyba { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor) }
-                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 120)
+                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
             .background(Pozadi()).foregroundStyle(Barva.text).scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) { if !vysledek.cviky.isEmpty, !veta, !upresnuje { dole } }
@@ -42,6 +44,7 @@ struct TreninkVetaView: View {
         }
         .interactiveDismissDisabled(jarvis != nil)
         .onAppear {
+            if prazdne { text = Uloziste.nacti(klicVety).flatMap { String(data: $0.data, encoding: .utf8) } ?? "" }
             rozloz(); if prazdne { veta = true }
         }
         .task(id: text) { try? await Task.sleep(for: .milliseconds(250)); if !Task.isCancelled { rozloz(); odloz() } }
@@ -53,14 +56,14 @@ struct TreninkVetaView: View {
     private var hlavicka: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text([t.druh.nazev, Cas.datum(t.kdy), t.od.map { Cas.hodiny($0) }].compactMap { $0 }.joined(separator: ", ")).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
-                Text("Led \(vysledek.delka) min").font(.title3.weight(.semibold)).monospacedDigit()
+                Text([Cas.datum(t.kdy), t.od.map { Cas.hodiny($0) }].compactMap { $0 }.joined(separator: ", ")).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
+                Text("\(vysledek.delka) minut \(sucha ? "suchá" : "na ledě")").font(.title3.weight(.semibold)).monospacedDigit()
                 Text(puvodDelky).font(.footnote).foregroundStyle(Barva.slabsi)
             }
             Spacer()
             HStack(spacing: 6) {
-                krok("minus") { zmenDelku(-5) }.accessibilityLabel("Kratší led o 5 minut")
-                krok("plus") { zmenDelku(5) }.accessibilityLabel("Delší led o 5 minut")
+                krok("minus") { zmenDelku(-5) }.accessibilityLabel("Kratší trénink o 5 minut")
+                krok("plus") { zmenDelku(5) }.accessibilityLabel("Delší trénink o 5 minut")
             }
         }
     }
@@ -77,7 +80,7 @@ struct TreninkVetaView: View {
     private static let ukazky = ["Začnem bruslením přes kužely, pak 2 na 1, na konec hra na malý", "Rozbruslení, přihrávky ve dvojicích, střelba z první, na konec zápas", "Rozbruslení dokola, pak stanoviště: přihrávky, střelba, slalom s pukem, na konec hra 3 na 3"]
     private var priklady: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Piš, jak mluvíš: cvičení za sebou, čárkou nebo „pak“. Minuty říct nemusíš, rozdělí se podle délky ledu. Čemu nerozumím, na to se zeptám.").font(.subheadline).foregroundStyle(Barva.slabsi)
+            Text("Piš, jak mluvíš: cvičení za sebou, čárkou nebo „pak“. Minuty říct nemusíš, rozdělí se podle délky tréninku. Čemu nerozumím, na to se zeptám.").font(.subheadline).foregroundStyle(Barva.slabsi)
             ForEach(Self.ukazky, id: \.self) { u in
                 Button { text = u } label: { HStack(alignment: .top, spacing: 10) { Image(systemName: "text.quote").foregroundStyle(Barva.slabsi); Text(u).multilineTextAlignment(.leading); Spacer(minLength: 0) }.font(.subheadline).padding(14).frame(minHeight: 44).sklo(18) }.buttonStyle(Stisk())
             }
@@ -102,7 +105,7 @@ struct TreninkVetaView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(c.popis).font(.body.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     if c.nazev != nil, c.druh != .organizace, TreninkVeta.holy(c.popis) != TreninkVeta.holy(c.puvodni) { Text("„\(c.puvodni)“").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2) }
-                    let pod = [c.opakovani.isEmpty ? nil : c.opakovani, c.druh == .brankar ? "bez času ledu" : nil, c.pevneMinuty ? "minuty pevně" : nil].compactMap { $0 }
+                    let pod = [c.opakovani.isEmpty ? nil : c.opakovani, c.druh == .brankar ? "souběžně, bez minut" : nil, c.pevneMinuty ? "minuty pevně" : nil].compactMap { $0 }
                     if !pod.isEmpty { Text(pod.joined(separator: " · ")).font(.footnote).foregroundStyle(Barva.slabsi) }
                 }
                 Spacer(minLength: 4)
@@ -155,14 +158,14 @@ struct TreninkVetaView: View {
             }
             if !puvodni.radky.isEmpty { Text("Stávající řádky jdou v přípravě vrátit.").font(.caption).foregroundStyle(Barva.slabsi) }
         }
-        .padding(14).frame(maxWidth: .infinity).sklo(24).padding(.horizontal, 12).padding(.bottom, 6)
+        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6).frame(maxWidth: .infinity).pasDole()
     }
     private func krok(_ znak: String, _ co: @escaping () -> Void) -> some View {
         Button(action: co) { Image(systemName: znak).font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).background(Barva.plocha2, in: Circle()) }.buttonStyle(Stisk())
     }
 
 
-    private func odloz() { if !neodkladat, v.spojeni != nil { Uloziste.uloz("hokej-veta", Data(text.utf8)) } }
+    private func odloz() { if !neodkladat, v.spojeni != nil { Uloziste.uloz(klicVety, Data(text.utf8)) } }
 
     private func rozloz() {
         var n = TreninkVeta.rozloz(text, delka: zKalendare)

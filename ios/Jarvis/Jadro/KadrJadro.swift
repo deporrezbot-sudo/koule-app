@@ -419,10 +419,27 @@ struct PrehledTestu: Equatable {
         return x.sorted { test.vicLepsi == false ? $0.1 < $1.1 : $0.1 > $1.1 }.map { ($0.0, $0.1) }
     }
     static func cislo(_ x: Double, _ jednotka: String) -> String {
+        if jsouMinuty(jednotka) { let s = Int((abs(x) * 60).rounded()); return (x < 0 && s > 0 ? "−" : "") + "\(s / 60):" + String(format: "%02d", s % 60) }
         let f = NumberFormatter(); f.locale = Locale(identifier: "cs_CZ"); f.maximumFractionDigits = 2; f.minimumFractionDigits = 0
         return (f.string(from: NSNumber(value: x)) ?? "\(x)") + (jednotka.isEmpty ? "" : " " + jednotka)
     }
+    static func jsouMinuty(_ jednotka: String) -> Bool { ["min", "min.", "minuty", "minut", "m:ss", "min:s"].contains(jednotka.trimmingCharacters(in: .whitespaces).lowercased()) }
+    static func cti(_ t: String, _ jednotka: String) -> Double? {
+        guard jsouMinuty(jednotka) else { return cti(t) }
+        let d = t.split(separator: ":", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+        func cele(_ x: String) -> Int? { x.isEmpty ? 0 : x.allSatisfy { ("0"..."9").contains($0) } && x.count < 4 ? Int(x) : nil }
+        guard (1...2).contains(d.count), d.contains(where: { !$0.isEmpty }), let m = cele(d[0]), let s = d.count == 2 ? cele(d[1]) : 0, s < 60, m + s > 0 else { return nil }
+        return Double(m) + Double(s) / 60
+    }
+    static func casti(_ t: String) -> (min: String, sek: String) { let d = t.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init); return (d.first ?? "", d.count > 1 ? d[1] : "") }
+    static func spoj(_ min: String, _ sek: String) -> String { min.isEmpty && sek.isEmpty ? "" : sek.isEmpty ? min : min + ":" + sek }
     static func cti(_ t: String) -> Double? { Double(t.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil } }
+}
+
+struct NavrhDresu: Codable, Equatable {
+    var dresy: [String: String], petky: [Petka], upozorneni: [String], zTelefonu: Bool
+    var rucne = false
+    static func uklid(_ n: [String: NavrhDresu], od den: String) -> [String: NavrhDresu] { n.filter { $0.key.prefix(10) >= den } }
 }
 
 

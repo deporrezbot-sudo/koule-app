@@ -17,9 +17,9 @@ struct TreninkView: View {
                 if v.kalendarHokejeNejde { Text("Kalendář teď nejde přečíst, vidíš jen uložené tréninky.").font(.footnote).foregroundStyle(Barva.pozor) }
                 if let t = trenink.flatMap({ x in dalsi.first { $0.id == x.id } }) ?? dalsi.first {
                     hlavni(t)
-                    let druhy = t.probehl(v.ted()) ? dalsi.dropFirst().first { Cas.dnu(od: v.ted(), do: $0.kdy) == 0 } : nil
+                    let druhy = t.probehl(v.ted()) ? dalsi.first { $0.id != t.id && Cas.dnu(od: v.ted(), do: $0.kdy) == 0 } : dalsi.first { $0.id != t.id && rozjety($0) != nil }
                     if let druhy { hlavni(druhy) }
-                    let zbytek = dalsi.dropFirst().filter { $0.id != druhy?.id }
+                    let zbytek = dalsi.filter { $0.id != t.id && $0.id != druhy?.id }
                     if !zbytek.isEmpty { Nadpis("Další"); seznam(Array(zbytek.prefix(12))) }
                 } else if v.treninky.data != nil { Prazdno(znak: "calendar", text: "Nic v plánu", pod: "V nejbližších dvou měsících není žádný trénink.") }
                 else if let c = v.treninky.chyba { VStack(spacing: 12) { Prazdno(znak: "wifi.slash", text: "Tréninky nejdou načíst", pod: c); Button("Zkusit znovu") { Task { await v.obnovTreninky() } }.buttonStyle(Tlacitko()) }.frame(maxWidth: .infinity) }
@@ -34,7 +34,6 @@ struct TreninkView: View {
             await v.obnovTreninky()
             if v.pripravHned, !Task.isCancelled { v.pripravHned = false; if otevreny == nil, let t = dalsi.first(where: { jdePripravit($0) && !$0.pripraveno }) { otevreny = Otevreny(t: t, plan: nil, zVety: plan(t) == nil) } }
             await v.obnovCviceni()
-            if let t = dalsi.first, let p = plan(t) { await v.stahniSchemata(p); await v.stahniAnimace(p) }
         }
         .sheet(item: $otevreny) { PripravaTreninku(t: $0.t, zacni: $0.plan, zVety: $0.zVety).zakryt(list: true) }
         .fullScreenCover(item: $led) { x in NaLedeView(t: x.t, plan: x.plan ?? PlanTreninku(), prubeh: rozjety(x.t) ?? PrubehTreninku(klic: x.t.klic, ted: v.ted()), kadr: kadr).zakryt() }

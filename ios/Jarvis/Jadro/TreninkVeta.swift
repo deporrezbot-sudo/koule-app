@@ -66,7 +66,7 @@ enum TreninkVeta {
         var upozorneni: String? {
             let s = soucet
             if cviky.isEmpty { return nil }
-            if s > delka { return "Cvičení mají dohromady \(s) min, led je na \(delka) min." }
+            if s > delka { return "Cvičení mají dohromady \(s) min, trénink je na \(delka) min." }
             if s < delka { return "Nerozděleno \(delka - s) min z \(delka)." }
             return nil
         }

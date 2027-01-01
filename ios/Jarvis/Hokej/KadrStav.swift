@@ -11,6 +11,8 @@ final class KadrStav: ObservableObject {
     @Published private(set) var dochazkaKdy: [String: Date] = [:]
     @Published private(set) var fronta = FrontaDochazky()
     @Published private(set) var konceptyTestu: [String: KonceptTestu] = [:]
+    @Published private(set) var navrhy: [String: NavrhDresu] = [:]
+    var vybrany: String?
     @Published var pravidla = Zdroj<UlozenaPravidla>()
     @Published var testy = Zdroj<PrehledTestu>()
     private var cekani: [String: Task<Void, Never>] = [:]
@@ -33,18 +35,18 @@ final class KadrStav: ObservableObject {
     }
     func poSpojeni() { for k in fronta.kOdeslani { naplanuj(k, hned: true) } }
 
-    struct Odlozene { var fronta: FrontaDochazky, koncepty: [String: KonceptTestu] }
-    var odlozene: Odlozene { Odlozene(fronta: fronta.odlozena, koncepty: konceptyTestu) }
+    struct Odlozene { var fronta: FrontaDochazky, koncepty: [String: KonceptTestu], navrhy: [String: NavrhDresu] }
+    var odlozene: Odlozene { Odlozene(fronta: fronta.odlozena, koncepty: konceptyTestu, navrhy: navrhy) }
     func vycisti() {
         epocha += 1
         for t in cekani.values { t.cancel() }
         cekani = [:]; zapsano = [:]
         kadr = Zdroj(); karty = [:]; kartaChyba = [:]; dochazky = [:]; dochazkaChyba = [:]; dochazkaKdy = [:]
-        fronta = FrontaDochazky(); konceptyTestu = [:]; pravidla = Zdroj(); testy = Zdroj()
+        fronta = FrontaDochazky(); konceptyTestu = [:]; navrhy = [:]; pravidla = Zdroj(); testy = Zdroj()
     }
     func vrat(_ o: Odlozene) {
-        fronta = o.fronta; konceptyTestu = o.koncepty
-        ulozFrontu(); ulozKoncepty()
+        fronta = o.fronta; konceptyTestu = o.koncepty; navrhy = o.navrhy
+        ulozFrontu(); ulozKoncepty(); ulozNavrhy()
     }
 
     var hraci: [Hrac] { kadr.data ?? [] }
@@ -168,6 +170,13 @@ final class KadrStav: ObservableObject {
         }
     }
     private func ulozFrontu() { if let d = try? JSONEncoder().encode(fronta.zmeny) { Uloziste.uloz("hokej-dochazka-fronta", d) } }
+    func navrh(_ t: Trenink) -> NavrhDresu? { navrhy[klic(t)] }
+    func odloz(_ n: NavrhDresu?, _ t: Trenink) {
+        navrhy[klic(t)] = n
+        navrhy = NavrhDresu.uklid(navrhy, od: String(Cas.iso(ted().addingTimeInterval(-7 * 86400)).prefix(10)))
+        ulozNavrhy()
+    }
+    private func ulozNavrhy() { if let d = try? JSONEncoder().encode(navrhy) { Uloziste.uloz("hokej-dresy-navrhy", d) } }
     func uloz(_ k: KonceptTestu) {
         let novy = k.prazdny ? nil : k
         guard konceptyTestu[k.klic] != novy else { return }
@@ -179,6 +188,7 @@ final class KadrStav: ObservableObject {
     private func nactiZTelefonu() {
         if let u = Uloziste.nacti("hokej-dochazka-fronta"), let f = try? JSONDecoder().decode([String: ZmenyDochazky].self, from: u.data) { fronta = FrontaDochazky(f) }
         if let u = Uloziste.nacti("hokej-testy-koncept"), let f = try? JSONDecoder().decode([String: KonceptTestu].self, from: u.data) { konceptyTestu = f }
+        if let u = Uloziste.nacti("hokej-dresy-navrhy"), let f = try? JSONDecoder().decode([String: NavrhDresu].self, from: u.data) { navrhy = f }
         if kadr.data == nil, let u = Uloziste.nacti("hokej-kadr") { let j = J(data: u.data); kadr = Zdroj(data: j.pole("hraci").compactMap(Hrac.init), kdy: j.cas("data_z") ?? u.kdy) }
         if pravidla.data == nil, let u = Uloziste.nacti("hokej-pravidla") { let j = J(data: u.data); pravidla = Zdroj(data: UlozenaPravidla(pravidla: PravidlaDresu(j.o("pravidla")), text: j.s("text") ?? "", verze: j.s("verze")), kdy: u.kdy) }
         if testy.data == nil, let u = Uloziste.nacti("hokej-testy") { testy = Zdroj(data: PrehledTestu(J(data: u.data)), kdy: u.kdy) }
@@ -209,9 +219,12 @@ final class KadrStav: ObservableObject {
     }
     func rozdel(_ zpusob: Rozdeleni.Zpusob, _ t: Trenink, barvy: [String]) async -> (vysledek: Rozdeleni.Vysledek, zTelefonu: Bool) {
         let pritomni = dochazka(t).pritomni(hraci)
-        if let v, umiDresy {
+        if let v, umiDresy, spojeno {
             do {
-                let j = try await v.posli("POST", "api/velin/hokej/rozdel", ["zpusob": zpusob.rawValue, "pritomni": pritomni.map(\.id), "barvy": barvy, "datum": t.datum])
+                let dotaz = Task { try await v.posli("POST", "api/velin/hokej/rozdel", ["zpusob": zpusob.rawValue, "pritomni": pritomni.map(\.id), "barvy": barvy, "datum": t.datum]) }
+                let strop = Task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { dotaz.cancel() } }
+                defer { strop.cancel() }
+                let j = try await dotaz.value
                 let dresy = j.o("dresy").d.compactMapValues { ($0 as? String).map(BarvaDresu.normalni) }
                 let upoz = j.pole("upozorneni").compactMap { $0.s("text") }
                 return (Rozdeleni.Vysledek(dresy: dresy, petky: j.pole("petky").map(Petka.init).map { var p = $0; p.barva = p.barva.map(BarvaDresu.normalni); return p }, upozorneni: upoz.isEmpty ? Rozdeleni.upozorneni(dresy, pritomni, barvy) : upoz), false)
@@ -221,7 +234,7 @@ final class KadrStav: ObservableObject {
         return (Rozdeleni.vse(zpusob, pritomni: pritomni, barvy: barvy, pravidla: pravidla.data?.pravidla, minule: minuleDresy(t), nahoda: &g), true)
     }
 
-    var dnesniDochazka: Dochazka? { let dnes = String(Cas.iso(ted()).prefix(10)); return dochazky.values.first { $0.datum == dnes }.map { $0.s(fronta.zmeny[$0.klic]) } }
+    var dnesniDochazka: Dochazka? { let dnes = String(Cas.iso(ted()).prefix(10)), d = dochazky.values.filter { $0.datum == dnes }; return (d.first { $0.klic == vybrany } ?? d.max { $0.stavy.count < $1.stavy.count }).map { $0.s(fronta.zmeny[$0.klic]) } }
 
     func obnovTesty() async {
         guard let v else { return }

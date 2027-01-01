@@ -55,14 +55,20 @@ final class DotykyHokej: XCTestCase {
         otevriHokej(); zalozka("Dnes")
         let dlazdice = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Přijde' OR label ENDSWITH ', Omluven' OR label ENDSWITH ', Nepřijde' OR label ENDSWITH ', neví se'"))
         let prvni = najdi(dlazdice, "dlaždice hráče")
-        let pred = prvni.label
-        klepni(prvni); Thread.sleep(forTimeInterval: 1)
+        let pred = prvni.label, druha = dlazdice.element(boundBy: 1), kde = druha.frame.minY
+        klepni(prvni)
+        for p in ["hned", "po uložení"] {
+            Thread.sleep(forTimeInterval: p == "hned" ? 0.5 : 5)
+            XCTAssertEqual(druha.frame.minY, kde, accuracy: 2, "mřížka po klepnutí ujela (\(p))")
+        }
         XCTAssertNotEqual(dlazdice.firstMatch.label, pred, "klepnutí na hráče nezměnilo docházku")
     }
     func test3Dresy() {
         otevriHokej(); zalozka("Dresy")
         for zpusob in ["Jako vždy", "Náhodně"] {
             klep(zpusob); je("Uložit rozdělení", zpusob)
+            zalozka("Dnes"); nadpis("Dnes", "odskok z dresů"); zalozka("Dresy")
+            je("Uložit rozdělení", "návrh po přepnutí záložky")
             klep("Uložit rozdělení"); pryc("Uložit rozdělení", "uložení po „\(zpusob)“")
         }
     }
@@ -114,11 +120,34 @@ final class DotykyHokej: XCTestCase {
     }
     func test7VysledekTestu() {
         otevriHokej(); zalozka("Testy")
-        klepni(najdi(tlacitka("label CONTAINS %@", "líp"), "test v seznamu"))
+        klepni(najdi(tlacitka("label BEGINSWITH %@", "Sprint"), "test v seznamu"))
         klep("Zadat měření"); nadpis("Měření", "zadání měření")
         let pole = app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Výsledek'"))
         klepni(najdi(pole, "pole pro výsledek", rolovat: 3)); app.typeText("5,1")
         klep("Uložit")
         XCTAssert(app.navigationBars["Měření"].waitForNonExistence(timeout: 8), "výsledek se neuložil")
+    }
+    func test8Beh() {
+        otevriHokej(); zalozka("Testy")
+        klepni(najdi(tlacitka("label BEGINSWITH %@", "Běh"), "běh v seznamu"))
+        klep("Zadat měření"); nadpis("Měření", "zadání měření")
+        klepni(najdi(app.textFields.matching(NSPredicate(format: "label ENDSWITH 'minuty'")), "pole pro minuty", rolovat: 3)); app.typeText("5")
+        app.toolbars.buttons["Další"].firstMatch.exists ? app.toolbars.buttons["Další"].firstMatch.tap() : klep("Další")
+        app.typeText("10")
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "label ENDSWITH 'vteřiny'")).firstMatch.value as? String, "10", "Další nepřešlo na vteřiny")
+        klep("Uložit")
+        XCTAssert(app.navigationBars["Měření"].waitForNonExistence(timeout: 8), "čas se neuložil")
+    }
+
+    func test9DvaTreninky() {
+        app.launchArguments = ["-ukazka", "hokejdva"]; app.launch()
+        je("Led 16:00", "přepínač tréninků")
+        XCTAssert(app.buttons["Suchá 15:00"].firstMatch.isSelected, "první je na řadě suchá")
+        klep("Led 16:00")
+        XCTAssert(app.staticTexts["16:00–17:15"].firstMatch.waitForExistence(timeout: 6), "Dnes neukázalo led")
+        zalozka("Dresy"); nadpis("Dresy a pětky", "dresy")
+        XCTAssert(app.buttons["Led 16:00"].firstMatch.waitForExistence(timeout: 6) && app.buttons["Led 16:00"].firstMatch.isSelected, "výběr neplatí pro dresy")
+        klep("Suchá 15:00"); zalozka("Dnes")
+        XCTAssert(app.staticTexts["15:00–15:45"].firstMatch.waitForExistence(timeout: 6), "zpátky na suchou to nejde")
     }
 }
