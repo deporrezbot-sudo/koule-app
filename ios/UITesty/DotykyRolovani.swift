@@ -5,7 +5,7 @@ final class DotykyRolovani: XCTestCase {
     override func setUp() { continueAfterFailure = true; DotykyPridani.bezCekani() }
     private var nadpis: XCUIElement { app.navigationBars["Přidat na plochu"] }
     private func otevri() {
-        app.launchArguments = ["-ukazka", "plochadotyky", "-neklid"]; app.launch()
+        app.launchArguments = ["-ukazka", "plochadotyky"] + (ProcessInfo.processInfo.environment["KLID"] == nil ? ["-neklid"] : []); app.launch()
         let plus = app.buttons["Přidat na plochu"].firstMatch
         XCTAssert(plus.waitForExistence(timeout: 25), "plocha se neukázala"); Thread.sleep(forTimeInterval: 3)
         vyber()

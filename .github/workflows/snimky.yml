@@ -81,7 +81,7 @@ jobs:
           A=cz.example.jarvis
           ZAR=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro \(" | head -1 | grep -oE "[0-9A-F-]{36}")
           [ -n "$ZAR" ] || ZAR=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
-          case "$DIL" in dotykyRm*) TYP=iPhone-SE-3rd-generation;; dotykyRv*) TYP=iPhone-17-Pro-Max;; *) TYP="";; esac   # menší a větší displej
+          case "$DIL" in dotykyRm*|dotykyRn*) TYP=iPhone-SE-3rd-generation;; dotykyRv*) TYP=iPhone-17-Pro-Max;; *) TYP="";; esac   # menší a větší displej
           [ -z "$TYP" ] || ZAR=$(xcrun simctl create zkouska com.apple.CoreSimulator.SimDeviceType.$TYP)
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
@@ -93,6 +93,7 @@ jobs:
             [ "$DIL" != dotykyU ] || CO="$CO -only-testing:Dotyky/DotykyUgc"
             [ "$DIL" != dotykyD ] || { CO="$CO -only-testing:Dotyky/DotykyD"; bash zkouska/priprav.sh "$ZAR"; }
             case "$DIL" in dotykyR*) R=""; case "${DIL: -1}" in 1) R=/test1Rychle;; 2) R=/test2Pomalu;; 3) R=/test3PoPodrzeni;; 4) R=/test4Zavreni; CO="$CO -only-testing:Dotyky/DotykyRolovani/test5Klepnuti";; esac; CO="$CO -only-testing:Dotyky/DotykyRolovani$R";; esac
+            case "$DIL" in dotykyRn*) export TEST_RUNNER_KLID=1;; esac   # bez umělého překreslování
             [ "$DIL" != dotykyO ] || CO="$CO -only-testing:Dotyky/DotykyPokyny"
             for t in $W; do CO="$CO -only-testing:Dotyky/DotykyPridani/test$t"; done
             for t in $H; do CO="$CO -only-testing:Dotyky/DotykyHokej/test$t"; done
@@ -100,6 +101,9 @@ jobs:
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build $CO -collect-test-diagnostics never test-without-building > /tmp/t.log 2>&1 & T=$!
             LIM=$((SECONDS+600)); while [ $SECONDS -lt $LIM ]; do   # podle hodin, ne počtu kol: na zahlceném stroji trvá i výpis zátěže; zátěž stroje; přes stovky běžících úloh jsou pomalé starty chyba stroje, ne appky
               kill -0 $T 2>/dev/null || break
+              # Kde stojí hlavní vlákno, když appka nestíhá: nejvýš 6 výpisů po vteřině, na pozadí, ať nezdrží zkoušku.
+              P=$(pgrep -nx Jarvis || true); VZ=${VZ:-0}
+              if [ -n "$P" ] && [ $VZ -lt 6 ] && ! pgrep -qx sample; then VZ=$((VZ+1)); ( sudo -n sample "$P" 1 -mayDie -file "snimky/vlakno$VZ.txt" >/dev/null 2>&1; sudo -n chown "$(id -u)" "snimky/vlakno$VZ.txt" ) & fi
               { date +%H:%M:%S; uptime | sed 's/.*load/load/'; ps -axo %cpu,comm | sort -rn | head -4 | sed -E 's#/.*/##'; } >> snimky/zatez.txt
               sleep 10
             done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
