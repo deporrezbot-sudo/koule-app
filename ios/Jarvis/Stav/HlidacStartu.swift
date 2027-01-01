@@ -6,6 +6,9 @@ final class HlidacStartu: @unchecked Sendable {
     private let zamek = NSLock(), fronta = DispatchQueue(label: "start", qos: .utility)
     private let zacatek = DispatchTime.now()
     private var z = ZaznamStartu(kdy: Date()), historie: [ZaznamStartu] = []
+    private var pokus = 0
+    private func novyPokus() -> Int { zamek.lock(); defer { zamek.unlock() }; pokus += 1; return pokus }
+    private func plati(_ p: Int) -> Bool { zamek.lock(); defer { zamek.unlock() }; return pokus == p && z.obsah == nil }
     @MainActor private var okno: UIWindow?
     @MainActor private var tik: CADisplayLink?, tiku = 0
     @MainActor private weak var velin: Velin?
@@ -31,17 +34,19 @@ final class HlidacStartu: @unchecked Sendable {
     @MainActor func zacni(_ v: Velin, _ k: Zamek) {
         velin = v; zamekAppky = k; krok("pripraveno")
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [self] _ in MainActor.assumeIsolated { guard !videt else { return }; krok("popredi"); hlidej() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [self] _ in _ = novyPokus() }
         hlidej()
     }
     private func hlidej() {
+        let p = novyPokus()
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + Self.trpelivost) { [self] in
-            guard !videt else { return }
+            guard plati(p) else { return }
             zmen { $0.stoji = true; $0.pojistka = true }
             DispatchQueue.main.async { [self] in
                 MainActor.assumeIsolated {
                     let pozadi = UIApplication.shared.applicationState == .background
                     zmen { $0.stoji = false; $0.naPozadi = pozadi; if pozadi { $0.pojistka = false } }
-                    if !pozadi, !videt { ukaz() }
+                    if !pozadi, plati(p) { ukaz() }
                 }
             }
         }

@@ -535,7 +535,7 @@ final class Velin: ObservableObject {
         catch Chyba.sit {
             await obnovTreninky()
             guard treninky.chyba == nil else { return .neulozeno("Nevím, jestli se to uložilo, server se neozývá. Úpravy zůstaly v telefonu, uložit jde bezpečně znovu.") }
-            return t.najdi(treninky.data ?? []).flatMap { treninky.data?[$0].plan }.map(plan.ulozeneJako) == true ? .ulozeno : .neulozeno("Neuložilo se. Úpravy zůstaly v telefonu, zkus to za chvíli znovu.")
+            return t.najdi(treninky.data ?? []).flatMap { treninky.data?[$0] }?.prijal(plan, od: verze) == true ? .ulozeno : .neulozeno("Neuložilo se. Úpravy zůstaly v telefonu, zkus to za chvíli znovu.")
         }
         catch { return .neulozeno("Neuloženo. " + error.localizedDescription) }
     }

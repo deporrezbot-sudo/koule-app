@@ -34,7 +34,7 @@ struct KartaCeka: View {
         .sklo().clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous)).shadow(color: Barva.stin, radius: 12, y: 7)
         .animation(.snappy, value: veci.map(\.id))
         .task(id: "\(veci.first?.vystupId ?? "")\(v.spojeno)") { await nacti(veci.first?.vystupId); await nactiFilm(veci.first) }
-        .task(id: veci.first) { zamceno = true; try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { zamceno = false } }
+        .task(id: "\(veci.first?.id ?? 0) \(veci.first?.text ?? "") \(obraz?.obraz != nil)") { zamceno = true; try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { zamceno = false } }
         .onChange(of: smiHrat, initial: true) { _, s in if s { film?.hraj() } else { film?.hrac.pause() } }
         .onDisappear { film?.hrac.pause() }.onAppear { if smiHrat { film?.hraj() } }
         .background { GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global).maxY > 160, initial: true) { _, x in videt = x } } }

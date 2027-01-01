@@ -18,6 +18,7 @@ struct PlanTreninku: Equatable, Codable {
         func stejny(_ b: Radek) -> Bool { popis == b.popis && opakovani == b.opakovani && minuty == b.minuty }
     }
     static let skryte = "▒▒▒"
+    static func citelne(_ t: String) -> String { t.replacingOccurrences(of: skryte, with: "(jméno)") }
     var meta: [String: String] = [:], casti: [CastTreninku: [Radek]] = [:], pomucky = ""
     init() {}
     init(_ j: J) {
@@ -29,6 +30,7 @@ struct PlanTreninku: Equatable, Codable {
     var radky: [Radek] { CastTreninku.allCases.flatMap { self[$0] }.filter { !$0.prazdny } }
     var minut: Double { radky.compactMap(\.kolik).reduce(0, +) }
     var bezMinut: Int { radky.filter { $0.kolik == nil }.count }
+    var skrytych: Int { radky.filter { ($0.popis + $0.opakovani).contains(Self.skryte) }.count }
     var telo: [String: Any] {
         var s: [String: Any] = [:]
         for c in CastTreninku.allCases {
@@ -92,6 +94,7 @@ struct Trenink: Identifiable, Equatable {
     func probehl(_ ted: Date) -> Bool { (od == nil ? Cas.kalendar.date(byAdding: .day, value: 1, to: Cas.cti(datum) ?? kdy) ?? kdy : self.do ?? kdy) < ted }
     init(datum: String, druh: Druh) { self.datum = datum; self.druh = druh; neovereno = false; vKalendari = false; pripraveno = false }
     var klic: String { datum + "-" + druh.rawValue }
+    func prijal(_ p: PlanTreninku, od verze: String?) -> Bool { self.verze != verze && plan.map(p.ulozeneJako) == true }
     func najdi(_ v: [Trenink]) -> Int? {
         if let cislo { return v.firstIndex { $0.cislo == cislo } }
         let k = v.indices.filter { v[$0].klic == klic }
@@ -105,7 +108,10 @@ struct Trenink: Identifiable, Equatable {
     }
 }
 
-struct KonceptTreninku: Codable, Equatable { var plan: PlanTreninku, verze: String? }
+struct KonceptTreninku: Codable, Equatable {
+    var plan: PlanTreninku, verze: String?
+    var pred: PlanTreninku?
+}
 
 struct Cviceni: Identifiable, Equatable {
     var id: String, nazev: String, led: Bool, nahled: Bool, zamereni: String?
