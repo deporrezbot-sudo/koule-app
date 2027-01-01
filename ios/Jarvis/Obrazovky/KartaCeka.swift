@@ -16,7 +16,7 @@ struct KartaCeka: View {
     @Environment(\.dynamicTypeSize) private var pismo
     @Environment(\.podrzeno) private var podrzeno
     @State private var nacteno: Nacteno?
-    struct Nacteno { let id: String; var obraz: UIImage?, popis: String }
+    struct Nacteno { let id: String; var obraz: UIImage?, popis: String, mime: String }
     private static var minule: Nacteno?
     private var veci: [Otazka] { v.keSchvaleni }
 
@@ -87,7 +87,7 @@ struct KartaCeka: View {
         v.rozhodni(Rozhodnuti(otazka: o.id, vystup: f.x.id, popis: f.x.popis, volba: volba, md5: f.md5, schvaleno: true, odejde: Date().addingTimeInterval(Rozhodnuti.vraceni)))
     }
     private func jdeTady(_ o: Otazka) -> Bool { !o.oKreditech && !o.vOkne && !o.oVideu && (1...3).contains(o.moznosti.count) && o.moznosti.allSatisfy { $0.count <= 28 } && celaOtazka(o) }
-    private func celaOtazka(_ o: Otazka) -> Bool { akce && !o.oKreditech && o.text.count <= 260 && (o.vystupId == nil || obraz?.obraz != nil) }
+    private func celaOtazka(_ o: Otazka) -> Bool { akce && !o.oKreditech && o.text.count <= 260 && (o.vystupId == nil || obraz?.obraz != nil && obraz?.mime.hasPrefix("image/") == true) }
     @ViewBuilder private func rozhodnout(_ o: Otazka) -> some View {
         VStack(spacing: 8) {
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor).frame(maxWidth: .infinity, alignment: .leading) }
@@ -185,7 +185,7 @@ struct KartaCeka: View {
         guard let id else { return }
         if obraz?.obraz != nil { return }
         guard let j = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false), let x = j.pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }) else { return }
-        var n = Nacteno(id: id, obraz: nil, popis: x.popis)
+        var n = Nacteno(id: id, obraz: nil, popis: x.popis, mime: x.mime)
         nacteno = n
         guard let u = x.nahled, let d = try? await v.spojeni?.volej("GET", u, nil), let i = UIImage(data: d) else { return }
         n.obraz = await i.byPreparingForDisplay() ?? i

@@ -27,7 +27,7 @@ struct HokejView: View {
         .background(Pozadi()).refreshable { await v.obnovTreninky() }
         .task(id: v.spojeno) {
             await v.obnovTreninky()
-            if v.pripravHned { v.pripravHned = false; if let t = dalsi.first(where: { jdePripravit($0) && !$0.pripraveno }) { otevreny = Otevreny(t: t, plan: nil) } }
+            if v.pripravHned, !Task.isCancelled { v.pripravHned = false; if otevreny == nil, let t = dalsi.first(where: { jdePripravit($0) && !$0.pripraveno }) { otevreny = Otevreny(t: t, plan: nil) } }
             await v.obnovCviceni()
         }
         .sheet(item: $otevreny) { PripravaTreninku(t: $0.t, zacni: $0.plan).zakryt(list: true) }
@@ -156,9 +156,9 @@ struct PripravaTreninku: View {
         .sheet(item: $kam) { c in VyberCviceni(cast: c) { x in plan[c].append(.init(popis: x.nazev)) }.zakryt(list: true) }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
         .confirmationDialog("Zahodit rozdělané úpravy?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { if zmeneny { Task { await navazat(svoje: false) } } else { plan = puvodni; chyba = nil } }; Button("Zpět", role: .cancel) {} }
-        .onChange(of: v.zavriListy) { neodkladat = true; zavri() }
+        .onChange(of: v.zavriListy) { if v.treninky.data != nil { odloz() }; neodkladat = true; zavreno = true; zavri() }
     }
-    private func odloz() { if nacteno, !neodkladat { v.ulozKoncept(t, zmena ? KonceptTreninku(plan: plan, verze: verze) : nil) } }
+    private func odloz() { if nacteno, !neodkladat, v.spojeni != nil { v.ulozKoncept(t, zmena ? KonceptTreninku(plan: plan, verze: verze) : nil) } }
     private func schovejKlavesnici() { pise = nil; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     private var procNejde: String? {
         guard zmena, !zmeneny, !uklada else { return nil }
@@ -242,7 +242,7 @@ struct PripravaTreninku: View {
         switch await v.ulozTrenink(t, poslano, verze: verze) {
         case .ulozeno:
             if !zavreno || v.konceptTreninku(t)?.plan.stejnyObsah(poslano) == true { v.ulozKoncept(t, nil) }
-            v.hlaska = "Trénink je uložený."; if !zavreno { neodkladat = true; zavri() }
+            v.hlaska = "Trénink je uložený."; neodkladat = true; if !zavreno { zavri() }
         case .zmeneno(let c): zmeneny = true; chyba = c; if zavreno { v.hlaska = c }
         case .neulozeno(let c): chyba = c; if zavreno { v.hlaska = c }
         }
