@@ -29,6 +29,7 @@ jobs:
           LOGA_TXZ: ${{ secrets.LOGA_TXZ }}
           LOGA_TXZ2: ${{ secrets.LOGA_TXZ2 }}
           LOGA_TXZ3: ${{ secrets.LOGA_TXZ3 }}
+          LOGA_TXZ4: ${{ secrets.LOGA_TXZ4 }}
           IKONA_PNG: ${{ secrets.IKONA_PNG }}
           SNIMKY_TGZ: ${{ secrets.SNIMKY_TGZ }}
           SNIMKY_TGZ2: ${{ secrets.SNIMKY_TGZ2 }}
@@ -36,7 +37,7 @@ jobs:
         run: |
           [ -n "$SOUKROME_SWIFT" ] && [ -n "$SNIMKY_TGZ" ] || { echo "chybí secrety"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
-          [ -z "$LOGA_TXZ" ] || printf '%s%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" "$LOGA_TXZ3" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
+          [ -z "$LOGA_TXZ" ] || printf '%s%s%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" "$LOGA_TXZ3" "${LOGA_TXZ4# }" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           printf '%s%s%s' "$SNIMKY_TGZ" "$SNIMKY_TGZ2" "$SNIMKY_TGZ3" | base64 --decode | tar -x -f - -C ios/Jarvis
       - run: brew install xcodegen >/dev/null

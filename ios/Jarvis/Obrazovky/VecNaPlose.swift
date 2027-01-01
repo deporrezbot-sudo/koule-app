@@ -32,20 +32,20 @@ struct IkonaPlochy: View {
     let id: String, strana: CGFloat
     static let roh = DlazdiceLoga.roh
     @EnvironmentObject var v: Velin
-    static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "76767c", "vec:schvalit": "ff453a",
+    static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "8e8e93", "vic:nastaveni": "8e8e93", "vec:schvalit": "ff453a",
         "domena:vyroba": "d12d8a", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
     private static let znaky = ["vic:oblasti": "photo.stack.fill", "vic:souhrn": "sun.horizon.fill", "vic:prace": "checklist", "domena:vyroba": "film.fill", "vec:schvalit": "checkmark.circle.fill", "vec:hledat": "magnifyingglass", "vec:vyuziti": "gauge.with.needle.fill"]
     var body: some View {
         if id == "vec:kalendar" {
             DlazdiceLoga(obsah: .prazdno, strana: strana, barva: .white)
-                .overlay { VStack(spacing: -strana * 0.05) { Text(Self.den(v.ted())).font(.system(size: strana * 0.2, weight: .bold)).foregroundStyle(Color(red: 1, green: 0.23, blue: 0.19)); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.6, weight: .regular)).foregroundStyle(.black) } }
+                .overlay { VStack(spacing: -strana * 0.05) { Text(Self.den(v.ted())).font(.system(size: strana * 0.2, weight: .semibold)).foregroundStyle(Color(red: 1, green: 0.23, blue: 0.19)); Text("\(Cas.kalendar.component(.day, from: v.ted()))").font(.system(size: strana * 0.6, weight: .regular)).foregroundStyle(.black) } }
                 .environment(\.colorScheme, .dark).accessibilityHidden(true)
         } else {
             let x = ObrazDilu.vec(id, v)
             LogoVeci(vec: Vec(logo: x.logo, znak: Self.znaky[id] ?? x.znak, barva: Barva.hex(Self.barvy[id]) ?? x.barva), strana: strana)
         }
     }
-    private static func den(_ d: Date) -> String { ["NE", "PO", "ÚT", "ST", "ČT", "PÁ", "SO"][Cas.kalendar.component(.weekday, from: d) - 1] }
+    private static func den(_ d: Date) -> String { ["ne", "po", "út", "st", "čt", "pá", "so"][Cas.kalendar.component(.weekday, from: d) - 1] }
 }
 
 enum OdznakPlochy: Equatable {

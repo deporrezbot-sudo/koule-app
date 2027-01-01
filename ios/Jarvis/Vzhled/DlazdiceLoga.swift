@@ -6,21 +6,22 @@ struct DlazdiceLoga: View {
     let obsah: Obsah
     let strana: CGFloat
     var barva = Color(red: 0.36, green: 0.34, blue: 0.38)
-    static let roh: CGFloat = 0.235
+    static let roh: CGFloat = 0.26
     var body: some View {
         let t = RoundedRectangle(cornerRadius: strana * Self.roh, style: .continuous)
         ZStack {
             podklad(t)
             Group {
                 switch obsah {
-                case .logo(let n): if let l = Loga.obrazek(n) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: strana * (Loga.meritka[n] ?? 0.74), height: strana * (Loga.meritka[n] ?? 0.74)) }
-                case .znak(let z): Image(systemName: z).symbolVariant(.fill).font(.system(size: strana * 0.48, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(.white)
+                case .logo(let n): if let l = Loga.obrazek(n) { Image(uiImage: l).resizable().interpolation(.high).scaledToFit().frame(width: strana, height: strana) }
+                case .znak(let z): Image(systemName: z).symbolVariant(.fill).font(.system(size: strana * 0.56, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(LinearGradient(stops: [.init(color: .white, location: 0.35), .init(color: .white.opacity(0.78), location: 1)], startPoint: .top, endPoint: .bottom))
+                        .frame(maxWidth: strana * 0.8, maxHeight: strana * 0.8).minimumScaleFactor(0.5)
                 case .prazdno: EmptyView()
                 }
-            }.shadow(color: .black.opacity(strana < 30 ? 0 : 0.14), radius: strana * 0.03, y: strana * 0.018)
+            }.shadow(color: .black.opacity(strana < 30 ? 0 : 0.18), radius: strana * 0.024, y: strana * 0.019)
         }
         .frame(width: strana, height: strana).clipShape(t)
-        .overlay { if strana >= 30 { t.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.34), location: 0), .init(color: .white.opacity(0), location: 0.3), .init(color: .white.opacity(0), location: 0.8), .init(color: .white.opacity(0.14), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6) } }
+        .overlay { if strana >= 30 { t.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.42), location: 0), .init(color: .white.opacity(0.1), location: 0.35), .init(color: .white.opacity(0.08), location: 0.75), .init(color: .white.opacity(0.26), location: 1)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6) } }
         .accessibilityHidden(true)
     }
     @ViewBuilder private func podklad(_ t: RoundedRectangle) -> some View {
@@ -35,5 +36,4 @@ extension Loga {
         return (try? JSONDecoder().decode([String: [String]].self, from: d)) ?? [:]
     }()
     static let barvy = vzhled.mapValues { $0.prefix(2).compactMap(Barva.hex) }.filter { $0.value.count == 2 }
-    static let meritka = vzhled.compactMapValues { $0.count > 2 ? Double($0[2]).map { CGFloat($0) } : nil }
 }
