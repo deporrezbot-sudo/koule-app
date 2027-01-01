@@ -39,6 +39,7 @@ targets:
         NSMicrophoneUsageDescription: Abys mohl Jarvisovi říct, co chceš.
         NSSpeechRecognitionUsageDescription: Jarvis převádí tvůj hlas na text (v telefonu, když to iOS umí, jinak přes Apple).
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
         UIRequiresFullScreen: true
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -51,6 +52,7 @@ targets:
       - path: Jarvis/Soukrome.swift
       - path: Jarvis/Sit/Spojeni.swift
       - path: Jarvis/Stav/Klicenka.swift
+      - path: Jarvis/Stav/ZivyPrubeh.swift
       - path: Jarvis/Vzhled/Barva.swift
       - path: Jarvis/Vzhled/WidgetVzhled.swift
       - path: Jarvis/Resources/loga/m.webp

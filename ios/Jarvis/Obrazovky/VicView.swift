@@ -13,9 +13,9 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
         }
     }
     var id: String { rawValue }
-    var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .souhrn: return "Souhrn"; case .vysledky: return "Výsledky videí"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Účty a využití"; case .doplnek: return Doplnek.nazev; case .nastaveni: return "Nastavení" } }
+    var nazev: String { switch self { case .prace: return "Práce agentů"; case .oblasti: return "Oblasti a galerie"; case .souhrn: return "Souhrn"; case .vysledky: return "Výsledky videí"; case .email: return "Emaily"; case .rutiny: return "Rutiny"; case .ucty: return "Peníze"; case .doplnek: return Doplnek.nazev; case .nastaveni: return "Nastavení" } }
     var znak: String { switch self { case .prace: return "checklist"; case .oblasti: return "rectangle.stack"; case .souhrn: return "sun.horizon.fill"; case .vysledky: return "chart.bar.fill"; case .email: return "envelope.fill"; case .rutiny: return "arrow.triangle.2.circlepath"; case .ucty: return "creditcard.fill"; case .doplnek: return Doplnek.znak; case .nastaveni: return "gearshape.fill" } }
-    var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .vysledky: return "Výsledky"; case .ucty: return "Účty"; case .doplnek: return Doplnek.kratce; default: return nazev } }
+    var kratce: String { switch self { case .prace: return "Práce"; case .oblasti: return "Galerie"; case .vysledky: return "Výsledky"; case .ucty: return "Peníze"; case .doplnek: return Doplnek.kratce; default: return nazev } }
     @MainActor func hodnota(_ v: Velin) -> String? {
         switch self {
         case .prace: let n = v.ukoly.filter { !$0.hotovy }.count; return n > 0 ? Cesky.pocet(n, "úkol", "úkoly", "úkolů") : v.nacteno ? "nic rozdělaného" : nil
@@ -29,7 +29,7 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
         case .nastaveni: return nil
         }
     }
-    @MainActor @ViewBuilder var obrazovka: some View { switch self { case .prace: PraceView(); case .oblasti: OblastiView(); case .souhrn: SouhrnView(); case .vysledky: VysledkyView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: UctyView(); case .doplnek: Doplnek.obrazovka(); case .nastaveni: NastaveniView() } }
+    @MainActor @ViewBuilder var obrazovka: some View { switch self { case .prace: PraceView(); case .oblasti: OblastiView(); case .souhrn: SouhrnView(); case .vysledky: VysledkyView(); case .email: EmailView(); case .rutiny: RutinyView(); case .ucty: PenizeNeboUcty(); case .doplnek: Doplnek.obrazovka(); case .nastaveni: NastaveniView() } }
 }
 
 struct VicView: View {
@@ -41,6 +41,11 @@ struct VicView: View {
         NavigationStack(path: $cesty.vic) {
             ScrollView {
                 Text("Víc").font(.largeTitle.weight(.bold)).tracking(-0.6).foregroundStyle(Barva.text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 10).accessibilityAddTraits(.isHeader)
+                if v.umi.contains("hledani") {
+                    NavigationLink(value: Hledat()) {
+                        HStack(spacing: 10) { Image(systemName: "magnifyingglass"); Text("Hledat ve všem"); Spacer(minLength: 0) }.font(.body).foregroundStyle(Barva.slabsi).padding(.horizontal, 16).frame(minHeight: 50).sklo(25).contentShape(Rectangle())
+                    }.buttonStyle(Stisk()).padding(.horizontal, 16).padding(.top, 6)
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: pismo.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(Vic.vse(v)) { x in
                         NavigationLink(value: x) { dlazdice(x).rozvin("vic:" + x.rawValue, 24) }.buttonStyle(Stisk())
@@ -57,17 +62,17 @@ struct VicView: View {
         }
         .environment(\.prostor, prostor).sensoryFeedback(.impact(weight: .light), trigger: cesty.vic.count)
         .onAppear(perform: cil).onChange(of: v.cil) { cil() }
-        .task { await v.obnovRutiny(); await v.obnovUcty(); await v.obnovEmaily(); if v.umi.contains("vysledky") { await v.obnovVysledky() } }
+        .task { await v.obnovRutiny(); await v.obnovUcty(); await v.obnovEmaily(); await v.obnovPosledni(); if v.umi.contains("vysledky") { await v.obnovVysledky() } }
         .onChange(of: v.vicNahoru) { cesty.vic = NavigationPath() }
     }
     private func cil() {
-        switch v.cil { case .ukol?: cesty.vic = NavigationPath([Vic.prace]); case .vystup?: cesty.vic = NavigationPath([Vic.oblasti]); case .souhrn(let k)?: v.souhrnKdy = k; cesty.vic = NavigationPath([Vic.souhrn]); v.cil = nil; default: break }
+        switch v.cil { case .ukol?: cesty.vic = NavigationPath([Vic.prace]); case .penize?: cesty.vic = NavigationPath([Vic.ucty]); v.cil = nil; case .vystup?: cesty.vic = NavigationPath([Vic.oblasti]); case .souhrn(let k)?: v.souhrnKdy = k; cesty.vic = NavigationPath([Vic.souhrn]); v.cil = nil; default: break }
     }
     private func naDnes(_ x: Vic) -> Bool { v.dnes.rozlozeni?.dily.contains { $0.id == "vic:" + x.rawValue } ?? false }
     private func dlazdice(_ x: Vic) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Ikona(znak: x.znak, strana: 46)
+            NahledVic(x: x)
             VStack(alignment: .leading, spacing: 2) { Text(x.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Text(x.hodnota(v) ?? " ").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
+        }.padding(15).frame(maxWidth: .infinity, alignment: .leading).sklo().contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityValue(x.hodnota(v) ?? "").accessibilityAddTraits(.isButton)
     }
 }
