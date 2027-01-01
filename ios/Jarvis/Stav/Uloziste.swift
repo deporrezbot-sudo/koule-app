@@ -22,6 +22,7 @@ enum Uloziste {
         return (d, k ?? .distantPast)
     }
     static func misto(_ v: Vystup) -> URL { slozka.appendingPathComponent("vystup-" + v.id.filter { $0.isLetter || $0.isNumber || $0 == "-" } + "." + v.pripona) }
+    static func misto(_ p: PrilohaZpravy) -> URL { slozka.appendingPathComponent("vystup-priloha-" + p.id.filter { $0.isLetter || $0.isNumber || $0 == "-" } + "." + p.pripona) }
     static func lehke(_ v: Vystup) -> URL { slozka.appendingPathComponent("vystup-lehky-" + v.id.filter { $0.isLetter || $0.isNumber || $0 == "-" } + ".mp4") }
     static func jeLehke(_ u: URL) -> Bool { u.lastPathComponent.hasPrefix("vystup-lehky-") }
     static func ulozeneVideo(_ v: Vystup) -> URL? { [misto(v), lehke(v)].first { FileManager.default.fileExists(atPath: $0.path) } }
