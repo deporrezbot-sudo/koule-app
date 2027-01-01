@@ -4,6 +4,7 @@ struct SdileniVzhled: View {
     @ObservedObject var m: SdileniModel
     @FocusState private var pise: Bool
     @State private var zahodit = false
+    @Environment(\.colorScheme) private var schema
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -23,22 +24,22 @@ struct SdileniVzhled: View {
                 }
                 Button { pise = false; m.spust() } label: {
                     HStack(spacing: 8) {
-                        if m.posila { ProgressView().tint(.white) } else if m.poslano { Image(systemName: "checkmark") }
+                        if m.posila { ProgressView().tint(Barva.naBarve) } else if m.poslano { Image(systemName: "checkmark") }
                         Text(m.ulozeno ? "Uloženo, předá se, až bude spojení" : m.poslano ? "Posláno" : m.posila ? (m.krok.isEmpty ? "Posílám" : m.krok) : m.nejiste ? "Poslat znovu" : "Poslat")
-                    }.font(.callout.weight(.semibold)).foregroundStyle(aktivni ? .white : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 50)
-                        .background(!aktivni ? Color.black.opacity(0.08) : Barva.hlavni, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    }.font(.callout.weight(.semibold)).foregroundStyle(aktivni ? Barva.naBarve : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 50)
+                        .background(!aktivni ? Barva.plocha2 : Barva.hlavni, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }.buttonStyle(.plain).disabled(!m.jdePoslat)
             }.padding(16)
         }
-        .background { LinearGradient(colors: [Color(red: 0.90, green: 0.92, blue: 1), Color(red: 0.95, green: 0.955, blue: 0.975), Color(red: 0.973, green: 0.941, blue: 0.929)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
-        .tint(Barva.akcent).environment(\.colorScheme, .light).onAppear { pise = m.prihlasen }
+        .background { LinearGradient(colors: Barva.listu(schema == .dark), startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+        .tint(Barva.akcent).onAppear { pise = m.prihlasen }
         .confirmationDialog(m.nejiste ? "Nevím, jestli zpráva došla. Uvidíš to v chatu v Jarvisovi." : "Neodeslaný text se zahodí.", isPresented: $zahodit, titleVisibility: .visible) {
             Button(m.nejiste ? "Zavřít" : "Zahodit", role: .destructive) { m.konec(false) }
             Button("Zpátky", role: .cancel) {}
         }
     }
     private var aktivni: Bool { m.jdePoslat || m.posila || m.poslano }
-    private var karta: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.92)) }
+    private var karta: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Barva.kartaNahore) }
 
     @ViewBuilder private var nahled: some View {
         if m.nacita { HStack(spacing: 10) { ProgressView(); Text("Načítám sdílené").foregroundStyle(Barva.slabsi) }.font(.footnote).padding(14) }

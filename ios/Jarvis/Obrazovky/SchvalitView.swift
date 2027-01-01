@@ -36,7 +36,7 @@ struct SchvalitView: View {
             if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
-        .environment(\.colorScheme, tmave ? .dark : .light)
+        .environment(\.colorScheme, tmave ? .dark : Denni.spolecne.schema)
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { dal(po: u.o) }).zakryt(list: true) }
         .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)") { await kino.pripravit(veci, od: ted?.id, v) }
@@ -69,7 +69,7 @@ struct SchvalitView: View {
                         else {
                             ScrollView { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).padding(.horizontal, 16).padding(.top, zahlavi + 10).padding(.bottom, 90)
                                 Button("Později") { pozdeji(o) }.buttonStyle(Textove()).opacity(veci.count > 1 ? 1 : 0).disabled(veci.count < 2) }
-                                .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, .light)
+                                .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, Denni.spolecne.schema)
                         }
                     }
                     .containerRelativeFrame([.horizontal, .vertical]).id(o.id)
@@ -106,7 +106,7 @@ struct SchvalitView: View {
                     Text(z.chyba ?? "").font(.footnote).foregroundStyle(Barva.slabsi)
                     HStack(spacing: 8) { Button("Zkusit znovu") { v.predej(z) }.buttonStyle(Tlacitko()); Button("Zahodit") { v.zadosti.removeAll { $0.vystup == z.vystup } }.buttonStyle(Tlacitko()) }
                 }
-            }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, .light)
+            }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, Denni.spolecne.schema)
         }
     }
     @ViewBuilder private var prazdno: some View {
@@ -140,7 +140,7 @@ struct PruhVraceni: View {
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 4)
         .background(alignment: .bottomLeading) { GeometryReader { g in Barva.akcent.frame(width: g.size.width * zbyva, height: 3).frame(maxHeight: .infinity, alignment: .bottom) } }
         .background(Barva.plocha).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).shadow(color: .black.opacity(0.25), radius: 14, y: 4)
-        .padding(.horizontal, 16).environment(\.colorScheme, .light).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 16).environment(\.colorScheme, Denni.spolecne.schema).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onAppear { withAnimation(.linear(duration: max(0, r.odejde.timeIntervalSinceNow))) { zbyva = 0 } }
         .sensoryFeedback(.success, trigger: r.klic)
     }

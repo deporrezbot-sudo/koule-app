@@ -50,7 +50,7 @@ struct OblastiView: View {
             }
             Spacer()
             if o.ztisenoDo.map({ $0 > v.ted() }) ?? false { Image(systemName: "bell.slash").foregroundStyle(Barva.slabsi).accessibilityLabel("Ztišeno") }
-            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(.white).background(Barva.akcent, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
+            if o.neprectene > 0 { Text("\(o.neprectene)").font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(Barva.naBarve).background(Barva.akcent, in: Capsule()).accessibilityLabel("Nepřečtené: \(o.neprectene)") }
             Sipka()
         }.frame(minHeight: 44).contentShape(Rectangle())
     }
@@ -350,7 +350,7 @@ private struct Velke: ButtonStyle {
     var barva: Color?
     @Environment(\.isEnabled) private var jde
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(barva == nil ? Barva.text : .white).frame(maxWidth: .infinity, minHeight: 50)
+        c.label.font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(barva == nil ? Barva.text : Barva.naBarve).frame(maxWidth: .infinity, minHeight: 50)
             .background { if let barva { RoundedRectangle(cornerRadius: 25, style: .continuous).fill(barva) } else { Color.clear.sklo(25) } }
             .scaleEffect(c.isPressed ? 0.97 : 1).opacity(!jde ? 0.45 : c.isPressed ? 0.85 : 1).animation(.snappy(duration: 0.18), value: c.isPressed).contentShape(Rectangle())
     }

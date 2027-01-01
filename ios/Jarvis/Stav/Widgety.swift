@@ -12,6 +12,7 @@ enum Widgety {
         posledni = s; Klicenka.ulozWidget(s)
         WidgetCenter.shared.reloadAllTimelines()
     }
+    static func vzhled() { if Uloziste.zapnuto { WidgetCenter.shared.reloadAllTimelines() } }
     static func zapomen() {
         guard Uloziste.zapnuto else { return }
         posledni = nil; Klicenka.smazWidget()

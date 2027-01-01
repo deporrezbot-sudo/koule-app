@@ -22,6 +22,10 @@ struct Poskytovatel: TimelineProvider {
             let z = await Self.nacti()
             var radek = [z]
             if let s = z.stav, !s.prosly(z.date) { radek.append(Zaznam(date: s.kdy.addingTimeInterval(StavWidgetu.plati), stav: s)) }
+            let zmena = Doba.dalsi(z.date)
+            var vecer = radek.last { $0.date <= zmena } ?? z
+            vecer = Zaznam(date: zmena, stav: vecer.stav, prihlasen: vecer.prihlasen)
+            radek = (radek.filter { $0.date != zmena } + [vecer]).sorted { $0.date < $1.date }
             completion(Timeline(entries: radek, policy: .after(z.date.addingTimeInterval(20 * 60))))
         }
     }
@@ -70,14 +74,15 @@ private struct PlochaPohled: View {
     let z: Zaznam
     @Environment(\.widgetFamily) private var velikost
     @Environment(\.widgetRenderingMode) private var rezim
+    private var doba: Doba { Klicenka.doba(z.date) }
     var body: some View {
         Group {
             if velikost == .systemMedium { WidgetStredni(stav: z.stav, prihlasen: z.prihlasen, ted: z.date, plne: rezim == .fullColor) }
             else { WidgetMaly(stav: z.stav, prihlasen: z.prihlasen, ted: z.date, plne: rezim == .fullColor) }
         }
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, doba.tmava ? .dark : .light)
         .widgetURL(z.stav?.cil(z.date) ?? StavWidgetu.dnes)
-        .containerBackground(for: .widget) { WidgetPozadi() }
+        .containerBackground(for: .widget) { WidgetPozadi(doba: doba) }
     }
 }
 private struct ZamekPohled: View {

@@ -13,8 +13,8 @@ struct Ikona: View {
     var strana: CGFloat = 36
     var bila = false
     var body: some View {
-        Image(systemName: znak.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.42, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(bila ? Barva.cerna : Barva.text)
-            .frame(width: strana, height: strana).background(bila ? Color.white : Barva.plocha2, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)).accessibilityHidden(true)
+        Image(systemName: znak.replacingOccurrences(of: ".fill", with: "")).font(.system(size: strana * 0.42, weight: .medium)).symbolRenderingMode(.monochrome).foregroundStyle(Barva.text)
+            .frame(width: strana, height: strana).background(bila ? Barva.dlazdice : Barva.plocha2, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)).accessibilityHidden(true)
     }
 }
 struct Sipka: View { var body: some View { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi.opacity(0.6)).accessibilityHidden(true) } }

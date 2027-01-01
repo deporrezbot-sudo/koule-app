@@ -3,54 +3,104 @@ import SwiftUI
 final class Sila { var ted: Float = 0 }
 
 struct Emko: View {
-    enum Pohyb { case klid, vlni, dycha }
+    enum Pohyb: Equatable {
+        case stoji, klid, vlni, dycha, hori
+        var slovo: String { switch self { case .stoji: return "stojí"; case .klid: return "v klidu"; case .vlni: return "poslouchá"; case .dycha: return "pracuje"; case .hori: return "něco hoří" } }
+    }
     var velikost: CGFloat = 24
     var pohyb: Pohyb = .klid
     var sila: Sila?
+    var zari = false
+    @ObservedObject private var denni = Denni.spolecne
+    @ObservedObject private var d = Dychani.spolecne
     @Environment(\.accessibilityReduceMotion) private var bezPohybu
     private static let logo = Bundle.main.path(forResource: "m", ofType: "webp").flatMap(UIImage.init(contentsOfFile:))
+    private var tma: Bool { denni.doba.tmava }
+    private static let cervena = Color(red: 1, green: 0.15, blue: 0.15)
+    private var barva: Color { tma ? Self.cervena : Color(red: 0.29, green: 0.133, blue: 0.831) }
+    private var ohen: Color { tma ? Color(red: 0.91, green: 0.36, blue: 0.13) : Color(red: 0.827, green: 0.13, blue: 0.106) }
+    private var druha: Color { tma ? Color(red: 1, green: 0.55, blue: 0.52) : Color(red: 1, green: 0.54, blue: 0.42) }
 
     var body: some View {
         kruh
-            .modifier(Dech(jede: pohyb == .dycha && !bezPohybu))
-            .background { if pohyb == .vlni { Vlny(velikost: velikost, sila: sila, stoji: bezPohybu) } else if pohyb == .dycha { zare(0.5).modifier(Dech(jede: !bezPohybu, silne: true)) } }
+            .background {
+                if zari || pohyb == .vlni {
+                    svetlo
+                    if pohyb == .vlni { Vlny(velikost: velikost, sila: sila, stoji: bezPohybu || d.usporny, barva: barva, druha: druha) }
+                }
+            }
             .frame(width: velikost, height: velikost).accessibilityHidden(true)
     }
     private var kruh: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(red: 0.17, green: 0.18, blue: 0.2), Color(red: 8/255, green: 9/255, blue: 10/255)], startPoint: .topLeading, endPoint: .center))
+            if pohyb == .hori { Circle().fill(ohen) }
+            else { Circle().fill(LinearGradient(colors: [Color(red: 0.17, green: 0.18, blue: 0.2), Color(red: 8/255, green: 9/255, blue: 10/255)], startPoint: .topLeading, endPoint: .center)) }
             if let o = Self.logo { Image(uiImage: o).resizable().interpolation(.high).scaledToFit().padding(velikost * 0.15) }
             else { Image(systemName: "waveform").font(.system(size: velikost * 0.42, weight: .bold)).foregroundStyle(Color(red: 246/255, green: 242/255, blue: 233/255)) }
         }
-        .overlay { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.65), .white.opacity(0.08), .white.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(0.7, velikost / 48)) }
+        .overlay {
+            if tma, zari, pohyb != .hori { Circle().strokeBorder(Self.cervena, lineWidth: max(1, velikost / 34)) }
+            else { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.65), .white.opacity(0.08), .white.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(0.7, velikost / 48)) }
+        }
+        .overlay(alignment: .bottom) {
+            if pohyb == .hori, velikost >= 40 {
+                HStack(spacing: 2) { Image(systemName: "exclamationmark"); Text("Hoří") }.font(.system(size: max(11, velikost * 0.15), weight: .bold)).foregroundStyle(Color(red: 0.16, green: 0.06, blue: 0.02))
+                    .padding(.horizontal, 6).padding(.vertical, 1).background(Color(red: 1, green: 0.79, blue: 0.62), in: Capsule()).fixedSize().offset(y: velikost * 0.1)
+            }
+        }
     }
-    static let barvy = AngularGradient(colors: [Color(red: 0.36, green: 0.25, blue: 0.88), Color(red: 0.72, green: 0.45, blue: 1), Color(red: 1, green: 0.55, blue: 0.42), Color(red: 0.36, green: 0.25, blue: 0.88)], center: .center)
-    private func zare(_ kryti: Double) -> some View { Circle().fill(Self.barvy).blur(radius: velikost * 0.14).opacity(kryti).scaleEffect(1.12) }
+    private var svetlo: some View {
+        let c = UIColor(pohyb == .hori ? ohen : barva)
+        return DychajiciZare(barvy: [(c, 0.6), (c.withAlphaComponent(0.35), 0.76), (c.withAlphaComponent(0), 1)], pohyb: pohyb, sila: sila, mira: 1.3, stoji: d.usporny || d.video)
+            .frame(width: velikost * 1.52, height: velikost * 1.52).opacity(tma ? 0.85 : 0.55).allowsHitTesting(false)
+    }
 
     private struct Vlny: View {
-        let velikost: CGFloat, sila: Sila?, stoji: Bool
+        let velikost: CGFloat, sila: Sila?, stoji: Bool, barva: Color, druha: Color
         @State private var hladka = Hladka()
         private final class Hladka { var v = 0.0 }
         var body: some View {
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: stoji)) { t in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: stoji)) { t in
                 let c = t.date.timeIntervalSinceReferenceDate, s = zmer()
-                ZStack {
-                    Circle().fill(Emko.barvy).blur(radius: velikost * 0.16).opacity(0.55 + 0.35 * s).scaleEffect(1.14 + 0.22 * s).rotationEffect(.radians(c * 0.9))
-                    ForEach(0..<2, id: \.self) { i in
-                        let f = (c / 2.4 + Double(i) / 2).truncatingRemainder(dividingBy: 1)
-                        Circle().stroke(Emko.barvy, lineWidth: max(1, velikost / 40)).scaleEffect(1.04 + f * (0.3 + 0.35 * s)).opacity((1 - f) * 0.6)
-                    }
-                }
+                Canvas { g, r in
+                    let m = CGPoint(x: r.width / 2, y: r.height / 2), v = Double(velikost)
+                    g.stroke(cara(m, v * (0.56 + 0.05 * s), v * (0.008 + 0.085 * s), c, 0), with: .color(barva), lineWidth: max(1.5, velikost / 34))
+                    g.stroke(cara(m, v * (0.61 + 0.1 * s), v * (0.008 + 0.095 * s), c, 2), with: .color(druha.opacity(0.8)), lineWidth: max(1, velikost / 70))
+                }.frame(width: velikost * 1.9, height: velikost * 1.9)
             }.allowsHitTesting(false)
         }
-        private func zmer() -> Double { let c = Double(min(1, max(0, sila?.ted ?? 0.3))); hladka.v += (c - hladka.v) * (c > hladka.v ? 0.35 : 0.08); return hladka.v }
-    }
-    private struct Dech: ViewModifier {
-        let jede: Bool
-        var silne = false
-        func body(content: Content) -> some View {
-            if jede { content.phaseAnimator([false, true]) { o, p in o.scaleEffect(p ? (silne ? 1.1 : 1.035) : 1).opacity(p || !silne ? 1 : 0.35) } animation: { _ in .easeInOut(duration: 1.7) } } else { content }
+        private func cara(_ m: CGPoint, _ r: Double, _ a: Double, _ c: Double, _ f: Double) -> Path {
+            Path { p in
+                for i in 0...72 {
+                    let u = Double(i) / 72 * 2 * .pi
+                    let q = r + a * (0.5 * sin(3 * u + 2.5 * c + f) + 0.35 * sin(5 * u - 3.8 * c + 2 * f) + 0.3 * sin(8 * u + 5 * c + 3 * f))
+                    let b = CGPoint(x: m.x + q * cos(u), y: m.y + q * sin(u))
+                    if i == 0 { p.move(to: b) } else { p.addLine(to: b) }
+                }
+                p.closeSubpath()
+            }
         }
+        private func zmer() -> Double { let c = Double(min(1, max(0, sila?.ted ?? 0))); hladka.v += (c - hladka.v) * (c > hladka.v ? 0.5 : 0.16); return hladka.v }
+    }
+}
+
+@MainActor
+final class Poslech: ObservableObject {
+    static let spolecny = Poslech()
+    @Published var jede = false { didSet { if jede != oldValue { sila.ted = 0 } } }
+    let sila = Sila()
+}
+struct ZiveM: View {
+    let velikost: CGFloat
+    @EnvironmentObject var v: Velin
+    @ObservedObject private var poslech = Poslech.spolecny
+    var body: some View { Emko(velikost: velikost, pohyb: poslech.jede ? .vlni : v.stavM, sila: poslech.sila, zari: true) }
+}
+extension Velin {
+    var stavM: Emko.Pohyb {
+        guard spojeno, !zastaveno, !pcSpi else { return .stoji }
+        if souhrn.celkem == .chyba { return .hori }
+        return jarvisPracuje ? .dycha : .klid
     }
 }
 struct Znacka: View {

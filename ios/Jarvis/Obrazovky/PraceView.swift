@@ -274,7 +274,7 @@ struct UpravaUkolu: View {
                         VStack(alignment: .leading, spacing: 10) {
                             TextField("Co je potřeba", text: $text, prompt: Text("Co je potřeba udělat").foregroundStyle(Barva.slabsi), axis: .vertical).font(.title3.weight(.semibold)).lineLimit(2...8)
                             if let ukol, let p = ukol.procent, !ukol.hotovy {
-                                ProgressView(value: Double(min(100, max(0, p))), total: 100).tint(Barva.akcent).accessibilityHidden(true)
+                                ProgressView(value: Double(min(100, max(0, p))), total: 100).tint(Barva.prubeh).accessibilityHidden(true)
                                 Text(["\(p) %", ukol.odhad.map { "hotovo asi \(Cas.kdy($0, v.ted()))" }].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).monospacedDigit().foregroundStyle(Barva.slabsi)
                             }
                             if let ukol, let c = ukol.cekaNa ?? ukol.proc, !ukol.hotovy { Text((ukol.stav == "stoji" ? "Stojí: " : ukol.stav == "ceka" ? "Čeká: " : "") + Cesky.nelamat(c)).font(.subheadline).foregroundStyle(ukol.stav == "stoji" ? Barva.chyba : Barva.slabsi) }

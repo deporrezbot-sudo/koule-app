@@ -19,7 +19,7 @@ struct PruhPokynu: View {
                 Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
                 Sipka()
             }
-            .padding(.horizontal, 17).frame(minHeight: 44).background(.white.opacity(0.72), in: Capsule()).contentShape(Capsule())
+            .padding(.horizontal, 17).frame(minHeight: 44).background(Barva.pruh, in: Capsule()).contentShape(Capsule())
         }
         .accessibilityLabel("Moje pokyny, \(v.pokynyZive ? s.text : s.text + v.pokynyStari)")
         .buttonStyle(Stisk()).padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 4)

@@ -8,7 +8,7 @@ struct HlasView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack { Spacer(); Button { h.zavri(); v.hlasOtevren = false } label: { Image(systemName: "xmark").font(.title3).frame(width: 44, height: 44) }.accessibilityLabel("Zavřít") }.padding(.horizontal, 12)
-            Emko(velikost: 168, pohyb: pohyb, sila: h.sila).padding(.vertical, 70).contentShape(Circle()).onTapGesture { h.klepnuti() }
+            Emko(velikost: 168, pohyb: pohyb, sila: h.sila, zari: true).padding(.vertical, 70).contentShape(Circle()).onTapGesture { h.klepnuti() }
                 .accessibilityElement().accessibilityLabel("Jarvis").accessibilityHint("Klepni a mluv").accessibilityAddTraits(.isButton).accessibilityAction { h.klepnuti() }
             Text(popisek).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.6)).padding(.bottom, 12)
             ScrollView {
@@ -19,7 +19,7 @@ struct HlasView: View {
                 }.padding(.horizontal, 20).padding(.bottom, 24)
             }
         }
-        .foregroundStyle(.white).background(Color(red: 5/255, green: 8/255, blue: 12/255).ignoresSafeArea())
+        .foregroundStyle(.white).background { Color(red: 7/255, green: 6/255, blue: 8/255).overlay(alignment: .top) { ZareZespodu(doba: .vecer, pohyb: pohyb, sila: h.sila) }.clipped().ignoresSafeArea() }
         .environment(\.colorScheme, .dark).preferredColorScheme(.dark)
         .onAppear(perform: zacni).onChange(of: v.hlasHned) { zacni() }.onChange(of: popredi.aktivni) { zacni() }
         .onChange(of: v.kPotvrzeni != nil) { _, je in if je { v.hlasHned = false; h.prerus() } }

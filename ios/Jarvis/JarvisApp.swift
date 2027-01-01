@@ -23,9 +23,9 @@ struct JarvisApp: App {
                 .onOpenURL { velin.otevri($0) }
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {
-                    case .active: zamek.zpet(); velin.spust()
+                    case .active: Denni.spolecne.srovnej(); zamek.zpet(); velin.spust()
                     case .inactive: zamek.zkontroluj()
-                    case .background: zamek.pryc(); velin.zastavBeh()
+                    case .background: Denni.spolecne.zastav(); zamek.pryc(); velin.zastavBeh()
                     default: break
                     }
                 }
@@ -42,9 +42,14 @@ extension JarvisApp {
 struct Koren: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
+    @ObservedObject private var denni = Denni.spolecne
+    @ObservedObject private var poslech = Poslech.spolecny
     var body: some View {
         Group { if zamek.zamceno { Zamceno() } else { zalozky.zakryt() } }
-            .tint(Barva.akcent).preferredColorScheme(.light)
+            .tint(Barva.akcent).preferredColorScheme(denni.schema)
+            .onChange(of: poslech.jede ? .vlni : v.stavM, initial: true) { _, p in Dychani.spolecne.nastav(\.pohyb, p) }
+            .onChange(of: v.zalozka != .dnes && v.zalozka != .jarvis, initial: true) { _, j in Dychani.spolecne.nastav(\.jemne, j) }
+            .onChange(of: v.zalozka == .schvalit && v.tmavaLista, initial: true) { _, h in Dychani.spolecne.nastav(\.video, h) }
             .statusBarHidden(!zamek.zamceno && v.zalozka == .schvalit && v.tmavaLista)
             .onChange(of: zamek.zamceno ? nil : v.kPotvrzeni, initial: true) { _, o in OknoPotvrzeni.ukaz(o, v) }
     }
@@ -81,7 +86,7 @@ struct Lista: View {
             polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "square.grid.2x2")
         }
         .padding(.vertical, 6).padding(.horizontal, 6)
-        .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.white) } }
+        .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Barva.plocha) } }
         .sklo(32).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: v.zalozka)
     }
@@ -90,18 +95,18 @@ struct Lista: View {
         return Button { if je { v.cil = z == .dnes ? .prehled : nil; if z == .vic { v.vicNahoru += 1 } } else { v.zalozka = z } } label: {
             VStack(spacing: 3) {
                 Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).frame(height: 26)
-                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
+                    .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
                 Text(t).font(.system(size: 11, weight: je ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(je ? Barva.text : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(Stisk()).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
     }
     private var jarvis: some View {
-        Emko(velikost: 48, pohyb: v.jarvisPracuje && v.spojeno ? .dycha : .klid).shadow(color: Barva.akcent.opacity(0.28), radius: 8, y: 3)
+        ZiveM(velikost: 48)
             .overlay { if v.zalozka == .jarvis { Circle().strokeBorder(Barva.akcent, lineWidth: 2).padding(-5).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.snappy(duration: 0.22), value: v.zalozka)
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
             .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }
-            .accessibilityElement().accessibilityLabel("Jarvis").accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
+            .accessibilityElement().accessibilityLabel("Jarvis").accessibilityValue(v.stavM.slovo).accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { v.zalozka = .jarvis }.accessibilityAction(named: "Mluvit") { v.mluv() }
     }
 }
@@ -110,13 +115,15 @@ struct Lista: View {
 enum OknoPotvrzeni {
     private static var okno: UIWindow?
     private static weak var predtim: UIWindow?
+    private static var styl: UIUserInterfaceStyle { Denni.spolecne.doba.tmava ? .dark : .light }
+    static func prebarvi() { okno?.overrideUserInterfaceStyle = styl }
     static func ukaz(_ o: Otazka?, _ v: Velin) {
         guard let o else { okno?.isHidden = true; okno = nil; predtim?.makeKey(); return }
         guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
         if okno == nil { predtim = s.keyWindow; predtim?.endEditing(true) }
         let w = okno ?? UIWindow(windowScene: s)
         w.windowLevel = .alert
-        w.overrideUserInterfaceStyle = .light
+        w.overrideUserInterfaceStyle = styl
         w.rootViewController = UIHostingController(rootView: PotvrzeniUtraty(o: o, zOkna: true).zakryt(list: true).environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent))
         okno = w; w.makeKeyAndVisible()
     }

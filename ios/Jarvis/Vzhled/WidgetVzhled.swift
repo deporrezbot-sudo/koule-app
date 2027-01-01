@@ -3,12 +3,15 @@ import UIKit
 
 
 struct WidgetPozadi: View {
+    var doba: Doba = .vecer
+    private func b(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     var body: some View {
+        let c: (UInt32, UInt32, UInt32, UInt32) = doba == .den ? (0xbda4f4, 0xf3a9c4, 0x93aeff, 0xcf92f7) : doba == .vecer ? (0x0e0c0f, 0x3a0a0f, 0x1c2029, 0x3b2227) : (0x0a090b, 0x25080c, 0x15171c, 0x1f1518)
         GeometryReader { g in
             ZStack {
-                LinearGradient(colors: [Color(red: 0.95, green: 0.955, blue: 0.975), Color(red: 0.973, green: 0.941, blue: 0.929)], startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [Color(red: 0.80, green: 0.86, blue: 1), .clear], center: .topLeading, startRadius: 0, endRadius: g.size.width * 0.8)
-                RadialGradient(colors: [Color(red: 0.90, green: 0.835, blue: 1), .clear], center: .topTrailing, startRadius: 0, endRadius: g.size.width * 0.7)
+                LinearGradient(colors: [b(c.0), b(c.1)], startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [b(c.2), b(c.2).opacity(0)], center: .topLeading, startRadius: 0, endRadius: g.size.width * 0.8)
+                RadialGradient(colors: [b(c.3), b(c.3).opacity(0)], center: .topTrailing, startRadius: 0, endRadius: g.size.width * 0.7)
             }
         }
     }
@@ -107,7 +110,7 @@ struct WidgetStredni: View {
     }
     private var mikrofon: some View {
         Link(destination: StavWidgetu.hlas) {
-            Image(systemName: "mic.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44)
+            Image(systemName: "mic.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(plne ? Barva.naBarve : .white).frame(width: 44, height: 44)
                 .background(plne ? Barva.akcent : Color.white.opacity(0.2), in: Circle())
         }.accessibilityLabel("Mluvit s Jarvisem")
     }
@@ -117,7 +120,7 @@ struct WidgetStredni: View {
             Text(n.map(text) ?? "nevím").font(.caption2.weight(.semibold)).foregroundStyle((n ?? 0) > 0 ? Barva.text : Barva.slabsi).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.white.opacity(plne ? 0.86 : 0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityElement(children: .combine)
+        .background(plne ? Barva.kartaDole : Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityElement(children: .combine)
     }
 }
 

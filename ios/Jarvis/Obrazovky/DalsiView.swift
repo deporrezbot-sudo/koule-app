@@ -122,11 +122,12 @@ struct KartaObnovy: View {
 struct NastaveniView: View {
     @EnvironmentObject var v: Velin
     @EnvironmentObject var zamek: Zamek
+    @ObservedObject private var denni = Denni.spolecne
     @AppStorage("nahlas") private var nahlas = true
     @State private var odhlasit = false
     var body: some View {
         Group {
-            Form {
+            Form { Group {
                 Section {
                     if let p = v.push.data {
                         if let d = p.vypnutoDo, d > v.ted() { HStack { Label("Vypnutá do \(Cas.den(d, v.ted()).lowercased()) \(Cas.hodiny(d))", systemImage: "bell.slash.fill"); Spacer(); Button("Zapnout") { zmen { $0.vypnutoDo = nil } } } }
@@ -140,6 +141,7 @@ struct NastaveniView: View {
                 if let p = v.push.data, p.umiSouhrn {
                     Section { souhrn("Ranní souhrn", \.souhrnRano, "08:00"); souhrn("Večerní souhrn", \.souhrnVecer, "21:00") } header: { hl("Souhrn") } footer: { hl("Ráno, co tě dnes čeká, večer, jak to dopadlo. Přijde přes ntfy, i když je ticho.") }
                 }
+                Section { Picker("Vzhled", selection: $denni.volba) { ForEach(Doba.Volba.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") } footer: { hl("Světlý je barevný. Sám: přes den barevný, od 18:00 do 6:00 tmavý.") }
                 Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber Jarvis, Mluvit. V appce stačí podržet M uprostřed dole.") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {
@@ -156,7 +158,7 @@ struct NastaveniView: View {
                 if let x = v.obnova { Section { KartaObnovy(x: x) } }
                 if !v.cekajiciTelefony.isEmpty { Section { ForEach(v.cekajiciTelefony) { KartaTelefonu(t: $0) } } header: { hl("Čeká na potvrzení") } }
                 Section { NavigationLink("Licence") { ScrollView { Text(Licence.text).font(.caption.monospaced()).padding() }.navigationTitle("Licence") } }
-            }
+            }.listRowBackground(Barva.plocha) }
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle("Nastavení").navigationBarTitleDisplayMode(.inline)
         }

@@ -39,7 +39,6 @@ targets:
         NSMicrophoneUsageDescription: Abys mohl Jarvisovi říct, co chceš.
         NSSpeechRecognitionUsageDescription: Jarvis převádí tvůj hlas na text (v telefonu, když to iOS umí, jinak přes Apple).
         ITSAppUsesNonExemptEncryption: false
-        UIUserInterfaceStyle: Light
         UIRequiresFullScreen: true
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)

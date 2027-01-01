@@ -27,18 +27,26 @@ struct Mozaika: Layout {
 struct Pozadi: View {
     @Environment(\.vec) private var vec
     @Environment(\.bezPozadi) private var bez
-    var body: some View { if bez { Color.clear } else { Color(red: 0.957, green: 0.949, blue: 0.969).overlay(alignment: .top) { plne }.clipped().ignoresSafeArea().accessibilityHidden(true) } }
+    @ObservedObject private var denni = Denni.spolecne
+    private var podklad: Color { switch denni.doba { case .den: return Self.b(0xbda4f4); case .vecer: return Self.b(0x0a080a); case .noc: return Self.b(0x070608) } }
+    private static func b(_ v: UInt32, _ k: Double = 1) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255).opacity(k) }
+    var body: some View { if bez { Color.clear } else { podklad.overlay(alignment: .top) { plne }.clipped().ignoresSafeArea().accessibilityHidden(true) } }
     private var plne: some View {
-        let o = UIScreen.main.bounds, w = o.width, h = o.height
+        let o = UIScreen.main.bounds, w = o.width, h = o.height, tma = denni.doba.tmava
+        func zare(_ c: UInt32, _ x: Double, _ y: Double, _ r: Double) -> RadialGradient { RadialGradient(colors: [Self.b(c), Self.b(c, 0)], center: UnitPoint(x: x, y: y), startRadius: 0, endRadius: w * r) }
         return ZStack {
             if let vec {
-                LinearGradient(stops: [.init(color: vec.barva.opacity(0.24), location: 0), .init(color: vec.barva.opacity(0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(stops: [.init(color: vec.barva.opacity(tma ? 0.3 : 0.24), location: 0), .init(color: vec.barva.opacity(tma ? 0.14 : 0.11), location: 0.22), .init(color: vec.barva.opacity(0), location: 0.5)], startPoint: .top, endPoint: .bottom)
                 znak(vec, w).position(x: w * 0.66, y: h * 0.57)
             } else {
-                RadialGradient(colors: [Color(red: 0.79, green: 0.86, blue: 1), Color(red: 0.79, green: 0.86, blue: 1).opacity(0)], center: UnitPoint(x: 0.02, y: 0), startRadius: 0, endRadius: w * 0.95)
-                RadialGradient(colors: [Color(red: 0.886, green: 0.824, blue: 1), Color(red: 0.886, green: 0.824, blue: 1).opacity(0)], center: UnitPoint(x: 1, y: 0.07), startRadius: 0, endRadius: w * 0.95)
+                switch denni.doba {
+                case .den: zare(0x93aeff, 0.04, 0, 1.15); zare(0xcf92f7, 1.06, 0.14, 1.15)
+                case .vecer: zare(0x3b2227, 0.88, 0, 0.95); zare(0x1c2029, 0, 0.38, 1.05)
+                case .noc: zare(0x1b1518, 0.7, 0, 0.9)
+                }
             }
-            RadialGradient(colors: [Color(red: 1, green: 0.89, blue: 0.84), Color(red: 1, green: 0.89, blue: 0.84).opacity(0)], center: UnitPoint(x: 1, y: 0.98), startRadius: 0, endRadius: w * 0.95)
+            if denni.doba == .den { zare(0xf08cc8, 0, 0.88, 1) }
+            ZareZespodu(doba: denni.doba)
         }.frame(width: w, height: h)
     }
     @ViewBuilder private func znak(_ v: Vec, _ w: CGFloat) -> some View {
@@ -50,7 +58,7 @@ struct Sklo: ViewModifier {
     var roh: CGFloat = 26
     func body(content: Content) -> some View {
         let t = RoundedRectangle(cornerRadius: roh, style: .continuous)
-        content.background { t.fill(LinearGradient(colors: [.white.opacity(0.94), .white.opacity(0.84)], startPoint: .top, endPoint: .bottom)).overlay { t.strokeBorder(.white, lineWidth: 1) }.shadow(color: Barva.stin, radius: 12, y: 7) }
+        content.background { t.fill(LinearGradient(colors: [Barva.kartaNahore, Barva.kartaDole], startPoint: .top, endPoint: .bottom)).overlay { t.strokeBorder(Barva.kartaOkraj, lineWidth: 1) }.shadow(color: Barva.stin, radius: 12, y: 7) }
     }
 }
 extension View { func sklo(_ roh: CGFloat = 26) -> some View { modifier(Sklo(roh: roh)) } }
@@ -63,7 +71,7 @@ extension View {
 struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.95 : 1).opacity(c.isPressed ? 0.88 : 1).animation(.snappy(duration: 0.2), value: c.isPressed) } }
 
 extension Barva {
-    static let stin = Color(red: 0.24, green: 0.16, blue: 0.35).opacity(0.1)
+    static let stin = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.45) : UIColor(red: 0.23, green: 0.10, blue: 0.50, alpha: 0.2) })
     private static func b(_ v: UInt32) -> Color { Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     static let modra = b(0x5b6fd6), zelena = b(0x4f9a7a), oranzova = b(0xc96a00), fialova = b(0x7a45e6), tyrkys = b(0x0b7f92), ruzova = b(0xcf2f77), seda = b(0x5b6478)
     static func veci(_ id: String) -> Color {

@@ -28,7 +28,7 @@ struct PruhPrubehu: View {
             }
             if let h = p.pruh {
                 GeometryReader { g in
-                    Capsule().fill(Barva.plocha2).overlay(alignment: .leading) { Capsule().fill(p.stav == "stoji" ? Barva.pozorPlna : Barva.akcent).frame(width: g.size.width * h) }.clipShape(Capsule())
+                    Capsule().fill(Barva.plocha2).overlay(alignment: .leading) { Capsule().fill(p.stav == "stoji" ? Barva.pozorPlna : Barva.prubeh).frame(width: g.size.width * h) }.clipShape(Capsule())
                 }.frame(height: 5).accessibilityHidden(true)
             }
             let u = p.udaje(v.ted())

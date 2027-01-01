@@ -6,24 +6,34 @@ enum Barva {
         func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
         return Color(UIColor { $0.userInterfaceStyle == .dark ? c(t) : c(s) })
     }
-    static let pozadi = dve(0xf4f2f7, 0x000000)
-    static let plocha = dve(0xffffff, 0x1b1c20)
-    static let plocha2 = dve(0xeceaf3, 0x2b2933)
-    static let text = dve(0x17141f, 0xfbfbfc)
+    private static func bila(_ s: CGFloat, _ t: CGFloat) -> Color { Color(UIColor { UIColor(white: 1, alpha: $0.userInterfaceStyle == .dark ? t : s) }) }
+    static let kartaNahore = bila(0.55, 0.12), kartaDole = bila(0.36, 0.06), kartaOkraj = bila(0.34, 0.09)
+    static let pruh = bila(0.5, 0.11)
+    static let dlazdice = bila(0.56, 0.12)
+    static func listu(_ tma: Bool) -> [Color] {
+        tma ? [Color(red: 0.12, green: 0.10, blue: 0.12), Color(red: 0.03, green: 0.025, blue: 0.03)] : [Color(red: 0.73, green: 0.79, blue: 1), Color(red: 0.83, green: 0.75, blue: 0.97), Color(red: 0.96, green: 0.78, blue: 0.79)]
+    }
+    static let bublina = dve(0x2b1858, 0x2f2a2f)
+    static let kolecko = dve(0x3c17b4, 0xf7f5f6)
+    static let pozadi = dve(0xbda4f4, 0x0a080a)
+    static let plocha = dve(0xe9dcff, 0x1b181b)
+    static let plocha2 = dve(0xd9c8fa, 0x2f2a2f)
+    static let text = dve(0x1a1030, 0xf7f5f6)
     static let cerna = Color(red: 0.09, green: 0.08, blue: 0.12)
-    static let hlavni = dve(0x17141f, 0xfbfbfc)
-    static let slabsi = dve(0x625e70, 0xa9a5b8)
-    static let okraj = dve(0xe2dfea, 0x35323e)
-    static let akcent = dve(0x5b41e0, 0xa997ff)
-    static let naBarve = dve(0xffffff, 0x101114)
-    static let ok = dve(0x3d384b, 0xd8d4e4)
-    static let pozor = dve(0x9a5600, 0xffb547)
-    static let chyba = dve(0xcb3227, 0xff7a6e)
+    static let hlavni = dve(0x24124e, 0xf7f5f6)
+    static let slabsi = dve(0x382b54, 0xbcb5b9)
+    static let okraj = dve(0xbfa9ea, 0x353035)
+    static let akcent = dve(0x3c17b4, 0xf7f5f6)
+    static let naBarve = dve(0xffffff, 0x141013)
+    static let ok = dve(0x33284c, 0xd9d4d7)
+    static let pozor = dve(0x572900, 0xffbe5c)
+    static let chyba = dve(0x7d0b0b, 0xffa07a)
     static func kalendare(_ d: DruhKalendare) -> Color { switch d { case .ugc: return kUgc; case .hokej: return kHokej; case .osobni: return kOsobni } }
-    private static let kUgc = dve(0x7038e0, 0xb79bff), kHokej = dve(0x00758a, 0x45cbdf), kOsobni = dve(0xbd2f79, 0xff85bd)
-    static let nevim = dve(0x625e70, 0xa9a5b8)
+    private static let kUgc = dve(0x4418a4, 0xcbb8ff), kHokej = dve(0x004454, 0x5cd6e8), kOsobni = dve(0x76104a, 0xffa3cd)
+    static let prubeh = dve(0x3c17b4, 0xff3b36)
+    static let nevim = dve(0x382b54, 0xbcb5b9)
 
-    static let pozorPlna = dve(0xd97706, 0xffb547)
+    static let pozorPlna = dve(0xa85400, 0xffbe5c)
     static func plna(_ s: StavKarty) -> Color { s == .pozor ? pozorPlna : stavu(s) }
 
     static func stavu(_ s: StavKarty) -> Color { switch s { case .ok: return ok; case .pozor: return pozor; case .chyba: return chyba; case .nevim: return nevim } }

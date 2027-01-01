@@ -40,7 +40,7 @@ struct KartaCeka: View {
                     Text(nazev(o)).font(.title2.weight(.bold)).foregroundStyle(.white).lineLimit(pismo.isAccessibilitySize ? 5 : o.oVideu ? 2 : 3).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 50, height: 50).background(.white, in: Circle())
+                Image(systemName: o.oVideu ? "play.fill" : "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.cerna).frame(width: 50, height: 50).background(.white, in: Circle())
             }.padding(18)
         }.frame(height: pismo.isAccessibilitySize ? 400 : 238).frame(maxWidth: .infinity).contentShape(Rectangle())
     }
@@ -53,7 +53,7 @@ struct KartaCeka: View {
                     if let c = o.castka { Text("Nejvýš \(c)").font(.subheadline).foregroundStyle(Barva.slabsi) }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 50, height: 50).background(Barva.hlavni, in: Circle())
+                Image(systemName: "arrow.right").font(.system(size: 19, weight: .semibold)).foregroundStyle(Barva.naBarve).frame(width: 50, height: 50).background(Barva.hlavni, in: Circle())
             }
         }.padding(20).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }

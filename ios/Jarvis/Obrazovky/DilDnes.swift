@@ -61,20 +61,20 @@ struct DilDnes: View {
     private func ikona(_ strana: CGFloat, bila: Bool, zdroj: Bool = false) -> some View {
         let s = domena.map { v.stav($0) } ?? .ok, t = domena?.ztisena(v.ted()) ?? false
         return Group {
-            if d.id == "vec:ceka" { Text("\(v.cekaNaTebe)").font(.system(size: strana * 0.42, weight: .bold)).monospacedDigit().foregroundStyle(.white).frame(width: strana, height: strana).background(Barva.hlavni, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)) }
+            if d.id == "vec:ceka" { Text("\(v.cekaNaTebe)").font(.system(size: strana * 0.42, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).frame(width: strana, height: strana).background(Barva.hlavni, in: RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous)) }
             else if zdroj { ObrazDilu(id: d.id, strana: strana, bila: bila).rozvin(d.id, strana * 0.29) }
             else { ObrazDilu(id: d.id, strana: strana, bila: bila) }
         }
         .saturation(s == .nevim ? 0.2 : 1).opacity(s == .nevim ? 0.5 : 1)
         .overlay(alignment: .topTrailing) {
-            if t { znacka("bell.slash.fill", Barva.slabsi, .white) }
-            else if v.spojeno, s == .chyba { znacka("exclamationmark", .white, Barva.chyba) }
-            else if v.spojeno, s == .pozor { znacka("exclamationmark", Barva.text, .white) }
-            else if v.spojeno, s == .nevim { znacka("questionmark", Barva.slabsi, .white) }
+            if t { znacka("bell.slash.fill", Barva.slabsi, Barva.plocha) }
+            else if v.spojeno, s == .chyba { znacka("exclamationmark", Barva.naBarve, Barva.chyba) }
+            else if v.spojeno, s == .pozor { znacka("exclamationmark", Barva.text, Barva.plocha) }
+            else if v.spojeno, s == .nevim { znacka("questionmark", Barva.slabsi, Barva.plocha) }
         }
     }
     private func znacka(_ z: String, _ barva: Color, _ pod: Color) -> some View {
-        Image(systemName: z).font(.system(size: 11, weight: .heavy)).foregroundStyle(barva).frame(width: 21, height: 21).background(pod, in: Circle()).overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }.shadow(color: Barva.stin, radius: 2, y: 1).offset(x: 7, y: -7)
+        Image(systemName: z).font(.system(size: 11, weight: .heavy)).foregroundStyle(barva).frame(width: 21, height: 21).background(pod, in: Circle()).overlay { Circle().strokeBorder(Barva.plocha, lineWidth: 1.5) }.shadow(color: Barva.stin, radius: 2, y: 1).offset(x: 7, y: -7)
     }
     private var hodnota: String? {
         let k = d.klic

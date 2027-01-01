@@ -60,7 +60,7 @@ struct PrehledView: View {
         if v.chybaServeru != nil { return "Server hlásí chybu" }
         if !v.spojeno { return "Server se neozývá" }
         let p: String
-        switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: p = "Dobré ráno"; case 9..<11: p = "Dobré dopoledne"; case 11..<13: p = "Dobré poledne"; case 13..<18: p = "Dobré odpoledne"; default: p = "Dobrý večer" }
+        switch Cas.kalendar.component(.hour, from: v.ted()) { case 4..<9: p = "Dobré ráno"; case 9..<11: p = "Dobré dopoledne"; case 11..<13: p = "Dobré poledne"; case 13..<18: p = "Dobré odpoledne"; case 18..<22: p = "Dobrý večer"; default: p = "Dobrou noc" }
         return Soukrome.osloveni.isEmpty ? p : p + ", " + Soukrome.osloveni
     }
     private func ceka(_ s: Souhrn) -> Text {
@@ -193,7 +193,7 @@ struct UpravaDnes: View {
             .overlay { if vybrany == d.id { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Barva.akcent, lineWidth: 2.5) } }
     }
     private func ubrat(_ d: Dil) -> some View {
-        Button { dily.removeAll { $0.id == d.id }; if vybrany == d.id { vybrany = nil } } label: { Image(systemName: "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(.white).frame(width: 24, height: 24).background(Barva.hlavni, in: Circle()).overlay { Circle().stroke(.white, lineWidth: 2) }.frame(width: 44, height: 44).contentShape(Rectangle()) }
+        Button { dily.removeAll { $0.id == d.id }; if vybrany == d.id { vybrany = nil } } label: { Image(systemName: "minus").font(.system(size: 12, weight: .heavy)).foregroundStyle(Barva.naBarve).frame(width: 24, height: 24).background(Barva.hlavni, in: Circle()).overlay { Circle().stroke(Barva.plocha, lineWidth: 2) }.frame(width: 44, height: 44).contentShape(Rectangle()) }
             .buttonStyle(.plain).offset(x: -16, y: -16).accessibilityLabel("Ubrat \(DilDnes.nazev(d.id, v))")
     }
     private func posun(_ d: Dil, _ o: Int) { if let i = dily.firstIndex(of: d), dily.indices.contains(i + o) { dily = Rozlozeni.presun(dily, d.id, na: dily[i + o].id) } }
@@ -211,7 +211,7 @@ struct UpravaDnes: View {
                         Button { withAnimation(.snappy) { dily.append(Dil(id: id, velikost: velikost)); vybrany = nil } } label: {
                             VStack(spacing: 6) { ObrazDilu(id: id, strana: 50); Text(DilDnes.nazev(id, v)).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.72) }.foregroundStyle(Barva.text)
                                 .padding(.vertical, 6).frame(maxWidth: .infinity).contentShape(Rectangle())
-                                .overlay(alignment: .top) { Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, Barva.akcent).font(.system(size: 20)).offset(x: 24, y: 0) }
+                                .overlay(alignment: .top) { Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(Barva.naBarve, Barva.akcent).font(.system(size: 20)).offset(x: 24, y: 0) }
                         }.buttonStyle(Stisk()).accessibilityLabel("Přidat \(DilDnes.nazev(id, v))")
                     }
                 }.padding(.top, 5).padding(.horizontal, 3)
@@ -219,7 +219,7 @@ struct UpravaDnes: View {
             }.frame(height: 200)
         }
         .padding(.horizontal, 16).padding(.top, 16)
-        .background { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(.white).shadow(color: .black.opacity(0.1), radius: 16, y: -4).ignoresSafeArea(edges: .bottom) }
+        .background { UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous).fill(Barva.plocha).shadow(color: .black.opacity(0.1), radius: 16, y: -4).ignoresSafeArea(edges: .bottom) }
     }
     private var nabidka: [String] {
         let ma = Set(dily.map(\.id)), stranky = Set(DilDnes.udalosti(v).compactMap(\.stranka)).sorted()

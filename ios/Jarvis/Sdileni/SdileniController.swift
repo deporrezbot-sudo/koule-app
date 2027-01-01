@@ -9,7 +9,7 @@ final class SdileniController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         isModalInPresentation = true
-        overrideUserInterfaceStyle = .light
+        overrideUserInterfaceStyle = Klicenka.doba(Date()).tmava ? .dark : .light
         m.overPrihlaseni()
         m.zavri = { [weak self] poslano in
             guard let self, !self.hotovo else { return }

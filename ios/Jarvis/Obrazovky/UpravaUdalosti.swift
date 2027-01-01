@@ -27,7 +27,7 @@ struct UpravaUdalosti: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 Section {
                     TextField("Název", text: $p.nazev, axis: .vertical).lineLimit(1...3)
                     TextField("Místo", text: $p.misto)
@@ -55,7 +55,7 @@ struct UpravaUdalosti: View {
                 } footer: { if p.opakovani?.kazdy == .mesic, Cas.kalendar.component(.day, from: p.od) > 28 { Text("Měsíce, které tenhle den nemají, se vynechají.") } }
                 Section { TextField("Poznámka", text: $p.poznamka, axis: .vertical).lineLimit(2...8) }
                 if !v.spojeno { Section { Label("Bez spojení. Uloží se do telefonu a odejde, až to půjde.", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor) } }
-            }
+            }.listRowBackground(Barva.plocha) }
             .environment(\.timeZone, Cas.praha).environment(\.calendar, Cas.kalendar)
             .scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle(nova ? "Nová událost" : "Upravit událost").navigationBarTitleDisplayMode(.inline)
