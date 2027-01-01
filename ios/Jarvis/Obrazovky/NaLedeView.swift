@@ -90,7 +90,7 @@ struct NaLedeView: View {
             tlacitko("backward.fill", "Zpět", i > 0) { jdi(i - 1) }
             Button { p.prepni(v.ted()) } label: { Image(systemName: p.bezi == nil ? "play.fill" : "pause.fill").font(.system(size: 32, weight: .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 88).background(.white, in: RoundedRectangle(cornerRadius: 30, style: .continuous)) }.accessibilityLabel(p.bezi == nil ? "Start" : "Pauza")
             if i + 1 < kroky.count { tlacitko("forward.fill", "Další", true) { jdi(i + 1) } } else { tlacitko("flag.checkered", "Konec", true) { if !zamceno { ukoncit = true } } }
-        }.buttonStyle(Stisk()).padding(.top, kroky.indices.contains(i + 1) ? 0 : 20).padding(.bottom, 12)
+        }.buttonStyle(Stisk()).padding(.top, kroky.indices.contains(i + 1) ? 0 : 20).padding(.bottom, 12).sensoryFeedback(.impact(weight: .medium), trigger: p.krok)
     }
     private func tlacitko(_ znak: String, _ nazev: String, _ jde: Bool, _ co: @escaping () -> Void) -> some View {
         Button(action: co) { VStack(spacing: 5) { Image(systemName: znak).font(.system(size: 24, weight: .bold)); Text(nazev).font(.subheadline.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 88).background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 30, style: .continuous)) }.disabled(!jde).opacity(jde ? 1 : 0.3)

@@ -12,6 +12,11 @@ struct TestyView: View {
                 if let kdy = k.testy.kdy, k.testy.data != nil, k.testy.chyba != nil || !v.spojeno { StaraData(kdy: kdy) }
                 if k.testy.neumi { Prazdno(znak: "hourglass", text: "Server testy zatím neumí") }
                 else if let d = k.testy.data {
+                    ForEach(k.konceptyTestu.values.sorted { $0.klic < $1.klic }, id: \.klic) { x in
+                        Button { zadani = Zadani(test: d.testy.first { $0.nazev == x.test }) } label: {
+                            Label("Rozdělané měření: \(x.test ?? (x.nazev.isEmpty ? "nový test" : x.nazev)) (\(x.vyplneno)) – pokračovat", systemImage: "pencil.circle.fill")
+                        }.buttonStyle(Tlacitko(siroke: true))
+                    }
                     if d.testy.isEmpty {
                         VStack(spacing: 12) {
                             Prazdno(znak: "stopwatch", text: "Zatím žádné testy", pod: "Zadej první měření přímo na ledě.")
@@ -116,6 +121,8 @@ struct ZadaniTestu: View {
     @State private var jenDnes = true
     @State private var ukladam = false
     @State private var chyba: String?
+    @State private var obnoveno = false
+    @State private var zahodit = false
     @FocusState private var pole: String?
 
     private var hraci: [Hrac] {
@@ -125,6 +132,15 @@ struct ZadaniTestu: View {
         return p.isEmpty ? vse : vse.filter { p.contains($0.id) }
     }
     private var vysledky: [String: Double?] { hodnoty.compactMapValues { t in t.trimmingCharacters(in: .whitespaces).isEmpty ? nil : PrehledTestu.cti(t) } }
+    private var koncept: KonceptTestu { KonceptTestu(test: test?.nazev, nazev: nazev, jednotka: jednotka, datum: String(Cas.iso(datum).prefix(10)), hodnoty: hodnoty) }
+    private func obnov() {
+        guard !obnoveno else { return }
+        obnoveno = true
+        guard let x = k.konceptyTestu[test?.nazev ?? ""] else { return }
+        nazev = x.nazev; jednotka = x.jednotka; hodnoty = x.hodnoty
+        if let d = Cas.cti(x.datum) { datum = d }
+        if !x.hodnoty.isEmpty { jenDnes = false }
+    }
     private var spatne: Bool { hodnoty.contains { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty && PrehledTestu.cti($0.value) == nil } }
     var body: some View {
         NavigationStack {
@@ -153,14 +169,20 @@ struct ZadaniTestu: View {
                 if spatne { Section { Label("Některé číslo nejde přečíst (použij čárku nebo tečku).", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Barva.pozor) } }
                 if let chyba { Section { Label(chyba, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Barva.chyba) } }
             }
-            .scrollContentBackground(.hidden).background(Pozadi())
+            .disabled(ukladam).scrollContentBackground(.hidden).background(Pozadi())
             .navigationTitle(test == nil ? "Nový test" : "Měření").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { zavri() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { if koncept.prazdny { zavri() } else { zahodit = true } } }
                 ToolbarItem(placement: .confirmationAction) { if ukladam { ProgressView() } else { Button("Uložit") { Task { await uloz() } }.disabled(vysledky.isEmpty || spatne || (test == nil && nazev.trimmingCharacters(in: .whitespaces).isEmpty)) } }
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Další") { dalsi() }; Button("Hotovo") { pole = nil } }
             }
-        }.interactiveDismissDisabled(ukladam || !hodnoty.isEmpty)
+            .confirmationDialog("Zapsaná čísla ještě nejsou uložená", isPresented: $zahodit, titleVisibility: .visible) {
+                Button("Nechat rozdělané a zavřít") { zavri() }
+                Button("Zahodit", role: .destructive) { k.zahodKoncept(test?.nazev ?? ""); zavri() }
+            }
+            .onAppear { obnov() }
+            .onChange(of: koncept) { _, x in if obnoveno, !ukladam { k.uloz(x) } }
+        }.interactiveDismissDisabled(ukladam || !koncept.prazdny)
     }
     private func dalsi() {
         guard let p = pole, let i = hraci.firstIndex(where: { $0.id == p }) else { return }
@@ -169,7 +191,7 @@ struct ZadaniTestu: View {
     private func uloz() async {
         ukladam = true; chyba = nil
         let den = String(Cas.iso(datum).prefix(10))
-        do { try await k.ulozTest(datum: den, nazev: test?.nazev ?? nazev.trimmingCharacters(in: .whitespaces), jednotka: test == nil ? jednotka.trimmingCharacters(in: .whitespaces) : nil, vysledky: vysledky); zavri() }
+        do { try await k.ulozTest(datum: den, nazev: test?.nazev ?? nazev.trimmingCharacters(in: .whitespaces), jednotka: test == nil ? jednotka.trimmingCharacters(in: .whitespaces) : nil, vysledky: vysledky); k.zahodKoncept(test?.nazev ?? ""); zavri() }
         catch { chyba = error.localizedDescription }
         ukladam = false
     }

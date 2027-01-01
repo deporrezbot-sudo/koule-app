@@ -65,7 +65,7 @@ final class DotykyHokej: XCTestCase {
         otevriHokej(); zalozka("Dnes")
         klep("Napsat trénink větou")
         nadpis("Trénink z věty", "trénink z věty")
-        let pole = vsude("label == %@ OR placeholderValue == 'Co se bude dělat'", "Co se bude dělat")
+        let pole = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND label == 'Co se bude dělat'", XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
         XCTAssert(pole.waitForExistence(timeout: 6), "není pole na větu")
         klepni(pole); app.typeText("Začnem bruslením přes kužely, pak kačenky, na konec hra na malý")
         klep("Hotovo")

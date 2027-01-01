@@ -72,7 +72,7 @@ struct TreninkVetaView: View {
     private var pole: some View {
         TextField("Co se bude dělat", text: $text, prompt: Text("Třeba: začnem bruslením přes kužely, pak 2 na 1, na konec hra na malý").foregroundStyle(Barva.slabsi), axis: .vertical)
             .lineLimit(3...10).focused($veta).padding(16).sklo(20).disabled(jarvis != nil)
-            .accessibilityHint("Piš nebo diktuj mikrofonem na klávesnici. Pod textem se hned ukáže rozložený trénink.")
+            .accessibilityLabel("Co se bude dělat").accessibilityHint("Piš nebo diktuj mikrofonem na klávesnici. Pod textem se hned ukáže rozložený trénink.")
     }
     private static let ukazky = ["Začnem bruslením přes kužely, pak 2 na 1, na konec hra na malý", "Rozbruslení, přihrávky ve dvojicích, střelba z první, na konec zápas", "Rozbruslení dokola, pak stanoviště: přihrávky, střelba, slalom s pukem, na konec hra 3 na 3"]
     private var priklady: some View {

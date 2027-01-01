@@ -424,3 +424,57 @@ struct PrehledTestu: Equatable {
     }
     static func cti(_ t: String) -> Double? { Double(t.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite ? $0 : nil } }
 }
+
+
+struct ChybaOdeslani: Equatable { var text: String, trvala: Bool }
+
+extension Chyba {
+    var trvala: Bool { switch self { case .text, .konflikt, .neumi, .klic: return true; default: return false } }
+}
+
+struct FrontaDochazky: Equatable {
+    var zmeny: [String: ZmenyDochazky] = [:]
+    private(set) var posila: Set<String> = []
+    private(set) var chyby: [String: ChybaOdeslani] = [:]
+    init(_ zmeny: [String: ZmenyDochazky] = [:]) { self.zmeny = zmeny.filter { !$0.value.prazdne } }
+
+    mutating func zmen(_ klic: String, vychozi: ZmenyDochazky, _ f: (inout ZmenyDochazky) -> Void) {
+        var z = zmeny[klic] ?? vychozi
+        f(&z)
+        zmeny[klic] = z.prazdne ? nil : z
+        chyby[klic] = nil
+    }
+    mutating func zacni(_ klic: String) -> ZmenyDochazky? {
+        guard !posila.contains(klic), let z = zmeny[klic], !z.prazdne else { return nil }
+        posila.insert(klic)
+        return z
+    }
+    @discardableResult mutating func uspech(_ klic: String, _ odeslane: ZmenyDochazky) -> Bool {
+        posila.remove(klic); chyby[klic] = nil
+        guard let zbytek = zmeny[klic]?.bez(odeslane) else { return false }
+        zmeny[klic] = zbytek.prazdne ? nil : zbytek
+        return !zbytek.prazdne
+    }
+    mutating func neuspech(_ klic: String, _ chyba: ChybaOdeslani) {
+        posila.remove(klic)
+        if zmeny[klic] != nil { chyby[klic] = chyba }
+    }
+    mutating func pust(_ klic: String) { posila.remove(klic) }
+    mutating func zahod(_ klic: String) { zmeny[klic] = nil; chyby[klic] = nil }
+    var kOdeslani: [String] { zmeny.keys.filter { !posila.contains($0) && chyby[$0]?.trvala != true }.sorted() }
+    var odlozena: FrontaDochazky { FrontaDochazky(zmeny) }
+}
+
+enum StavNacteni: Equatable {
+    case nacitam
+    case znamo
+    case neznamo
+    static func zjisti(maKopii: Bool, chyba: Bool) -> StavNacteni { maKopii ? .znamo : chyba ? .neznamo : .nacitam }
+}
+
+struct KonceptTestu: Codable, Equatable {
+    var test: String?, nazev = "", jednotka = "", datum = "", hodnoty: [String: String] = [:]
+    var prazdny: Bool { hodnoty.values.allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty } }
+    var klic: String { test ?? "" }
+    var vyplneno: Int { hodnoty.values.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count }
+}

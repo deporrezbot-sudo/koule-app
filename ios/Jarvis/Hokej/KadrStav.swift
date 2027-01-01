@@ -9,12 +9,13 @@ final class KadrStav: ObservableObject {
     @Published private(set) var dochazky: [String: Dochazka] = [:]
     @Published private(set) var dochazkaChyba: [String: String] = [:]
     @Published private(set) var dochazkaKdy: [String: Date] = [:]
-    @Published private(set) var fronta: [String: ZmenyDochazky] = [:]
-    @Published private(set) var odesilam: Set<String> = []
-    @Published private(set) var odeslaniChyba: [String: String] = [:]
+    @Published private(set) var fronta = FrontaDochazky()
+    @Published private(set) var konceptyTestu: [String: KonceptTestu] = [:]
     @Published var pravidla = Zdroj<UlozenaPravidla>()
     @Published var testy = Zdroj<PrehledTestu>()
-    private var odeslani: [String: Task<Void, Never>] = [:]
+    private var cekani: [String: Task<Void, Never>] = [:]
+    private var zapsano: [String: Int] = [:]
+    private var epocha = 0
 
     struct UlozenaPravidla: Equatable { var pravidla: PravidlaDresu, text: String, verze: String? }
 
@@ -26,10 +27,24 @@ final class KadrStav: ObservableObject {
     func ted() -> Date { v?.ted() ?? Date() }
 
     func pripoj(_ v: Velin) {
-        let prvne = self.v == nil
         self.v = v
-        if prvne { nactiZTelefonu() }
-        for k in fronta.keys { naplanuj(k, hned: true) }
+        nactiZTelefonu()
+        poSpojeni()
+    }
+    func poSpojeni() { for k in fronta.kOdeslani { naplanuj(k, hned: true) } }
+
+    struct Odlozene { var fronta: FrontaDochazky, koncepty: [String: KonceptTestu] }
+    var odlozene: Odlozene { Odlozene(fronta: fronta.odlozena, koncepty: konceptyTestu) }
+    func vycisti() {
+        epocha += 1
+        for t in cekani.values { t.cancel() }
+        cekani = [:]; zapsano = [:]
+        kadr = Zdroj(); karty = [:]; kartaChyba = [:]; dochazky = [:]; dochazkaChyba = [:]; dochazkaKdy = [:]
+        fronta = FrontaDochazky(); konceptyTestu = [:]; pravidla = Zdroj(); testy = Zdroj()
+    }
+    func vrat(_ o: Odlozene) {
+        fronta = o.fronta; konceptyTestu = o.koncepty
+        ulozFrontu(); ulozKoncepty()
     }
 
     var hraci: [Hrac] { kadr.data ?? [] }
@@ -77,26 +92,30 @@ final class KadrStav: ObservableObject {
     func klic(_ t: Trenink) -> String { Dochazka.klic(t.datum, t.druh.rawValue) }
     func dochazka(_ t: Trenink) -> Dochazka {
         let k = klic(t)
-        return (dochazky[k] ?? Dochazka(datum: t.datum, druh: t.druh.rawValue)).s(fronta[k])
+        return (dochazky[k] ?? Dochazka(datum: t.datum, druh: t.druh.rawValue)).s(fronta.zmeny[k])
     }
-    func nacteno(_ t: Trenink) -> Bool { dochazky[klic(t)] != nil }
-    func cekaNaOdeslani(_ t: Trenink) -> Int { fronta[klic(t)].map { $0.stavy.count + $0.dresy.count + ($0.petky == nil ? 0 : 1) + ($0.uzavreno == nil ? 0 : 1) } ?? 0 }
+    func stavNacteni(_ t: Trenink) -> StavNacteni { .zjisti(maKopii: dochazky[klic(t)] != nil, chyba: dochazkaChyba[klic(t)] != nil) }
+    func cekaNaOdeslani(_ t: Trenink) -> Int { fronta.zmeny[klic(t)].map { $0.stavy.count + $0.dresy.count + ($0.petky == nil ? 0 : 1) + ($0.uzavreno == nil ? 0 : 1) } ?? 0 }
     func chybaDochazky(_ t: Trenink) -> String? { dochazkaChyba[klic(t)] }
-    func chybaOdeslani(_ t: Trenink) -> String? { odeslaniChyba[klic(t)] }
+    func chybaOdeslani(_ t: Trenink) -> ChybaOdeslani? { fronta.chyby[klic(t)] }
     func kdyDochazka(_ t: Trenink) -> Date? { dochazkaKdy[klic(t)] }
 
     func nactiDochazku(_ t: Trenink) async {
         guard let v else { return }
-        let k = klic(t)
+        let k = klic(t), e = epocha
+        if dochazky[k] == nil, let u = Uloziste.nacti("hokej-dochazka-" + k), let d = Dochazka(J(data: u.data)) { dochazky[k] = d; dochazkaKdy[k] = u.kdy }
+        let pred = zapsano[k]
         do {
-            let j = try await v.nacti("api/velin/hokej/dochazka?datum=\(t.datum)&druh=\(t.druh.rawValue)", klic: "hokej-dochazka-" + k)
-            if let d = Dochazka(j) { dochazky[k] = d; dochazkaKdy[k] = j.cas("data_z") ?? ted(); dochazkaChyba[k] = nil }
+            let j = try await v.nacti("api/velin/hokej/dochazka?datum=\(t.datum)&druh=\(t.druh.rawValue)", uloz: false)
+            guard e == epocha, pred == zapsano[k] else { return }
+            if let d = Dochazka(j) { prijmi(d, j, k); dochazkaChyba[k] = nil }
         } catch is CancellationError { return }
-        catch {
-            if dochazky[k] == nil, let u = Uloziste.nacti("hokej-dochazka-" + k), let d = Dochazka(J(data: u.data)) { dochazky[k] = d; dochazkaKdy[k] = u.kdy }
-            dochazkaChyba[k] = error.localizedDescription
-        }
-        if fronta[k] != nil { naplanuj(k, hned: true) }
+        catch { guard e == epocha else { return }; dochazkaChyba[k] = error.localizedDescription }
+        if fronta.kOdeslani.contains(k) { naplanuj(k, hned: true) }
+    }
+    private func prijmi(_ d: Dochazka, _ j: J, _ k: String) {
+        dochazky[k] = d; dochazkaKdy[k] = j.cas("data_z") ?? ted()
+        if let data = try? JSONSerialization.data(withJSONObject: j.d) { Uloziste.uloz("hokej-dochazka-" + k, data) }
     }
     func nastav(_ s: StavDochazky?, _ hracId: String, _ t: Trenink) { zmen(t) { $0.stavy[hracId] = .some(s) } }
     func nastavVsem(_ s: StavDochazky?, _ ids: [String], _ t: Trenink) { zmen(t) { z in for i in ids { z.stavy[i] = .some(s) } } }
@@ -111,43 +130,55 @@ final class KadrStav: ObservableObject {
     func uzavri(_ t: Trenink) { zmen(t) { $0.uzavreno = true } }
     private func zmen(_ t: Trenink, _ f: (inout ZmenyDochazky) -> Void) {
         let k = klic(t)
-        var z = fronta[k] ?? ZmenyDochazky(datum: t.datum, druh: t.druh.rawValue, od: t.cislo == nil ? t.od.map(Cas.iso) : nil, do: t.cislo == nil ? t.do.map(Cas.iso) : nil)
-        f(&z)
-        fronta[k] = z
+        fronta.zmen(k, vychozi: ZmenyDochazky(datum: t.datum, druh: t.druh.rawValue, od: t.cislo == nil ? t.od.map(Cas.iso) : nil, do: t.cislo == nil ? t.do.map(Cas.iso) : nil), f)
         ulozFrontu()
         naplanuj(k, hned: false)
     }
-    private func naplanuj(_ k: String, hned: Bool) {
-        odeslani[k]?.cancel()
-        odeslani[k] = Task { [weak self] in
-            if !hned { do { try await Task.sleep(nanoseconds: 2_000_000_000) } catch { return } }
-            await self?.odesli(k)
+    private func naplanuj(_ k: String, hned: Bool, za: UInt64 = 2) {
+        cekani[k]?.cancel()
+        cekani[k] = Task { [weak self] in
+            if !hned { do { try await Task.sleep(nanoseconds: za * 1_000_000_000) } catch { return } }
+            guard !Task.isCancelled else { return }
+            Task { [weak self] in await self?.odesli(k) }
         }
     }
     func zkusOdeslat(_ t: Trenink) { naplanuj(klic(t), hned: true) }
+    func zahod(_ t: Trenink) {
+        fronta.zahod(klic(t)); ulozFrontu()
+        Task { await nactiDochazku(t) }
+    }
     private func odesli(_ k: String) async {
-        guard let v, let z = fronta[k], !z.prazdne, !odesilam.contains(k) else { return }
-        odesilam.insert(k); defer { odesilam.remove(k) }
+        guard let v, v.spojeni != nil, let z = fronta.zacni(k) else { return }
+        let e = epocha
         do {
             let j = try await v.posli("PUT", "api/velin/hokej/dochazka", z.telo)
-            if let d = Dochazka(j) { dochazky[k] = d; dochazkaKdy[k] = j.cas("data_z") ?? ted(); if let data = try? JSONSerialization.data(withJSONObject: j.d) { Uloziste.uloz("hokej-dochazka-" + k, data) } }
-            let zbytek = (fronta[k] ?? z).bez(z)
-            fronta[k] = zbytek.prazdne ? nil : zbytek
-            odeslaniChyba[k] = nil
+            guard e == epocha else { return }
+            zapsano[k, default: 0] += 1
+            if let d = Dochazka(j) { prijmi(d, j, k) }
+            let dalsi = fronta.uspech(k, z)
             ulozFrontu()
-            if fronta[k] != nil { naplanuj(k, hned: false) }
-        } catch is CancellationError { return }
+            if dalsi { naplanuj(k, hned: false) }
+            await v.obnovTreninky()
+        } catch is CancellationError { if e == epocha { fronta.pust(k) } }
         catch {
-            odeslaniChyba[k] = error.localizedDescription
-            odeslani[k] = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: 30_000_000_000) } catch { return }
-                await self?.odesli(k)
-            }
+            guard e == epocha else { return }
+            let trvala = (error as? Chyba)?.trvala ?? false
+            fronta.neuspech(k, ChybaOdeslani(text: error.localizedDescription, trvala: trvala))
+            if !trvala { naplanuj(k, hned: false, za: 30) }
         }
     }
-    private func ulozFrontu() { if let d = try? JSONEncoder().encode(fronta) { Uloziste.uloz("hokej-dochazka-fronta", d) } }
+    private func ulozFrontu() { if let d = try? JSONEncoder().encode(fronta.zmeny) { Uloziste.uloz("hokej-dochazka-fronta", d) } }
+    func uloz(_ k: KonceptTestu) {
+        let novy = k.prazdny ? nil : k
+        guard konceptyTestu[k.klic] != novy else { return }
+        konceptyTestu[k.klic] = novy
+        ulozKoncepty()
+    }
+    func zahodKoncept(_ klic: String) { konceptyTestu[klic] = nil; ulozKoncepty() }
+    private func ulozKoncepty() { if let d = try? JSONEncoder().encode(konceptyTestu) { Uloziste.uloz("hokej-testy-koncept", d) } }
     private func nactiZTelefonu() {
-        if let u = Uloziste.nacti("hokej-dochazka-fronta"), let f = try? JSONDecoder().decode([String: ZmenyDochazky].self, from: u.data) { fronta = f.filter { !$0.value.prazdne } }
+        if let u = Uloziste.nacti("hokej-dochazka-fronta"), let f = try? JSONDecoder().decode([String: ZmenyDochazky].self, from: u.data) { fronta = FrontaDochazky(f) }
+        if let u = Uloziste.nacti("hokej-testy-koncept"), let f = try? JSONDecoder().decode([String: KonceptTestu].self, from: u.data) { konceptyTestu = f }
         if kadr.data == nil, let u = Uloziste.nacti("hokej-kadr") { let j = J(data: u.data); kadr = Zdroj(data: j.pole("hraci").compactMap(Hrac.init), kdy: j.cas("data_z") ?? u.kdy) }
         if pravidla.data == nil, let u = Uloziste.nacti("hokej-pravidla") { let j = J(data: u.data); pravidla = Zdroj(data: UlozenaPravidla(pravidla: PravidlaDresu(j.o("pravidla")), text: j.s("text") ?? "", verze: j.s("verze")), kdy: u.kdy) }
         if testy.data == nil, let u = Uloziste.nacti("hokej-testy") { testy = Zdroj(data: PrehledTestu(J(data: u.data)), kdy: u.kdy) }
@@ -190,7 +221,7 @@ final class KadrStav: ObservableObject {
         return (Rozdeleni.vse(zpusob, pritomni: pritomni, barvy: barvy, pravidla: pravidla.data?.pravidla, minule: minuleDresy(t), nahoda: &g), true)
     }
 
-    var dnesniDochazka: Dochazka? { let dnes = String(Cas.iso(ted()).prefix(10)); return dochazky.values.first { $0.datum == dnes }.map { $0.s(fronta[$0.klic]) } }
+    var dnesniDochazka: Dochazka? { let dnes = String(Cas.iso(ted()).prefix(10)); return dochazky.values.first { $0.datum == dnes }.map { $0.s(fronta.zmeny[$0.klic]) } }
 
     func obnovTesty() async {
         guard let v else { return }

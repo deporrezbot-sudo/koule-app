@@ -29,7 +29,7 @@ struct DresyView: View {
         }
         .mekkyDole().background(Pozadi())
         .navigationTitle("Dresy a pětky")
-        .onChange(of: trenink?.id) { navrh = nil; vybrany = nil }
+        .onChange(of: trenink?.klic) { navrh = nil; vybrany = nil }
         .toolbar { if navrh != nil, trenink != nil { ToolbarItem(placement: .topBarTrailing) { Button("Uložit") { ulozNavrh() }.fontWeight(.semibold) } } }
         .sheet(isPresented: $pravidlo) { PravidloDresuView().zakryt(list: true) }
         .refreshable { await nacti() }

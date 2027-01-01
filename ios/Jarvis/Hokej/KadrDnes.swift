@@ -6,6 +6,7 @@ struct DnesNaLedeView: View {
     @EnvironmentObject var v: Velin
     @State private var led: Trenink?
     @State private var priprava: Priprava?
+    @State private var minuly: Trenink?
     struct Priprava: Identifiable { let t: Trenink; let zVety: Bool; var id: String { t.id } }
 
     var body: some View {
@@ -14,6 +15,7 @@ struct DnesNaLedeView: View {
                 if let t = trenink {
                     karta(t)
                     DochazkaPrehled(t: t)
+                    minule
                 } else if v.treninky.data != nil { Prazdno(znak: "calendar", text: "Žádný trénink v plánu", pod: "V kalendáři teď není další trénink ani suchá.") }
                 else if let c = v.treninky.chyba { ChybaZnovu(text: c) { await v.obnovTreninky() } }
                 else { Kostra(kolik: 4) }
@@ -24,9 +26,24 @@ struct DnesNaLedeView: View {
         .refreshable { await v.obnovTreninky(); await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
         .task(id: (trenink?.id ?? "") + (v.spojeno ? "1" : "0")) { await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
         .task(id: trenink?.id) { await v.obnovCviceni(); if let trenink, let p = plan(trenink) { await v.stahniSchemata(p) } }
+        .sheet(item: $minuly) { MinulaDochazka(t: $0).zakryt(list: true) }
         .sheet(item: $priprava) { PripravaTreninku(t: $0.t, zacni: nil, zVety: $0.zVety).zakryt(list: true) }
         .fullScreenCover(item: $led) { t in NaLedeView(t: t, plan: plan(t) ?? PlanTreninku(), prubeh: rozjety(t) ?? PrubehTreninku(klic: t.klic, ted: v.ted()), kadr: k).zakryt() }
-        .onChange(of: v.zavriListy) { led = nil; priprava = nil }
+        .onChange(of: v.zavriListy) { led = nil; priprava = nil; minuly = nil }
+    }
+    @ViewBuilder private var minule: some View {
+        let x = (v.treninky.data ?? []).filter { $0.druh != .zapas && $0.probehl(v.ted()) && $0.id != trenink?.id && Cas.dnu(od: $0.kdy, do: v.ted()) <= 14 }.sorted { $0.kdy > $1.kdy }.prefix(3)
+        if !x.isEmpty {
+            Nadpis("Docházka zpětně")
+            VStack(spacing: 0) {
+                ForEach(Array(x)) { t in
+                    Button { minuly = t } label: {
+                        HStack { Text(Cas.denDatum(t.kdy) + " · " + t.druh.nazev).font(.body.weight(.semibold)).foregroundStyle(Barva.text); Spacer(); Sipka() }
+                            .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
+                    }.buttonStyle(Stisk())
+                }
+            }.sklo()
+        }
     }
     private func plan(_ t: Trenink) -> PlanTreninku? { (v.konceptTreninku(t)?.plan ?? t.plan).flatMap { $0.radky.isEmpty ? nil : $0 } }
     private func rozjety(_ t: Trenink) -> PrubehTreninku? { v.naLede.flatMap { $0.klic == t.klic && $0.plati(v.ted()) ? $0 : nil } }
@@ -65,18 +82,23 @@ struct DnesNaLedeView: View {
 }
 
 struct DochazkaPrehled: View {
+    @State private var zahodit = false
     let t: Trenink
     var velke = false
     @EnvironmentObject var k: KadrStav
     @EnvironmentObject var v: Velin
     var body: some View {
-        let d = k.dochazka(t), tym = k.hraci.filter(\.naTrenink), p = PoctyNaLede(tym, d)
+        let d = k.dochazka(t), tym = k.hraci.filter(\.naTrenink), p = PoctyNaLede(tym, d), stav = k.stavNacteni(t)
         VStack(alignment: .leading, spacing: 12) {
             if k.kadr.neumi { Prazdno(znak: "hourglass", text: "Server docházku zatím neumí") }
             else if k.kadr.data == nil {
                 if let c = k.kadr.chyba { ChybaZnovu(text: c) { await k.obnovKadr() } } else { Kostra(kolik: 2) }
             } else if tym.isEmpty { Prazdno(znak: "person.3", text: "V kádru nikdo netrénuje", pod: "Přidej hráče v záložce Kádr.") }
-            else {
+            else if stav == .nacitam {
+                Nadpis("Kdo přijde")
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Načítám docházku…").font(.footnote).foregroundStyle(Barva.slabsi) }
+                Kostra(kolik: 2)
+            } else {
                 Nadpis("Kdo přijde")
                 HStack(spacing: 8) {
                     Pocet(n: p.prijde, t: "přijde", barva: KadrBarvy.stav(.prijde))
@@ -91,26 +113,61 @@ struct DochazkaPrehled: View {
                 }
                 Upozorneni(t: p.upozorneni())
                 stavOdeslani
-                if p.nevi > 0 {
+                if stav == .neznamo {
+                    Label("Docházku ze serveru ještě neznám: kdo tu nic nemá, mohl být omluvený. Klepej po jednom.", systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Barva.pozor)
+                } else if p.nevi > 0 {
                     Button("Ostatní přijdou (\(p.nevi))") { k.nastavVsem(.prijde, tym.filter { d.stavy[$0.id] == nil }.map(\.id), t) }.buttonStyle(Tlacitko(siroke: true))
                 }
                 DochazkaMrizka(t: t, velke: velke)
                 Poznamka("Klepnutím: přijde → omluven → nepřijde → neví se. Podržením vybereš rovnou. Důvod se nikam neukládá.")
+                uzavreni(d, p)
             }
+        }
+        .task(id: t.klic + (v.spojeno ? "1" : "0")) { if k.kadr.data == nil { await k.obnovKadr() }; await k.nactiDochazku(t) }
+    }
+    @ViewBuilder private func uzavreni(_ d: Dochazka, _ p: PoctyNaLede) -> some View {
+        if d.uzavreno { Label("Docházka je uzavřená a počítá se do statistik. Opravy se ukládají dál.", systemImage: "checkmark.seal.fill").font(.footnote.weight(.medium)).foregroundStyle(KadrBarvy.stav(.prijde)) }
+        else if t.kdy <= v.ted(), p.prijde + p.omluven + p.neprijde > 0 {
+            Button("Uzavřít docházku") { k.uzavri(t) }.buttonStyle(Tlacitko(siroke: true))
+            Poznamka(p.nevi > 0 ? "Po uzavření se počítá do statistik. Ještě u \(Cesky.pocet(p.nevi, "hráče", "hráčů", "hráčů")) nevíš." : "Po uzavření se počítá do statistik.")
         }
     }
     @ViewBuilder private var stavOdeslani: some View {
         let n = k.cekaNaOdeslani(t)
-        if n > 0 {
-            HStack(spacing: 8) {
-                if k.chybaOdeslani(t) != nil { Image(systemName: "icloud.slash").foregroundStyle(Barva.pozor) } else { ProgressView().controlSize(.small) }
-                Text(k.chybaOdeslani(t) != nil ? "Neodesláno (\(n)), zkusím znovu, až bude signál." : "Ukládám…").font(.footnote.weight(.medium)).foregroundStyle(k.chybaOdeslani(t) != nil ? Barva.pozor : Barva.slabsi)
-                Spacer(minLength: 0)
-                if k.chybaOdeslani(t) != nil { Button("Zkusit") { k.zkusOdeslat(t) }.font(.footnote.weight(.semibold)) }
+        if n > 0, let c = k.chybaOdeslani(t), c.trvala {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Server docházku odmítl: \(c.text)", systemImage: "xmark.octagon.fill").font(.footnote.weight(.medium)).foregroundStyle(Barva.chyba)
+                Moznosti {
+                    Button("Zkusit znovu") { k.zkusOdeslat(t) }.buttonStyle(Tlacitko(siroke: true))
+                    Button("Zahodit neodeslané (\(n))") { zahodit = true }.buttonStyle(Tlacitko(siroke: true))
+                        .confirmationDialog("Zahodit neodeslanou docházku?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { k.zahod(t) }; Button("Nechat", role: .cancel) {} }
+                }
             }
-        } else if let c = k.chybaDochazky(t), !k.nacteno(t) {
-            Label("Docházka ze serveru nejde načíst: \(c)", systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor)
-        } else if let kdy = k.kdyDochazka(t), !v.spojeno { StaraData(kdy: kdy) }
+        } else if n > 0 {
+            let chyba = k.chybaOdeslani(t)
+            HStack(spacing: 8) {
+                if chyba != nil { Image(systemName: "icloud.slash").foregroundStyle(Barva.pozor) } else { ProgressView().controlSize(.small) }
+                Text(chyba != nil ? "Neodesláno (\(n)), zkusím znovu, až bude signál." : "Ukládám…").font(.footnote.weight(.medium)).foregroundStyle(chyba != nil ? Barva.pozor : Barva.slabsi)
+                Spacer(minLength: 0)
+                if chyba != nil { Button("Zkusit") { k.zkusOdeslat(t) }.font(.footnote.weight(.semibold)) }
+            }
+        } else if let c = k.chybaDochazky(t) {
+            if let kdy = k.kdyDochazka(t) { StaraData(kdy: kdy) }
+            else { Label("Docházka ze serveru nejde načíst: \(c)", systemImage: "wifi.slash").font(.footnote).foregroundStyle(Barva.pozor) }
+        }
+    }
+}
+
+struct MinulaDochazka: View {
+    let t: Trenink
+    @Environment(\.dismiss) private var zavri
+    var body: some View {
+        NavigationStack {
+            ScrollView { DochazkaPrehled(t: t).padding(.horizontal, 16).padding(.vertical, 12) }
+                .background(Pozadi())
+                .navigationTitle(Cas.denDatum(t.kdy)).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } } }
+        }
     }
 }
 

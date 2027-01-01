@@ -9,7 +9,7 @@ struct HokejApp: View {
     }
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
-    @StateObject private var kadr = KadrStav()
+    private var kadr: KadrStav { v.kadr }
     @AppStorage("hokejZalozka") private var ulozena = Zalozka.dnes.rawValue
     @State private var cesty: [Zalozka: NavigationPath] = [:]
     @State private var klavesnice = false
@@ -33,8 +33,6 @@ struct HokejApp: View {
             if !klavesnice { lista }
         }
         .background(Pozadi()).vec(.domena("treninky")).environmentObject(kadr)
-        .onAppear { kadr.pripoj(v) }
-        .onChange(of: v.spojeno) { _, s in if s { kadr.pripoj(v) } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .task(id: v.spojeno) { await v.obnovTreninky() }
