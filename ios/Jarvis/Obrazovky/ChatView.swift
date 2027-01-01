@@ -22,7 +22,6 @@ struct ChatView: View {
     @State private var pokynyOtevrene = false
     @State private var skok: Pokyn.Cast?
     @State private var vystup: Vystup?
-    @State private var priloha: PrilohaZpravy?
 
     struct Priloha: Identifiable, Equatable { let id: String, nazev: String }
 
@@ -46,9 +45,8 @@ struct ChatView: View {
         .fileImporter(isPresented: $soubory, allowedContentTypes: [.item]) { r in if case .success(let u) = r { Task { await nahrajSoubor(u) } } }
         .onDisappear { diktat.konec() }
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
-        .sheet(item: $priloha) { ProhlizecPrilohy(p: $0).zakryt(list: true) }
         .sheet(isPresented: $pokynyOtevrene) { PokynyList { skok = $0 }.zakryt(list: true) }
-        .onChange(of: v.zavriListy) { pokynyOtevrene = false; vystup = nil; priloha = nil }
+        .onChange(of: v.zavriListy) { pokynyOtevrene = false; vystup = nil }
     }
 
     private var seznam: some View {
@@ -56,17 +54,10 @@ struct ChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 22) {
                     if chat.starsi { Button("Načíst starší") { Task { await chat.nactiStarsi() } }.font(.footnote).frame(maxWidth: .infinity) }
-                    if chat.radky.isEmpty && chat.fronta.isEmpty {
+                    if chat.zpravy.isEmpty && chat.fronta.isEmpty {
                         if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { Kostra(kolik: 3) }
                     }
-                    ForEach(chat.radky) { r in
-                        Group {
-                            switch r {
-                            case .zprava(let z): radek(z)
-                            case .vystupy(let x): ukazano(x)
-                            }
-                        }.id(r.id).transition(.opacity)
-                    }
+                    ForEach(chat.zpravy) { z in radek(z).id(z.id).transition(.opacity) }
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
                     if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
@@ -77,7 +68,7 @@ struct ChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom).mekkyNahore()
-            .onChange(of: [chat.zpravy.last?.id, chat.vystupy.last?.id]) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
+            .onChange(of: chat.zpravy.last?.id) { if drziDo < Date() { withAnimation { p.scrollTo("konec", anchor: .bottom) } } }
             .onChange(of: chat.fronta.map { "\($0.klic) \($0.stav)" }) { s, n in if n.count >= s.count { naKonec(p) } }
             .onChange(of: chat.nacteno) { naKonec(p) }
             .onChange(of: chat.pracuje) { if chat.pracuje, !chat.fronta.isEmpty || chat.zpravy.last?.moje == true { naKonec(p) } }
@@ -120,8 +111,7 @@ struct ChatView: View {
     @ViewBuilder private func radek(_ z: Zprava) -> some View {
         if z.moje {
             VStack(alignment: .trailing, spacing: 4) {
-                if !z.text.isEmpty || z.prilohyInfo.isEmpty { bublina(z.text, z.prilohyInfo.isEmpty ? z.prilohy : []) }
-                if !z.prilohyInfo.isEmpty { prilohyNahledy(z.prilohyInfo) }
+                bublina(z.text, z.prilohy)
                 switch z.stav {
                 case .ceka:
                     HStack(spacing: 14) {
@@ -157,44 +147,12 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: 8) {
             if chat.kontext != "jarvis", let k = z?.ode, !k.isEmpty { HStack(spacing: 8) { Autor(jmeno: k); Text(jmeno(k)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi) } }
             TextOdpovedi(text: t, karty: true)
-            if z != nil { ForEach(KartaVystupu.cisla(t).filter { c in !chat.vystupy.contains { $0.id == c } }, id: \.self) { id in KartaVystupu(id: id) { vystup = $0 } } }
+            if z != nil { ForEach(KartaVystupu.cisla(t), id: \.self) { id in KartaVystupu(id: id) { vystup = $0 } } }
             HStack(spacing: 8) {
                 if let c = z?.cas { Text(Cas.stari(c, v.ted())) }
                 if z?.odpovedel == "server" { Label("omezený režim, PC spí", systemImage: "moon.zzz") }
             }.font(.footnote).foregroundStyle(Barva.slabsi)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
-    }
-    private func ukazano(_ x: [Vystup]) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if chat.kontext != "jarvis", let k = x.first?.agent, !k.isEmpty { HStack(spacing: 8) { Autor(jmeno: k); Text(jmeno(k)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.slabsi) } }
-            HStack(alignment: .top, spacing: 10) {
-                ForEach(x) { i in
-                    VStack(alignment: .leading, spacing: 8) {
-                        MalyNahled(cesta: i.nahled, druh: i.druh, pomer: Nahledy.pomer(i.sirka, i.vyska, i.druh), stopaz: i.stopaz, popis: i.popis, vedle: x.count > 1) { vystup = i }
-                        if !i.popis.isEmpty { Text(Cesky.nelamat(i.popis)).font(.subheadline).foregroundStyle(Barva.text).lineLimit(3) }
-                        if i.cekaNaTebe, let o = i.otazkaId, v.vyrizeno[o] == nil {
-                            Button { v.cil = .otazka(o); v.zalozka = .schvalit } label: { Label("Schválit", systemImage: "checkmark.circle") }.buttonStyle(Textove()).font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        else if let r = i.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2) }
-                        else if let s = i.souborPryc { Text(s).font(.footnote).foregroundStyle(Barva.slabsi) }
-                    }.frame(maxWidth: x.count > 1 ? .infinity : nil, alignment: .leading)
-                }
-            }
-            if let c = x.last?.chatCas { Text(Cas.stari(c, v.ted())).font(.footnote).foregroundStyle(Barva.slabsi) }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
-    }
-    private func prilohyNahledy(_ p: [PrilohaZpravy]) -> some View {
-        let videt = p.filter { $0.nahled != nil || $0.druh == "obrazek" }, jine = p.filter { $0.nahled == nil && $0.druh != "obrazek" }
-        return VStack(alignment: .trailing, spacing: 8) {
-            ForEach(Array(stride(from: 0, to: videt.count, by: 2)), id: \.self) { i in
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(videt[i..<min(i + 2, videt.count)]) { x in MalyNahled(cesta: x.nahled, druh: x.druh, pomer: Nahledy.pomer(x.sirka, x.vyska, x.druh), stopaz: nil, popis: x.nazev, vedle: i + 1 < videt.count) { priloha = x } }
-                }
-            }
-            ForEach(jine) { x in
-                Button { priloha = x } label: { Label(x.nazev, systemImage: "paperclip").font(.subheadline).foregroundStyle(Barva.text).lineLimit(1).padding(.horizontal, 14).frame(minHeight: 44).sklo(18) }.buttonStyle(Stisk())
-            }
-        }.padding(.leading, 48)
     }
     private func stitek(_ t: String, _ i: String) -> some View { Label(t, systemImage: i).font(.footnote).foregroundStyle(Barva.slabsi) }
     private func kopirovat(_ t: String) -> some View { Button("Kopírovat", systemImage: "doc.on.doc") { UIPasteboard.general.string = t } }
