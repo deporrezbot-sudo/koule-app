@@ -1,0 +1,72 @@
+import XCTest
+
+final class DotykyRolovani: XCTestCase {
+    let app = XCUIApplication()
+    override func setUp() { continueAfterFailure = true; DotykyPridani.bezCekani() }
+    private var nadpis: XCUIElement { app.navigationBars["Přidat na plochu"] }
+    private func otevri() {
+        app.launchArguments = ["-ukazka", "plochadotyky", "-neklid"]; app.launch()
+        let plus = app.buttons["Přidat na plochu"].firstMatch
+        XCTAssert(plus.waitForExistence(timeout: 25), "plocha se neukázala"); Thread.sleep(forTimeInterval: 3)
+        vyber()
+    }
+    private func vyber() {
+        let f = app.buttons["Přidat na plochu"].firstMatch.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.1)
+        XCTAssert(nadpis.waitForExistence(timeout: 6), "plus neotevřel výběr"); Thread.sleep(forTimeInterval: 1.2)
+    }
+    private func radky() -> [String: CGFloat] {
+        guard let s = try? app.snapshot() else { return [:] }
+        var v: [String: CGFloat] = [:], fronta: [XCUIElementSnapshot] = [s]
+        while let x = fronta.popLast() { if x.label.hasPrefix("Přidat ") && x.label != "Přidat na plochu" || x.label == "Vrátit výchozí plochu" { v[x.label] = x.frame.minY }; fronta += x.children }
+        return v
+    }
+    private func klid() -> [String: CGFloat] {
+        var a = radky()
+        for _ in 0..<12 { Thread.sleep(forTimeInterval: 0.25); let b = radky(); if a == b { return b }; a = b }
+        return a
+    }
+    private func posun(_ a: [String: CGFloat], _ b: [String: CGFloat]) -> CGFloat? { a.keys.filter { b[$0] != nil }.map { b[$0]! - a[$0]! }.sorted { abs($0) < abs($1) }.last }
+    private func tah(_ x: CGFloat, _ od: CGFloat, _ po: CGFloat, _ drz: TimeInterval, _ r: XCUIGestureVelocity) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: od)).press(forDuration: drz, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: po)), withVelocity: r, thenHoldForDuration: 0)
+    }
+    private func tahy(_ zpusoby: [(String, TimeInterval, XCUIGestureVelocity)]) {
+        otevri(); let okno = app.frame.height
+        var ted = klid(), dolu = true, spatne: [String] = [], n = 0
+        XCTAssertFalse(ted.isEmpty, "ve výběru nejsou řádky")
+        for (jak, drz, rychlost) in zpusoby {
+            for y in [0.36, 0.52, 0.68, 0.82] as [CGFloat] {
+                for x in [0.06, 0.16, 0.45, 0.7, 0.87] as [CGFloat] {
+                    if let k = ted["Vrátit výchozí plochu"], k < okno { dolu = false }
+                    if let k = ted["Přidat widget Hodiny, malý"], k > okno * 0.1 { dolu = true }
+                    let cil = dolu ? max(0.14, y - 0.24) : min(0.95, y + 0.24)
+                    tah(x, y, cil, drz, rychlost); let po = klid(); n += 1
+                    let d = posun(ted, po), ok = !po.isEmpty && (d.map { dolu ? $0 < -25 : $0 > 25 } ?? true)
+                    print("TAH \(n) \(jak) x\(x) y\(y) \(dolu ? "dolů" : "nahoru") \(d.map { String(Int($0)) } ?? "celá") \(ok ? "ok" : "NEPOSUNUL")")
+                    if !ok { spatne.append("\(jak) x\(x) y\(y) \(dolu ? "dolů" : "nahoru")") }
+                    if !nadpis.exists { spatne.append("zavřelo se: \(jak) x\(x) y\(y)"); vyber() }
+                    ted = nadpis.exists ? klid() : [:]
+                }
+            }
+        }
+        print("TAHY \(n - spatne.count)/\(n)")
+        XCTAssert(spatne.isEmpty, "neposunulo se \(spatne.count) z \(n): \(spatne.joined(separator: "; "))")
+    }
+    func test1Rychle() { tahy([("rychle", 0.02, .fast)]) }
+    func test2Pomalu() { tahy([("pomalu", 0.05, .slow)]) }
+    func test3PoPodrzeni() { tahy([("podržení", 0.35, .default)]) }
+    func test4Zavreni() {
+        otevri()
+        tah(0.45, 0.8, 0.3, 0.02, .fast); _ = klid(); tah(0.45, 0.8, 0.3, 0.02, .fast); _ = klid()
+        tah(0.45, 0.4, 0.6, 0.02, .default); _ = klid(); XCTAssert(nadpis.exists, "tah z rozjetého seznamu výběr zavřel")
+        for _ in 0..<12 { if let y = klid()["Přidat widget Hodiny, malý"], y > app.frame.height * 0.15 { break }; tah(0.45, 0.45, 0.6, 0.02, .slow) }
+        XCTAssert(nadpis.exists, "dojetí nahoru výběr zavřelo")
+        for _ in 0..<3 where nadpis.exists { tah(0.45, 0.35, 0.95, 0.02, .fast); _ = nadpis.waitForNonExistence(timeout: 3) }
+        XCTAssertFalse(nadpis.exists, "tah dolů z horní polohy výběr nezavřel")
+    }
+    func test5Klepnuti() {
+        otevri(); let b = app.buttons["Přidat widget Hodiny, malý"].firstMatch; let f = b.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.05)
+        XCTAssert(nadpis.waitForNonExistence(timeout: 5), "klepnutí nepřidalo widget"); XCTAssert(app.buttons["Hodiny"].firstMatch.waitForExistence(timeout: 5), "widget není na ploše")
+    }
+}
