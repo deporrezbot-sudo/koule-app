@@ -71,4 +71,21 @@ final class DotykyRolovani: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.05)
         XCTAssert(nadpis.waitForNonExistence(timeout: 5), "klepnutí nepřidalo widget"); XCTAssert(app.buttons["Hodiny"].firstMatch.waitForExistence(timeout: 5), "widget není na ploše")
     }
+    func test6Ikona() {
+        otevri()
+        for _ in 0..<5 {
+            guard let s = try? app.snapshot() else { continue }
+            var fronta: [XCUIElementSnapshot] = [s], cil: XCUIElementSnapshot?
+            while let x = fronta.popLast() {
+                if x.label.hasPrefix("Přidat "), !x.label.hasPrefix("Přidat widget"), x.label != "Přidat na plochu", (x.value as? String ?? "").isEmpty, x.frame.minY > app.frame.height * 0.25, x.frame.maxY < app.frame.height * 0.9 { cil = x }
+                fronta += x.children
+            }
+            guard let c = cil else { tah(0.45, 0.8, 0.45, 0.05, .default); _ = klid(); continue }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: c.frame.midX, dy: c.frame.midY)).press(forDuration: 0.05)
+            let b = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", c.label, "už na ploše")).firstMatch
+            XCTAssert(b.waitForExistence(timeout: 10), "ikona se neoznačila jako přidaná"); XCTAssert(nadpis.exists, "výběr se po přidání ikony zavřel")
+            return
+        }
+        XCTFail("ve výběru není nic k přidání")
+    }
 }

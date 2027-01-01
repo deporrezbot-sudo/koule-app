@@ -15,6 +15,7 @@ struct PlochaView: View {
     @State private var doSlozky: String?
     @State private var slozka: String?
     @State private var knihovna = false
+    @State private var naPlose = UzNaPlose()
     @State private var ubratSlozku: NaPlose?
     @State private var schovanaKarta = false
     @State private var tik = Date()
@@ -67,6 +68,7 @@ struct PlochaView: View {
                 .onChange(of: strana >= pocet(p) - 1, initial: true) { _, k in v.plochaNaKonci = k }
                 .onChange(of: uprava || slozka != nil, initial: true) { _, z in v.plochaZaneprazdnena = z }
                 .onChange(of: v.plochaNaPosledni) { strana = max(0, pocet(p) - 1) }
+                .onChange(of: p.vse, initial: true) { naPlose.nastav(p) }
                 .onChange(of: pocet(p), initial: true) { _, n in pocetStran = n; if tah == nil, strana >= n { withAnimation(.snappy) { strana = max(0, n - 1) } } }
                 .overlay(alignment: .bottom) { karty }
                 .overlay { if let s = slozka, let x = p.kde(s).map({ p.stranky[$0.s][$0.i] }) { otevrenaSlozka(x, m) } }
@@ -74,8 +76,13 @@ struct PlochaView: View {
             tecky.frame(height: 28)
         }
         .allowsHitTesting(!knihovna)
-        .background { Color.clear.sheet(isPresented: $knihovna) { let p = ukazana(miry); Knihovna(ma: p.ids, widgety: p.vse.filter(\.widget), v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false }).equatable().zakryt(list: true)
-            .presentationDetents([.large]).presentationContentInteraction(.scrolls).presentationDragIndicator(.visible).environmentObject(v) } }
+        .background {
+            ListMimo(otevreno: $knihovna) {
+                Knihovna(uz: naPlose, v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false })
+                    .overlay { Color.clear.allowsHitTesting(false).zakryt(list: true) }
+                    .environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent)
+            }
+        }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .confirmationDialog("Odebrat složku \(ubratSlozku?.nazev ?? "")?", isPresented: Binding(get: { ubratSlozku != nil }, set: { if !$0 { ubratSlozku = nil } }), titleVisibility: .visible) {
             Button("Odebrat i s tím, co v ní je", role: .destructive) { if let x = ubratSlozku { odeber(x.id) }; ubratSlozku = nil }; Button("Zpět", role: .cancel) { ubratSlozku = nil }
