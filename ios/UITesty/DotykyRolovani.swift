@@ -3,7 +3,7 @@ import XCTest
 final class DotykyRolovani: XCTestCase {
     let app = XCUIApplication()
     override func setUp() { continueAfterFailure = true; DotykyPridani.bezCekani() }
-    private var nadpis: XCUIElement { app.navigationBars["Přidat na plochu"] }
+    private var nadpis: XCUIElement { app.staticTexts["vyber-nadpis"].firstMatch }
     private func otevri() {
         app.launchArguments = ["-ukazka", "plochadotyky"] + (ProcessInfo.processInfo.environment["KLID"] == nil ? ["-neklid"] : []); app.launch()
         let plus = app.buttons["Přidat na plochu"].firstMatch

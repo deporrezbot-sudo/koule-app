@@ -283,8 +283,8 @@ struct Knihovna: View {
     }
     private static func prosty(_ t: String) -> String { t.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "cs_CZ")).trimmingCharacters(in: .whitespaces) }
     var body: some View {
-        NavigationStack {
             VStack(spacing: 0) {
+                hlavicka
                 pole
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -303,10 +303,14 @@ struct Knihovna: View {
                 }.scrollDismissesKeyboard(.immediately)
             }
             .background(Barva.plocha.ignoresSafeArea()).foregroundStyle(Barva.text)
-            .navigationTitle("Přidat na plochu").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { zavri() } } }
             .confirmationDialog("Vrátit výchozí plochu? Tvoje rozložení a složky zmizí.", isPresented: $ptaSe, titleVisibility: .visible) { Button("Vrátit výchozí", role: .destructive, action: vychozi); Button("Zpět", role: .cancel) {} }
-        }.dynamicTypeSize(...DynamicTypeSize.xxLarge).onAppear(perform: spocitej).task { await v.obnovPracovniky(); spocitej() }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge).onAppear(perform: spocitej).task { await v.obnovPracovniky(); spocitej() }
+    }
+    private var hlavicka: some View {
+        ZStack {
+            Text("Přidat na plochu").font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("vyber-nadpis")
+            HStack { Spacer(); Button { zavri() } label: { Text("Hotovo").font(.body.weight(.semibold)).foregroundStyle(Barva.akcent).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.plain) }
+        }.padding(.horizontal, 20).padding(.top, 14)
     }
     private var pole: some View {
         HStack(spacing: 8) {

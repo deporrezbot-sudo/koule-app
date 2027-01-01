@@ -54,7 +54,8 @@ struct ChatView: View {
     private var seznam: some View {
         ScrollViewReader { p in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 22) {
+                  LazyVStack(alignment: .leading, spacing: 22) {
                     if chat.starsi { Button("Načíst starší") { Task { await chat.nactiStarsi() } }.font(.footnote).frame(maxWidth: .infinity) }
                     if chat.radky.isEmpty && chat.fronta.isEmpty {
                         if chat.nacteno || chat.chyba != nil { Prazdno(znak: "bubble.left.and.bubble.right", text: "Zatím žádné zprávy") } else { Kostra(kolik: 3) }
@@ -65,8 +66,9 @@ struct ChatView: View {
                             case .zprava(let z): radek(z)
                             case .vystupy(let x): ukazano(x)
                             }
-                        }.id(r.id).transition(.opacity)
+                        }.id(r.id)
                     }
+                  }
                     ForEach(chat.fronta) { f in cekajici(f).id(f.klic) }
                     if !chat.rozepsane.isEmpty { odpovedi(chat.rozepsane, nil) }
                     if chat.pracuje && !v.spojeno && v.zkuseno { stitek("Spojení spadlo, odpověď možná není celá.", "wifi.slash") }
@@ -351,13 +353,17 @@ private struct KartaVystupu: View {
     }
 }
 private struct Tep<Obsah: View>: UIViewRepresentable {
+    let klic: String
+    let strana: CGFloat
     let obsah: Obsah
-    func makeUIView(context: Context) -> Schranka { let s = Schranka(); s.nastav(nastaveni(context)); return s }
-    func updateUIView(_ v: Schranka, context: Context) { v.nastav(nastaveni(context)) }
+    func makeUIView(context: Context) -> Schranka { let s = Schranka(); s.klic = klic; s.nastav(nastaveni(context)); return s }
+    func updateUIView(_ v: Schranka, context: Context) { guard v.klic != klic else { return }; v.klic = klic; v.nastav(nastaveni(context)) }
+    func sizeThatFits(_ p: ProposedViewSize, uiView: Schranka, context: Context) -> CGSize? { CGSize(width: strana, height: strana) }
     private func nastaveni(_ c: Context) -> UIContentConfiguration {
         UIHostingConfiguration { obsah.environment(\.self, c.environment) }.margins(.all, 0).minSize(width: 0, height: 0)
     }
     final class Schranka: UIView {
+        var klic = ""
         private var v: (UIView & UIContentView)?
         func nastav(_ c: UIContentConfiguration) {
             if let v { v.configuration = c; return }
@@ -382,7 +388,7 @@ struct Pracuje: View {
     var pise = false
     var body: some View {
         HStack(spacing: 10) {
-            Tep(obsah: Autor(jmeno: kdo)).frame(width: 24, height: 24).accessibilityHidden(true)
+            Tep(klic: kdo, strana: 24, obsah: Autor(jmeno: kdo)).frame(width: 24, height: 24).accessibilityHidden(true)
             Text(pise ? "\(kdo) píše…" : "\(kdo) pracuje…").foregroundStyle(Barva.slabsi)
         }
     }

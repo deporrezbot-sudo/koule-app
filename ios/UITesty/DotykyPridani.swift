@@ -39,10 +39,10 @@ final class DotykyPridani: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5); XCTAssert(vec("Hotovo").exists, "úpravy po puštění prstu hned skončily")
     }
     private func hotovo() { Thread.sleep(forTimeInterval: 0.8); vec("Hotovo").tap(); XCTAssert(vec("Hotovo").waitForNonExistence(timeout: 5), "Hotovo neukončilo úpravy") }
-    private func vyber() { klep("Přidat na plochu"); XCTAssert(app.navigationBars["Přidat na plochu"].waitForExistence(timeout: 5), "plus neotevřel výběr") }
+    private func vyber() { klep("Přidat na plochu"); XCTAssert(app.staticTexts["vyber-nadpis"].firstMatch.waitForExistence(timeout: 5), "plus neotevřel výběr") }
     private func widget(_ n: String, _ velikost: String) {
         vyber(); klep("Přidat widget \(n), \(velikost == "Malé" ? "malý" : "široký")")
-        XCTAssert(app.navigationBars["Přidat na plochu"].waitForNonExistence(timeout: 5), "výběr se po přidání nezavřel")
+        XCTAssert(app.staticTexts["vyber-nadpis"].firstMatch.waitForNonExistence(timeout: 5), "výběr se po přidání nezavřel")
     }
     private func smaz(_ n: String, _ x: CGFloat, _ y: CGFloat) {
         Thread.sleep(forTimeInterval: 0.8); vec(n).coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).press(forDuration: 0.1)
@@ -58,7 +58,7 @@ final class DotykyPridani: XCTestCase {
         app.swipeUp(); Thread.sleep(forTimeInterval: 1); XCTAssertLessThan(prvni.exists ? prvni.frame.minY : -1, y - 50, "výběr neroluje")
         for _ in 0..<6 where !konec.isHittable { app.swipeUp() }
         XCTAssert(konec.isHittable, "na konec výběru se nedá dojet"); XCTAssert(posledni.isHittable, "poslední widget není vidět")
-        bod(posledni, 0.5, 0.5).tap(); XCTAssert(app.navigationBars["Přidat na plochu"].waitForNonExistence(timeout: 5), "klepnutí na poslední nic neudělalo"); jeNaPlose("Hokej", "poslední widget")
+        bod(posledni, 0.5, 0.5).tap(); XCTAssert(app.staticTexts["vyber-nadpis"].firstMatch.waitForNonExistence(timeout: 5), "klepnutí na poslední nic neudělalo"); jeNaPlose("Hokej", "poslední widget")
         vyber(); for _ in 0..<12 where !konec.isHittable { app.swipeUp() }; XCTAssert(konec.isHittable, "na konec ikon se nedá dojet")
         for _ in 0..<12 where !vec("Přidat Stránka A").isHittable { app.swipeDown() }; klep("Přidat Stránka A"); XCTAssertEqual(vec("Přidat Stránka A").value as? String, "už na ploše", "klepnutí na ikonu nic neudělalo")
         vec("Hotovo").tap(); hotovo()
@@ -99,7 +99,7 @@ final class DotykyPridani: XCTestCase {
         XCTAssert(uz.waitForExistence(timeout: 4) && !uz.isEnabled, "co je ve složce, jde přidat podruhé")
         for _ in 0..<5 where !vec("Přidat Stránka A").isHittable { app.swipeDown(velocity: .slow) }
         klep("Přidat Stránka A"); klep("Přidat Stránka B"); vec("Hotovo").tap()
-        XCTAssert(app.navigationBars["Přidat na plochu"].waitForNonExistence(timeout: 5), "výběr nejde zavřít"); jeNaPlose("Stránka B", "ikona")
+        XCTAssert(app.staticTexts["vyber-nadpis"].firstMatch.waitForNonExistence(timeout: 5), "výběr nejde zavřít"); jeNaPlose("Stránka B", "ikona")
         if !vec("Stránka A").isHittable { app.swipeRight() }; jeNaPlose("Stránka A", "ikona")
         smaz("Stránka A", 15, 8); hotovo()
         app.terminate(); app.launch(); XCTAssert(vec("Stránka B").waitForExistence(timeout: 25), "ikona nepřežila nové spuštění"); XCTAssertFalse(vec("Stránka A").exists, "smazaná ikona se vrátila")
