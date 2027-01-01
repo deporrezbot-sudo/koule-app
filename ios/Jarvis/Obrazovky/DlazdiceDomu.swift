@@ -72,7 +72,10 @@ struct DlazdiceDomu: View {
         if let x = domena {
             if stav != .ok { return duvod(x, stav, ted) }
             switch k {
-            case "vydavani", "ugc": if let u = dalsiVydani { return "další " + (zaKolik(u) ?? cas(u)) + (u.stranka.map { ", " + $0 } ?? "") }
+            case "vydavani", "ugc":
+                let n = vydaniDnes.filter { $0.vydani(ted) == .nevim }.count
+                if n > 0 { return "u \(n) zatím nevím, jestli vyšlo" }
+                if let u = dalsiVydani { return "další " + (zaKolik(u) ?? cas(u)) + (u.stranka.map { ", " + $0 } ?? "") }
             case "vyroba", "kancelar": if zive, !lide.isEmpty { return pracuji.isEmpty ? "teď nikdo nepracuje" : k == "kancelar" ? pracuji.first.map { Cesky.jmeno($0.jmeno) + ($0.dela.isEmpty ? "" : ": " + Tajne.zakryj($0.dela)) } : Cesky.pocet(pracuji.count, "agent pracuje", "agenti pracují", "agentů pracuje") }
             case "treninky": if let h = hokej { return [h.neovereno ? "neověřeno" : zaKolik(h), h.misto].compactMap { $0 }.joined(separator: ", ") }
             default: break
@@ -114,8 +117,8 @@ struct DlazdiceDomu: View {
         }.frame(maxWidth: .infinity, minHeight: NahledVic.vyska, maxHeight: pismo.isAccessibilitySize ? nil : NahledVic.vyska, alignment: .topLeading).accessibilityHidden(true)
     }
 
-    private var vydaniDnes: [Udalost] { kalendar(v.ted()).filter { $0.druh == .ugc && $0.patri(v.ted()) } }
-    private var dalsiVydani: Udalost? { DilDnes.udalosti(v).first { $0.druh == .ugc && $0.vydani(v.ted()) == .ceka && $0.od > v.ted() } }
+    private var vydaniDnes: [Udalost] { !veri(.ugc) ? [] : kalendar(v.ted()).filter { $0.druh == .ugc && $0.patri(v.ted()) } }
+    private var dalsiVydani: Udalost? { !veri(.ugc) ? nil : DilDnes.udalosti(v).first { $0.druh == .ugc && $0.vydani(v.ted()) == .ceka && $0.od > v.ted() } }
     private var vydavani: some View {
         let u = vydaniDnes, ven = u.filter { $0.vydani == .vyslo }.count
         return HStack(alignment: .top, spacing: 8) {
@@ -148,7 +151,7 @@ struct DlazdiceDomu: View {
                 let p = v.ukoly.first { !$0.hotovy && $0.procent != nil && $0.agent.lowercased() == a.jmeno.lowercased() }?.procent
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) { Text(Cesky.jmeno(a.jmeno)).lineLimit(1); Spacer(minLength: 0); if let p { Text("\(min(100, max(0, p))) %").monospacedDigit().fixedSize() } }.font(.caption.weight(.semibold)).foregroundStyle(Barva.text)
-                    if let p { Cara(podil: Double(p) / 100) } else if !a.dela.isEmpty { Text(Tajne.zakryj(a.dela)).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
+                    if let p { CaraPrace(podil: Double(p) / 100) } else if !a.dela.isEmpty { Text(Tajne.zakryj(a.dela)).font(.caption).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 }
             }
         }
@@ -160,7 +163,7 @@ struct DlazdiceDomu: View {
         }
     }
 
-    private var hokej: Udalost? { let t = v.ted(); return kalendar(Cas.kalendar.date(byAdding: .day, value: 10, to: t) ?? t).first { $0.druh == .hokej && !$0.probehla(t) } }
+    private var hokej: Udalost? { guard veri(.hokej) else { return nil }; let t = v.ted(); return kalendar(Cas.kalendar.date(byAdding: .day, value: 10, to: t) ?? t).first { $0.druh == .hokej && !$0.probehla(t) } }
     @ViewBuilder private var trenink: some View {
         if let h = hokej {
             VStack(alignment: .leading, spacing: 2) {
@@ -194,6 +197,10 @@ struct DlazdiceDomu: View {
     private func zaKolik(_ x: Udalost) -> String? {
         guard !x.celyDen, x.od > v.ted(), Cas.dnu(od: v.ted(), do: x.od) == 0 else { return nil }
         return DilDnes.zaKolik(x.od, v.ted())
+    }
+    private func veri(_ x: DruhKalendare) -> Bool {
+        let z = v[kalendar: Mrizka.klic(v.ted())]
+        return zive && z.chyba == nil && !z.pcSpi && z.data?.zdroje[x]?.stav == "ok"
     }
     private func kalendar(_ konec: Date) -> [Udalost] {
         var ids = Set<String>()

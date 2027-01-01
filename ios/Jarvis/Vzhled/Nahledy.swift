@@ -26,7 +26,7 @@ struct NahledVic: View {
                 let p = min(100, max(0, u.procent ?? 0))
                 VStack(spacing: 5) {
                     HStack(spacing: 6) { Text(Tajne.zakryj(u.text)).lineLimit(1); Spacer(minLength: 0); Text("\(p) %").monospacedDigit().fixedSize() }.font(.caption.weight(.medium)).foregroundStyle(Barva.text)
-                    Cara(podil: Double(p) / 100, zive: zive)
+                    CaraPrace(podil: Double(p) / 100, zive: zive)
                 }
             }
         }
@@ -102,7 +102,7 @@ struct MaleVideo: View {
     }
 }
 
-struct Cara: View {
+struct CaraPrace: View {
     let podil: Double
     var zive = true
     @Environment(\.accessibilityReduceMotion) private var bezPohybu

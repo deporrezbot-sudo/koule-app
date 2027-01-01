@@ -265,8 +265,18 @@ final class Velin: ObservableObject {
     private var dnesSrovnano = false
     func ulozDnes(_ r: Rozlozeni?) {
         guard r != dnes.rozlozeni else { return }
+        if !stareDnes, Uloziste.nacti("dnes-ikony") == nil { odlozDnes("dnes-ikony") }
         dnes = UlozeneDnes(rozlozeni: r, zmeneno: Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded()), odeslano: false)
         Task { await srovnejDnes() }
+    }
+    private func odlozDnes(_ klic: String) { if let d = try? JSONEncoder().encode(UlozeneDnes(rozlozeni: dnes.rozlozeni)) { Uloziste.uloz(klic, d) } }
+    func prepniDnes(_ stare: Bool) {
+        guard stare != stareDnes else { return }
+        let jina = stare ? "dnes-ikony" : "dnes-dlazdice"
+        let d = Uloziste.nacti(jina).flatMap { try? JSONDecoder().decode(UlozeneDnes.self, from: $0.data) }
+        odlozDnes(stare ? "dnes-dlazdice" : "dnes-ikony")
+        stareDnes = stare
+        if let d { ulozDnes(d.rozlozeni) }
     }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
     @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
