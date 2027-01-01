@@ -252,8 +252,16 @@ struct PripravaTreninku: View {
                 Text("min").font(.subheadline).foregroundStyle(Barva.slabsi)
                 nabidka(r.wrappedValue, c)
             }
+            if let o = r.wrappedValue.otazka {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Label(o, systemImage: "questionmark.circle").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Nechat") { r.wrappedValue.otazka = nil }.font(.footnote.weight(.semibold)).buttonStyle(.borderless).foregroundStyle(Barva.text).frame(minWidth: 44, minHeight: 44)
+                }
+            }
             if skryte { Text("Jméno hráče je schované. Řádek jde přesunout nebo smazat, upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
         }.padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .onChange(of: r.wrappedValue.popis) { r.wrappedValue.otazka = nil }
     }
 
     private func otevri() {

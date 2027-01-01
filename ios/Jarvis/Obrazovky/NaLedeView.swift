@@ -12,9 +12,11 @@ struct NaLedeView: View {
     @State private var zamceno = false
     @State private var ukoncit = false
     @State private var konci = false
+    @State private var dochazka = false
+    private let kadr: KadrStav?
     @ScaledMetric(relativeTo: .title) private var velke: CGFloat = 36
     private let kroky: [PrubehTreninku.Krok]
-    init(t: Trenink, plan: PlanTreninku, prubeh: PrubehTreninku) { self.t = t; self.plan = plan; let k = PrubehTreninku.kroky(plan); kroky = k; var x = prubeh; x.srovnej(k, Date()); _p = State(initialValue: x) }
+    init(t: Trenink, plan: PlanTreninku, prubeh: PrubehTreninku, kadr: KadrStav? = nil) { self.kadr = kadr; self.t = t; self.plan = plan; let k = PrubehTreninku.kroky(plan); kroky = k; var x = prubeh; x.srovnej(k, Date()); _p = State(initialValue: x) }
     private var i: Int { p.platny(kroky.count) }
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +32,7 @@ struct NaLedeView: View {
         .task(id: p) { await pockejNaKonec() }
         .sensoryFeedback(.warning, trigger: vyprselo)
         .sheet(isPresented: $seznam) { vse.zakryt(list: true) }
+        .sheet(isPresented: $dochazka) { if let kadr { kdoJeNaLede.environmentObject(kadr).zakryt(list: true) } }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
         .onChange(of: v.zavriListy) { zavri() }
         .confirmationDialog("Ukončit trénink?", isPresented: $ukoncit, titleVisibility: .visible) { Button("Ukončit", role: .destructive) { konci = true; v.ulozPrubeh(nil); zavri() }; Button("Zpět", role: .cancel) {} }
@@ -57,6 +60,7 @@ struct NaLedeView: View {
                 Text("\(i + 1) z \(kroky.count)" + (t.do.map { ", konec \(Cas.hodiny($0))" } ?? "")).font(.subheadline).foregroundStyle(.white.opacity(0.7)).monospacedDigit()
             }.accessibilityElement(children: .combine)
             Spacer()
+            if kadr != nil { Button { dochazka = true } label: { Image(systemName: "person.badge.clock").font(.system(size: 19, weight: .semibold)).frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle()) }.accessibilityLabel("Docházka") }
             Button { seznam = true } label: { Image(systemName: "list.bullet").font(.system(size: 19, weight: .semibold)).frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle()) }.accessibilityLabel("Celý trénink")
         }.buttonStyle(.plain).padding(.top, 8)
     }
@@ -90,6 +94,14 @@ struct NaLedeView: View {
     }
     private func tlacitko(_ znak: String, _ nazev: String, _ jde: Bool, _ co: @escaping () -> Void) -> some View {
         Button(action: co) { VStack(spacing: 5) { Image(systemName: znak).font(.system(size: 24, weight: .bold)); Text(nazev).font(.subheadline.weight(.semibold)) }.frame(maxWidth: .infinity, minHeight: 88).background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 30, style: .continuous)) }.disabled(!jde).opacity(jde ? 1 : 0.3)
+    }
+    private var kdoJeNaLede: some View {
+        NavigationStack {
+            ScrollView { DochazkaPrehled(t: t, velke: true).padding(.horizontal, 16).padding(.bottom, 24) }
+                .background(Pozadi()).foregroundStyle(Barva.text)
+                .navigationTitle("Docházka").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { dochazka = false } } }
+        }
+        .task { await kadr?.obnovKadr(); await kadr?.nactiDochazku(t) }
     }
     private var vse: some View {
         NavigationStack {

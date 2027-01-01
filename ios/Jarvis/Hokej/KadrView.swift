@@ -227,7 +227,8 @@ struct UpravaHrace: View {
     @EnvironmentObject var k: KadrStav
     @Environment(\.dismiss) private var zavri
     @State private var h = Hrac(id: "", jmeno: "", post: nil, skupina: nil)
-    @State private var cislo = "", vek = ""
+    @State private var cislo = ""
+    @State private var vek = ""
     @State private var ukladam = false
     @State private var chyba: String?
     @State private var nacteno = false

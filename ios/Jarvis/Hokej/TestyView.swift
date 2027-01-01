@@ -109,7 +109,8 @@ struct ZadaniTestu: View {
     let test: PrehledTestu.Test?
     @EnvironmentObject var k: KadrStav
     @Environment(\.dismiss) private var zavri
-    @State private var nazev = "", jednotka = ""
+    @State private var nazev = ""
+    @State private var jednotka = ""
     @State private var datum = Date()
     @State private var hodnoty: [String: String] = [:]
     @State private var jenDnes = true

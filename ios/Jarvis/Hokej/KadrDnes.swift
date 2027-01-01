@@ -21,7 +21,7 @@ struct DnesNaLedeView: View {
         .navigationTitle("Dnes")
         .refreshable { await v.obnovTreninky(); await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
         .task(id: (trenink?.id ?? "") + (v.spojeno ? "1" : "0")) { await k.obnovKadr(); if let trenink { await k.nactiDochazku(trenink) } }
-        .fullScreenCover(item: $led) { t in NaLedeView(t: t, plan: plan(t) ?? PlanTreninku(), prubeh: rozjety(t) ?? PrubehTreninku(klic: t.klic, ted: v.ted())).zakryt() }
+        .fullScreenCover(item: $led) { t in NaLedeView(t: t, plan: plan(t) ?? PlanTreninku(), prubeh: rozjety(t) ?? PrubehTreninku(klic: t.klic, ted: v.ted()), kadr: k).zakryt() }
         .onChange(of: v.zavriListy) { led = nil }
     }
     private func plan(_ t: Trenink) -> PlanTreninku? { (v.konceptTreninku(t)?.plan ?? t.plan).flatMap { $0.radky.isEmpty ? nil : $0 } }

@@ -3,6 +3,7 @@ import SwiftUI
 struct TreninkView: View {
     let trenink: Trenink?
     @EnvironmentObject var v: Velin
+    @EnvironmentObject var kadr: KadrStav
     @State private var otevreny: Otevreny?
     @State private var led: Otevreny?
     struct Otevreny: Identifiable { let t: Trenink, plan: PlanTreninku?; var zVety = false; var id: String { t.id } }
@@ -35,7 +36,7 @@ struct TreninkView: View {
             if let t = dalsi.first, let p = plan(t) { await v.stahniSchemata(p) }
         }
         .sheet(item: $otevreny) { PripravaTreninku(t: $0.t, zacni: $0.plan, zVety: $0.zVety).zakryt(list: true) }
-        .fullScreenCover(item: $led) { x in NaLedeView(t: x.t, plan: x.plan ?? PlanTreninku(), prubeh: rozjety(x.t) ?? PrubehTreninku(klic: x.t.klic, ted: v.ted())).zakryt() }
+        .fullScreenCover(item: $led) { x in NaLedeView(t: x.t, plan: x.plan ?? PlanTreninku(), prubeh: rozjety(x.t) ?? PrubehTreninku(klic: x.t.klic, ted: v.ted()), kadr: kadr).zakryt() }
         .onChange(of: v.zavriListy) { otevreny = nil; led = nil }.onDisappear { v.pripravHned = false }
     }
     private func den(_ t: Trenink) -> String { let d = Cas.dnu(od: v.ted(), do: t.kdy); return d == 0 ? "Dnes" : d == 1 ? "Zítra" : Cas.denDatum(t.kdy) }

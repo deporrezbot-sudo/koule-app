@@ -6,7 +6,8 @@ struct TreninkVetaView: View {
     let hotovo: (PlanTreninku) -> Void
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
-    @AppStorage("hokejVetaRozepsana") private var text = ""
+    @State private var text = Uloziste.nacti("hokej-veta").flatMap { String(data: $0.data, encoding: .utf8) } ?? ""
+    @State private var neodkladat = false
     @State private var vysledek = TreninkVeta.Vysledek(delka: 60)
     @State private var rucniDelka: Int?
     @State private var pise: UUID?
@@ -41,9 +42,9 @@ struct TreninkVetaView: View {
         }
         .interactiveDismissDisabled(jarvis != nil)
         .onAppear { rozloz(); if prazdne { veta = true } }
-        .task(id: text) { try? await Task.sleep(for: .milliseconds(250)); if !Task.isCancelled { rozloz() } }
-        .onChange(of: v.zavriListy) { zavri() }
-        .onDisappear { jarvis?.cancel() }
+        .task(id: text) { try? await Task.sleep(for: .milliseconds(250)); if !Task.isCancelled { rozloz(); odloz() } }
+        .onChange(of: v.zavriListy) { neodkladat = true; zavri() }
+        .onDisappear { jarvis?.cancel(); odloz() }
     }
 
 
@@ -158,6 +159,8 @@ struct TreninkVetaView: View {
         Button(action: co) { Image(systemName: znak).font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).background(Barva.plocha2, in: Circle()) }.buttonStyle(Stisk())
     }
 
+
+    private func odloz() { if !neodkladat, v.spojeni != nil { Uloziste.uloz("hokej-veta", Data(text.utf8)) } }
 
     private func rozloz() {
         var n = TreninkVeta.rozloz(text, delka: zKalendare)
