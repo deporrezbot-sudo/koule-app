@@ -18,6 +18,7 @@ struct PlochaView: View {
     @State private var ubratSlozku: NaPlose?
     @State private var schovanaKarta = false
     @State private var tik = Date()
+    @State private var pusteno = Date.distantPast
     @GestureState private var drzeno: Drzeno?
     @GestureState(wrappedValue: 0, resetTransaction: Transaction(animation: .snappy(duration: 0.34))) private var posun: CGFloat
     private struct Tah: Equatable { var p: NaPlose, zaklad: Plocha, uchop: CGSize }
@@ -26,10 +27,14 @@ struct PlochaView: View {
 
     private var uprava: Bool { prace != nil }
     private struct Miry {
-        var w: CGFloat, h: CGFloat
+        var w: CGFloat, h: CGFloat, radku: Int
         var okraj: CGFloat { 16 }
         var bunka: CGFloat { (w - 2 * okraj) / 4 }
-        var radku: Int { max(3, min(6, Int(h / 95))) }
+        static var pevna: CGFloat {
+            let o = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.safeAreaInsets ?? UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+            return UIScreen.main.bounds.height - o.top - o.bottom - 44 - 28 - 69
+        }
+        init(_ g: CGSize) { let p = Self.pevna; w = max(280, g.width); h = g.height > p * 0.9 ? min(g.height, p * 1.05) : p; radku = max(3, min(6, Int(p / 95))) }
         var vyska: CGFloat { min(h / CGFloat(radku), 118) }
         var ikona: CGFloat { min(68, bunka * 0.7, vyska - 30) }
         func stred(_ m: Plocha.Misto, _ p: NaPlose) -> CGPoint { CGPoint(x: okraj + (CGFloat(m.x) + CGFloat(p.sloupcu) / 2) * bunka, y: (CGFloat(m.y) + CGFloat(p.radku) / 2) * vyska) }
@@ -41,7 +46,7 @@ struct PlochaView: View {
         VStack(spacing: 0) {
             nahore.frame(height: 44).padding(.horizontal, 20)
             GeometryReader { g in
-                let m = Miry(w: max(280, g.size.width), h: max(240, g.size.height))
+                let m = Miry(g.size)
                 let p = ukazana(m), k = kusy(p, m)
                 ZStack(alignment: .topLeading) {
                     Color.clear.contentShape(Rectangle())
@@ -170,7 +175,7 @@ struct PlochaView: View {
                 s = strana == 0 && x > 0 ? x / 3 : strana >= n - 1 && x < 0 ? (uprava ? x / 3 : 0) : x
             }
             .onEnded { h in
-                guard tah == nil, slozka == nil, abs(h.translation.width) > abs(h.translation.height) else { return }
+                guard tah == nil, slozka == nil, Date().timeIntervalSince(pusteno) > 0.3, abs(h.translation.width) > abs(h.translation.height) else { return }
                 let o = h.predictedEndTranslation.width, k = o < -m.w * 0.4 ? 1 : o > m.w * 0.4 ? -1 : 0
                 withAnimation(.snappy(duration: 0.34)) { strana = min(n - 1, max(0, strana + k)) }
             }
@@ -255,7 +260,7 @@ struct PlochaView: View {
     }
     private func pust(_ m: Miry) {
         guard let t = tah else { return }
-        casovac?.cancel()
+        casovac?.cancel(); pusteno = Date()
         var n = nahled ?? t.zaklad.vlozeno(t.p, .konec(strana))
         if let s = doSlozky { n = t.zaklad.vlozeno(t.p, .do_(s)) }
         else if case .cil(let c)? = zamer { n = t.zaklad.vlozeno(t.p, c) }

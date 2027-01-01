@@ -112,7 +112,7 @@ jobs:
             svetle1) VSE="widget sdileni sdileninejiste prihlaseni prehled dnesuprava dnesvlastni jede vypadek domena domenaklub domenafirma pracovnici telefon obnova schvalit upravavidea videovratit vratit vratitjinde neposlano neposlanovic schvaleni potvrzeni hotovo chat fronta vic hlas posloucha premysli kalendar kaltyden kalhokej kaldetail kaluprava kalnova";;
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             nove) VSE="prehled domusvetla domudole domuvideo jede vypadek dnesvlastni dnesuprava vic osa hokej hokejpriprava hokejvyber hokejrazeni";;
-            plocha) VSE="plocha plocha2 plochauprava plochaslozka plochaknihovna plochawidgety vypadek jede vic";;
+            plocha) VSE="plocha plocha2 plochauprava plochaslozka plochaknihovna plochawidgety chatklavesnice vypadek jede vic";;
             led) VSE="nalede naledestoji naledeseznam naledekonec hokejled hokejpriprava hokejnavrh2 hokejceka hokejrazeni";;
             ledvelke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="nalede naledestoji hokejled hokejnavrh pojistka";;
             pojistka) VSE="pojistka pojistka2 prehled nastaveni zamceno";;

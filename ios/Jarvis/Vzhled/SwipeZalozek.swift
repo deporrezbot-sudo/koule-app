@@ -28,7 +28,7 @@ private struct Zalozkova: View {
 @MainActor
 final class ZalozkyVC: UIViewController, UIGestureRecognizerDelegate {
     static let rada: [Zalozka] = [.dnes, .schvalit, .kalendar, .vic]
-    static var zakazDo = Date.distantPast
+    static var zakazDo = Date.distantPast, drziOsu = false
     let prostredi: ProstrediZalozek
     private let v: Velin, zamek: Zamek, cesty: Cesty
     private var deti: [Zalozka: UIViewController] = [:]
@@ -55,20 +55,23 @@ final class ZalozkyVC: UIViewController, UIGestureRecognizerDelegate {
     private func pridej(_ z: Zalozka) {
         let d = dite(z)
         if d.parent == nil { addChild(d); view.addSubview(d.view); d.didMove(toParent: self) }
-        d.view.transform = .identity; srovnej(d)
+        d.view.transform = .identity; d.view.isHidden = false; view.bringSubviewToFront(d.view); srovnej(d)
     }
     private func srovnej(_ d: UIViewController) { d.view.bounds = CGRect(origin: .zero, size: view.bounds.size); d.view.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY) }
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); for d in children { srovnej(d) } }
-    private func uber(_ z: Zalozka) { guard let d = deti[z], d.parent != nil else { return }; d.willMove(toParent: nil); d.view.removeFromSuperview(); d.removeFromParent(); d.view.transform = .identity }
+    private func uber(_ z: Zalozka) { guard let d = deti[z], d.parent != nil else { return }; d.willMove(toParent: nil); d.view.removeFromSuperview(); d.removeFromParent(); d.view.transform = .identity; d.view.isHidden = false }
+    private func uklid() { for k in deti.keys where k != ted && k != vedle { uber(k) } }
     func ukaz(_ z: Zalozka) {
         guard isViewLoaded, z != ted else { return }
         beh += 1
         vedle = nil; pridej(z); ted = z
-        for k in deti.keys where k != z { uber(k) }
+        for (k, d) in deti where k != z && d.parent != nil { d.view.isHidden = true }
+        let b = beh
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in guard let self, b == self.beh else { return }; self.uklid() }
     }
 
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        guard let p = g as? UIPanGestureRecognizer, vedle == nil, Date() > Self.zakazDo, !v.bezListy, presentedViewController == nil else { return false }
+        guard let p = g as? UIPanGestureRecognizer, vedle == nil, !Self.drziOsu, Date() > Self.zakazDo, !v.bezListy, presentedViewController == nil else { return false }
         let r = p.velocity(in: view)
         guard abs(r.x) > abs(r.y) * 1.4, let i = Self.rada.firstIndex(of: ted), Self.rada.indices.contains(i + (r.x < 0 ? 1 : -1)) else { return false }
         switch ted {
@@ -104,7 +107,7 @@ final class ZalozkyVC: UIViewController, UIGestureRecognizerDelegate {
                 self.deti[z]?.view.transform = dal ? .identity : CGAffineTransform(translationX: self.smer * w, y: 0)
             } completion: { _ in
                 guard b == self.beh else { return }
-                self.vedle = nil; self.uber(dal ? stara : z)
+                self.vedle = nil; self.uklid()
             }
         default: break
         }

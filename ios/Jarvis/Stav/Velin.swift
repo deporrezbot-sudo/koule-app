@@ -929,9 +929,9 @@ final class Velin: ObservableObject {
         if !stejny { for i in f.indices where f[i].stav != .nejiste { f[i].stav = .selhalo } }
         var k = zapisy
         if !stejny { for i in k.indices where k[i].stav == .ceka { k[i].stav = .odmitnuto("Změna patřila k jinému serveru.") } }
-        let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : []
+        let r = stejny ? rozhodnuti : [], p = stejny ? poznamky : [:], u = stejny ? dnes : UlozeneDnes(), y = stejny ? zadosti : [], pl = stejny ? plocha : nil
         let z = stejny ? Self.odloz() : [:], h = konceptyTreninku
-        vycisti(nechat: stejny ? idPoznamek : []); vrat(z); if stejny { vratKoncepty(h) }; fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; spojeni = s; prihlasit = false; predvyplneno = nil
+        vycisti(nechat: stejny ? idPoznamek : []); vrat(z); if stejny { vratKoncepty(h) }; fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; plocha = pl; spojeni = s; prihlasit = false; predvyplneno = nil
         spust()
     }
     func odhlas(volat: Bool = true) {
