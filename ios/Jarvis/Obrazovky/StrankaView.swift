@@ -35,7 +35,7 @@ struct StrankaView: View {
         }
         .mekkyDole().background(Pozadi()).hlavicka(.ugc(id, s), s?.nazev ?? Soukrome.kratce[id] ?? id, s?.produkt ?? "UGC stránka")
         .refreshable { await v.obnovStranky() }.task { await v.obnovStranky() }
-        .sheet(item: $radek) { r in RadekTestu(r: r, stranka: s?.id ?? id, prehraj: { radek = nil; prehraj($0) }, schval: { radek = nil; schval($0) }).zakryt(list: true) }
+        .sheet(item: $radek) { r in RadekVidea(r: r, stranka: s?.id ?? id, prehraj: { radek = nil; prehraj($0) }, schval: { radek = nil; schval($0) }).zakryt(list: true) }
         .fullScreenCover(item: $video) { Prohlizec(vystup: $0).zakryt(list: true) }
     }
 
@@ -116,7 +116,7 @@ struct StrankaView: View {
     }
 }
 
-private struct RadekTestu: View {
+private struct RadekVidea: View {
     let r: StrankaUgc.Radek, stranka: String, prehraj: (String) -> Void, schval: (Int) -> Void
     @EnvironmentObject var v: Velin
     @Environment(\.openURL) private var ven

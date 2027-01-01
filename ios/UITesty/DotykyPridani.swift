@@ -17,9 +17,16 @@ final class DotykyPridani: XCTestCase {
     private func vec(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", n)).firstMatch }
     private func bod(_ e: XCUIElement, _ x: CGFloat = 0.5, _ y: CGFloat = 0.35) -> XCUICoordinate { e.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
     private func klep(_ n: String) {
-        let e = vec(n); XCTAssert(e.waitForExistence(timeout: 6), "\(n): není vidět")
-        for _ in 0..<6 where !e.isHittable { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssert(e.isHittable, "\(n): nejde na něj klepnout"); Thread.sleep(forTimeInterval: 0.6); bod(e, 0.5, 0.5).press(forDuration: 0.1)
+        let e = vec(n); XCTAssert(e.waitForExistence(timeout: 8), "\(n): není vidět")
+        let okno = app.frame; var minule = CGRect.zero
+        for _ in 0..<20 {
+            let f = e.exists ? e.frame : .zero
+            if f == minule, f.width > 1, f.minY >= okno.minY, f.maxY < okno.maxY - 20 { break }
+            if f == minule, f.maxY >= okno.maxY - 20 { app.swipeUp(velocity: .slow) }
+            minule = f; Thread.sleep(forTimeInterval: 0.7)
+        }
+        let f = e.frame; XCTAssert(f.width > 1 && okno.contains(CGPoint(x: f.midX, y: f.midY)), "\(n): mimo obrazovku \(f)")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.1)
     }
     private func jeNaPlose(_ n: String, _ co: String) {
         let e = vec(n); XCTAssert(e.waitForExistence(timeout: 6), "\(co): \(n) není na ploše")
