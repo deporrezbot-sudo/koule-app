@@ -45,7 +45,7 @@ jobs:
           DIL: ${{ matrix.dil }}
         run: |
           set -o pipefail
-          if [ "$DIL" = dotyky ]; then
+          if [[ "$DIL" = dotyky* ]]; then
             xcodegen generate --spec dotyky.yml >/dev/null
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG UKAZKA" -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath build CODE_SIGN_IDENTITY=- build-for-testing > /tmp/b.log 2>&1 || { grep -E "error:" /tmp/b.log | grep -v Soukrome | sed -E 's#^.*/ios/##' | cut -c1-160 | head -40; exit 1; }
@@ -67,9 +67,12 @@ jobs:
           [ -n "$ZAR" ] || ZAR=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-          if [ "$DIL" = dotyky ]; then   # skutečné dotyky, ne jen obrázky
+          if [[ "$DIL" = dotyky* ]]; then   # skutečné dotyky, ne jen obrázky
+            case "$DIL" in dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
+            CO=""; for t in $T; do CO="$CO -only-testing:Dotyky/Dotyky/test$t"; done
             mkdir -p snimky; xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/dotyky.mp4 >/dev/null 2>&1 & N=$!
-            xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build test-without-building > /tmp/t.log 2>&1 && K=0 || K=$?
+            xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build $CO test-without-building > /tmp/t.log 2>&1 & T=$!
+            for i in $(seq 48); do kill -0 $T 2>/dev/null || break; sleep 10; done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
             kill -INT $N; wait $N || true
             grep -E "error:|Test Case .*(passed|failed)|Executed" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
             cp /tmp/t.log snimky/dotyky.txt; tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC

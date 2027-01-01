@@ -2,7 +2,12 @@ import XCTest
 
 final class Dotyky: XCTestCase {
     let app = XCUIApplication()
-    override func setUp() { continueAfterFailure = true }
+    override func setUp() { continueAfterFailure = true; Self.necekej }
+    private static let necekej: Void = {
+        guard let t = NSClassFromString("XCUIApplicationProcess") else { return }
+        if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) { let b: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }
+        if let m = class_getInstanceMethod(t, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) { let b: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }; method_setImplementation(m, imp_implementationWithBlock(b)) }
+    }()
     private func spust(_ dalsi: [String] = []) {
         app.launchArguments = ["-ukazka", "plochadotyky"] + dalsi; app.launch()
         XCTAssert(vec("Složka").waitForExistence(timeout: 25) || dalsi.contains("-pamet"), "plocha se neukázala")
@@ -17,6 +22,7 @@ final class Dotyky: XCTestCase {
     private func prostredek(_ e: XCUIElement, _ y: CGFloat = 0.35) -> XCUICoordinate { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
     private enum Jak: String, CaseIterable { case kratce, pomalu, chveje }
     private func klepni(_ e: XCUIElement, _ jak: Jak) {
+        Thread.sleep(forTimeInterval: 0.7)
         let c = prostredek(e)
         switch jak {
         case .kratce: c.tap()
@@ -63,7 +69,7 @@ final class Dotyky: XCTestCase {
     private func prejmenuj(_ na: String) {
         let p = app.textFields["Název složky"].firstMatch
         guard p.waitForExistence(timeout: 3) else { return XCTFail("název nejde upravit") }
-        p.tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 4), "klepnutí na název neotevřelo klávesnici")
+        Thread.sleep(forTimeInterval: 0.6); p.tap(); XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 4), "klepnutí na název neotevřelo klávesnici")
         if app.buttons["Smazat název"].exists { app.buttons["Smazat název"].tap() }
         p.typeText(na + "\n")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); if zavrit.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
