@@ -341,7 +341,7 @@ private struct StrankaVidea: View {
             .frame(maxHeight: .infinity).contentShape(Rectangle())
             .overlay(alignment: .top) { if tahne { Text("\(PoznamkaVidea.cas(cas)) / \(PoznamkaVidea.cas(delka))").font(.title3.weight(.semibold)).monospacedDigit().offset(y: -30) } }
             .highPriorityGesture(DragGesture(minimumDistance: 0).updating($drziOsu) { _, d, _ in d = true }.onChanged { p in tahne = true; ZalozkyVC.zakazDo = Date().addingTimeInterval(0.4); cas = d * min(1, max(0, p.location.x / g.size.width)); skoc(cas) }.onEnded { _ in tahne = false })
-            .onChange(of: drziOsu) { _, d in ZalozkyVC.drziOsu = d; if !d { tahne = false } }
+            .onChange(of: drziOsu) { _, d in ZalozkyVC.drziOsu = d; if !d { tahne = false } }.onDisappear { ZalozkyVC.drziOsu = false }
         }
         .frame(height: 30).padding(.horizontal, 14).padding(.bottom, 4).animation(.easeOut(duration: 0.15), value: tahne)
         .accessibilityElement().accessibilityLabel("Čas videa").accessibilityValue("\(PoznamkaVidea.cas(cas)) z \(PoznamkaVidea.cas(delka))")
