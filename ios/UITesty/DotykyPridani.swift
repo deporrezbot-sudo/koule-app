@@ -69,8 +69,12 @@ final class DotykyPridani: XCTestCase {
         hotovo(); jeNaPlose("Hodiny", "po Hotovo")
         app.terminate(); app.launch(); XCTAssert(vec("Hodiny").waitForExistence(timeout: 25), "widget nepřežil nové spuštění"); XCTAssertFalse(vec("Další vydání").exists, "smazaný widget se vrátil")
     }
+    func test8Plus() {
+        spust(["-pamet"]); widget("Hodiny", "Malé"); jeNaPlose("Hodiny", "plus bez podržení")
+        XCTAssert((vec("Hodiny").value as? String)?.contains(":") == true, "hodiny neukazují čas: \(vec("Hodiny").value as? String ?? "nic")"); hotovo(); jeNaPlose("Hodiny", "po Hotovo")
+    }
     func test2Pocasi() {
-        spust(["-pamet", "-zive"]); uprav(); widget("Počasí", "Malé")
+        spust(["-pamet", "-zive"]); widget("Počasí", "Malé")
         let pole = app.textFields["Město nebo obec"].firstMatch
         XCTAssert(pole.waitForExistence(timeout: 8), "výběr města se sám neotevřel"); Thread.sleep(forTimeInterval: 1); pole.tap(); pole.typeText("Brno")
         let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brno'")).firstMatch

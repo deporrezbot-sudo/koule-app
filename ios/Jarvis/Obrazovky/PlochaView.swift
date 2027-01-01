@@ -124,10 +124,14 @@ struct PlochaView: View {
                 Button { knihovna = true } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 54, height: 34).background(Barva.pruh, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Přidat na plochu")
                 Spacer()
                 Button { hotovo() } label: { Text("Hotovo").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 34).background(Barva.pruh, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk())
-            } else if let t = potiz {
+            } else {
+                Color.clear.frame(width: 44, height: 44)
                 Spacer()
-                Button { Task { await v.obnovPrehled() } } label: { Text(t).font(.footnote.weight(.medium)).lineLimit(1).padding(.horizontal, 14).frame(height: 30).background(Barva.pruh, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityHint("Zkusí to znovu")
-                Spacer()
+                if let t = potiz {
+                    Button { Task { await v.obnovPrehled() } } label: { Text(t).font(.footnote.weight(.medium)).lineLimit(1).padding(.horizontal, 14).frame(height: 30).background(Barva.pruh, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityHint("Zkusí to znovu")
+                    Spacer()
+                }
+                Button { zacni(); knihovna = true } label: { Image(systemName: "plus").font(.system(size: 17, weight: .semibold)).frame(width: 34, height: 34).background(Barva.pruh, in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Přidat na plochu")
             }
         }.foregroundStyle(Barva.text).transition(.opacity)
     }
