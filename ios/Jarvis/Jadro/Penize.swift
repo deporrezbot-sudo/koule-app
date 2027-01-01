@@ -37,7 +37,7 @@ struct Penize: Equatable {
 
     static func castka(_ t: String?, _ mena: String?) -> String? {
         guard let t else { return nil }
-        let m = mena.map { ["CZK": "Kč", "EUR": "€", "USD": "$", "GBP": "£", "kr": "kr"][$0] ?? $0 }
+        let m = mena.map { ["CZK": "Kč", "EUR": "€", "USD": "$", "GBP": "£", "kr": "kreditů"][$0] ?? $0 }
         return cislo(t) + (m.map { "\u{a0}" + $0 } ?? "")
     }
     static func cislo(_ t: String) -> String {
