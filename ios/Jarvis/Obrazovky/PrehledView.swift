@@ -93,7 +93,7 @@ struct PrehledView: View {
                     if !kartaCeka { ceka(s).font(.body).foregroundStyle(Barva.slabsi).lineSpacing(2) }
                 }
                 if v.spojeno, s.celkem == .chyba, let d = v.zdravi.data?.domeny.first(where: { $0.id == s.problemy.first }) {
-                    NavigationLink(value: d.id) { Text("\(jednaChyba(s) ? Text("\(Image(systemName: "xmark.octagon.fill")) ").foregroundStyle(Barva.chyba) : Text(""))\(Text(d.nazev).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    NavigationLink(value: d.id) { Text("\(jednaChyba(s) ? Text("\(Image(systemName: "xmark.octagon.fill")) ").foregroundStyle(Barva.chyba) : Text(""))\(Text(Cesky.porrez(d.nazev)).foregroundStyle(Barva.text).fontWeight(.medium)): \(duvod(d, v.stav(d), v.ted()))").font(.subheadline).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading).lineLimit(4).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain)
                 }
                 if let p = pod(s) { drobne(p) }
                 if !v.spojeno { Button("Zkusit znovu") { Task { await v.obnovPrehled() } }.buttonStyle(Tlacitko(hlavni: true)).padding(.top, 8) }
@@ -331,7 +331,7 @@ struct DomenaView: View {
                     if let c = d.dataZ { Text("Stav \(Cas.stari(c, ted))").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if d.ztisena(ted), let k = d.ztisenoDo { Label("Ztišeno do \(Cas.den(k, ted).lowercased()) \(Cas.hodiny(k))", systemImage: "bell.slash").font(.footnote) }
                     Zalomeni {
-                        Button("Předat Jarvisovi") { v.predejJarvisovi(d) }.buttonStyle(Tlacitko(hlavni: true))
+                        Button("Předat Porrezovi") { v.predejJarvisovi(d) }.buttonStyle(Tlacitko(hlavni: true))
                         Button("Ověřit znovu") { Task { await v.over(d) } }.buttonStyle(Tlacitko())
                         if d.ztisena(ted) { Button("Zrušit ztišení") { Task { await v.ztis(d, nil) } }.buttonStyle(Tlacitko()) }
                         else {

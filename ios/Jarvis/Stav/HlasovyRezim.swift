@@ -68,12 +68,12 @@ final class HlasovyRezim: ObservableObject {
                 if Task.isCancelled { return }
                 guard let k = velin.jarvis.konec(klic, idServeru: id) else { continue }
                 let pozn = Chat.poznamka(k.jak)
-                self.odpoved = k.text.isEmpty ? (pozn ?? "Hotovo, Jarvis nic nepsal.") : k.text + (pozn.map { "\n\n" + $0 } ?? "")
+                self.odpoved = k.text.isEmpty ? (pozn ?? "Hotovo, Porrez nic nepsal.") : k.text + (pozn.map { "\n\n" + $0 } ?? "")
                 if self.hlas.nahlas, !Blok.proHlas(k.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { self.faze = .mluvi; self.hlas.rekni(k.text) }
                 else { self.faze = .klid }
                 return
             }
-            self?.selhalo("Jarvis na tom ještě pracuje. Odpověď najdeš v chatu.")
+            self?.selhalo("Porrez na tom ještě pracuje. Odpověď najdeš v chatu.")
         }
     }
     func prerus() {

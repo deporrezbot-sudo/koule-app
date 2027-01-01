@@ -89,7 +89,7 @@ private final class Pojistka: UIViewController {
         }
         var k = UIButton.Configuration.filled(); k.title = "Načíst znovu"; k.cornerStyle = .capsule; k.baseBackgroundColor = .white; k.baseForegroundColor = .black; k.contentInsets = .init(top: 15, leading: 30, bottom: 15, trailing: 30)
         let b = UIButton(configuration: k, primaryAction: UIAction { [znovu] _ in znovu() })
-        let s = UIStackView(arrangedSubviews: [text("Jarvis se nenačetl", .title2, .white, tucne: true), stav.map { text($0, .body, UIColor(white: 0.72, alpha: 1)) }, b].compactMap { $0 })
+        let s = UIStackView(arrangedSubviews: [text("\(Soukrome.appka) se nenačetl", .title2, .white, tucne: true), stav.map { text($0, .body, UIColor(white: 0.72, alpha: 1)) }, b].compactMap { $0 })
         s.axis = .vertical; s.alignment = .center; s.spacing = 14; s.setCustomSpacing(26, after: s.arrangedSubviews[s.arrangedSubviews.count - 2]); s.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(s)
         NSLayoutConstraint.activate([s.centerYAnchor.constraint(equalTo: view.centerYAnchor), s.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32), s.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32)])

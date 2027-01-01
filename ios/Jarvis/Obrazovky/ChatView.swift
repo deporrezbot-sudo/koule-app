@@ -132,9 +132,9 @@ struct ChatView: View {
     }
     private var komu: String {
         if chat.kontext.hasPrefix("agent:") { return Cesky.jmeno(String(chat.kontext.dropFirst(6))) }
-        return chat.kontext == "jarvis" ? "Jarvis" : "agent"
+        return chat.kontext == "jarvis" ? "Porrez" : "agent"
     }
-    private func jmeno(_ id: String) -> String { id.lowercased() == "jarvis" ? "Jarvis" : Cesky.jmeno(id) }
+    private func jmeno(_ id: String) -> String { id.lowercased() == "jarvis" ? "Porrez" : Cesky.jmeno(id) }
     private func bublina(_ t: String, _ p: [String]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if !t.isEmpty { Text(Cesky.nelamat(t)) }
@@ -201,7 +201,7 @@ struct ChatView: View {
                         Button("Soubor", systemImage: "doc") { soubory = true }
                     } label: { plus }.accessibilityLabel("Přidat přílohu")
                 }
-                TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : (chat.kontext == "jarvis" ? "Napiš Jarvisovi" : "Napiš: " + Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 10).frame(minHeight: 44)
+                TextField("Zpráva", text: $chat.koncept, prompt: Text(diktat.bezi ? "Poslouchám…" : pismo.isAccessibilitySize ? "Zpráva" : (chat.kontext == "jarvis" ? "Napiš Porrezovi" : "Napiš: " + Cesky.jmeno(nazev))).foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...6).focused($pise).padding(.vertical, 10).frame(minHeight: 44)
                 let zastavit = chat.pracuje && !v.zastaveno && prazdny && v.umi.contains("zastav") && !chat.kontext.hasPrefix("oblast:")
                 if diktat.bezi || !prazdny || zastavit {
                     Button { mikrofon() } label: { Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20, weight: .medium)).frame(width: 40, height: 44).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.slabsi) }.accessibilityLabel(diktat.bezi ? "Ukončit diktování" : "Diktovat")
@@ -309,7 +309,7 @@ private struct KartaVystupu: View {
     }
 }
 struct Pracuje: View {
-    var kdo = "Jarvis"
+    var kdo = "Porrez"
     var pise = false
     var body: some View {
         HStack(spacing: 10) {
@@ -348,7 +348,7 @@ struct ChatZalozka: View {
     var body: some View {
         VStack(spacing: 0) {
             hlavicka
-            ChatView(chat: v.jarvis, nazev: "Jarvis", hlavni: true).environment(\.bezPozadi, true)
+            ChatView(chat: v.jarvis, nazev: "Porrez", hlavni: true).environment(\.bezPozadi, true)
         }
         .background(Pozadi())
         .alert("Zastavit všechno?", isPresented: $stop) {
@@ -361,13 +361,13 @@ struct ChatZalozka: View {
             HStack(spacing: 11) {
                 ZiveM(velikost: 42)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Jarvis").font(.title3.weight(.bold)).foregroundStyle(Barva.text)
+                    Text("Porrez").font(.title3.weight(.bold)).foregroundStyle(Barva.text)
                     Text(stav).font(.footnote).foregroundStyle(v.zastaveno ? Barva.chyba : Barva.slabsi).lineLimit(1)
                 }
             }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
             tlacitkoStop
-            Button { v.hlasOtevren = true } label: { Image(systemName: "waveform").font(.system(size: 18, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 42, height: 42).background(Barva.pruh, in: Circle()).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Mluvit s Jarvisem")
+            Button { v.hlasOtevren = true } label: { Image(systemName: "waveform").font(.system(size: 18, weight: .semibold)).foregroundStyle(Barva.text).frame(width: 42, height: 42).background(Barva.pruh, in: Circle()).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Mluvit s Porrezem")
         }.padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 4).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
     @ViewBuilder private var tlacitkoStop: some View {

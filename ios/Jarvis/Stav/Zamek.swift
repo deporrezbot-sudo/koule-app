@@ -27,10 +27,10 @@ final class Zamek: ObservableObject {
     func odemkni() async {
         guard zamceno, !ptaSe else { return }
         ptaSe = true; defer { ptaSe = false }
-        if await over("Odemknout Jarvise") { zamceno = false; chyba = "" }
+        if await over("Odemknout \(Soukrome.appka)") { zamceno = false; chyba = "" }
         else { chyba = "Odemknutí se nepovedlo." }
     }
-    func prepni(_ na: Bool) async { if na { zapnuto = true } else if await over("Vypnout zámek Jarvise") { zapnuto = false }; objectWillChange.send() }
+    func prepni(_ na: Bool) async { if na { zapnuto = true } else if await over("Vypnout zámek \(Soukrome.appka)") { zapnuto = false }; objectWillChange.send() }
 
     private func over(_ proc: String) async -> Bool {
         let c = LAContext()

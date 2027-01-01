@@ -12,8 +12,8 @@ struct PruhPokynu: View {
             HStack(spacing: 8) {
                 if hori(s.stav) { Image(systemName: StavKarty.chyba.znak).foregroundStyle(Barva.chyba).accessibilityHidden(true) }
                 Text("Moje pokyny").font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
-                if hori(s.stav), !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.chyba).lineLimit(1).minimumScaleFactor(0.75) }
-                else if v.pokynyZive, s.stav == .pozor, !velke { Text(s.text).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.75) }
+                if hori(s.stav), !velke { Text(Cesky.porrez(s.text)).font(.subheadline).foregroundStyle(Barva.chyba).lineLimit(1).minimumScaleFactor(0.75) }
+                else if v.pokynyZive, s.stav == .pozor, !velke { Text(Cesky.porrez(s.text)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1).minimumScaleFactor(0.75) }
                 else if !v.pokynyZive { Text(v.spojeno ? "PC spí" : "bez spojení").font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(1) }
                 Spacer(minLength: 8)
                 Text("\(pokyny.filter { !$0.vyrizeny }.count)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.slabsi).accessibilityHidden(true)
@@ -66,7 +66,7 @@ struct PokynyList: View {
                         Image(systemName: p.vyrizeny ? "checkmark.circle.fill" : "circle").font(.system(size: 25, weight: .light)).foregroundStyle(p.vyrizeny ? Barva.akcent : Barva.slabsi).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(p.vyrizeny || nejde(p)).padding(.leading, -10).padding(.top, -8)
-                    .accessibilityLabel(p.vyrizeny ? "Vyřízeno" : "Odškrtnout \(p.nazev)")
+                    .accessibilityLabel(p.vyrizeny ? "Vyřízeno" : Cesky.porrez("Odškrtnout \(p.nazev)"))
                     Button { withAnimation(.snappy) { rozbaleny = otevreny ? nil : p.id } } label: {
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -81,7 +81,7 @@ struct PokynyList: View {
                 }
                 if otevreny { podrobnosti(p) }
                 else if let o = v.odpovediNa(p).last, !p.vyrizeny, p.coChce == nil || o.cerstva(v.ted()) { StavOdpovedi(o: o, kratce: true) }
-                else if p.coChce != nil { Button("Odpovědět") { withAnimation(.snappy) { rozbaleny = p.id } }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 44)).accessibilityLabel("Odpovědět na \(p.nazev)") }
+                else if p.coChce != nil { Button("Odpovědět") { withAnimation(.snappy) { rozbaleny = p.id } }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 44)).accessibilityLabel(Cesky.porrez("Odpovědět na \(p.nazev)")) }
             }
         }
     }
@@ -105,7 +105,7 @@ struct PokynyList: View {
         }
         if let o = p.odpoved {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Jarvis odpověděl" + (p.odpovedCas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
+                Text("Porrez odpověděl" + (p.odpovedCas.map { " \(Cas.stari($0, v.ted()))" } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
                 TextOdpovedi(text: o).font(.callout)
             }
         }
@@ -117,7 +117,7 @@ struct PokynyList: View {
         }
         Moznosti {
             if let z = p.zpravy.last(where: { !$0.text.isEmpty || $0.id != nil }) { Button("Ukázat v rozhovoru") { zavri(); ukaz(z) }.buttonStyle(Tlacitko(hlavni: p.coChce == nil, siroke: true, vyska: 44)) }
-            Button(p.vyrizeny ? "Vrátit Jarvisovi" : "Odškrtnout") { zmen(p) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)).disabled(nejde(p))
+            Button(p.vyrizeny ? "Vrátit Porrezovi" : "Odškrtnout") { zmen(p) }.buttonStyle(Tlacitko(siroke: true, vyska: 44)).disabled(nejde(p))
         }
     }
     private func nejde(_ p: Pokyn) -> Bool { posila.contains(p.id) || !v.spojeno || v.pokynySePosunuly }
@@ -159,7 +159,7 @@ private struct StavOdpovedi: View {
                 if !o.text.isEmpty { Text(Cesky.nelamat(o.text)).font(.callout).foregroundStyle(Barva.text).textSelection(.enabled) }
             }
             switch o.stav {
-            case .odeslano: stitek((o.hotovo ? "Nahlášeno Jarvisovi" : "Odpověď odeslaná") + (o.cas.map { " \(Cas.stari($0, v.ted()))" } ?? ""), "checkmark", Barva.slabsi)
+            case .odeslano: stitek((o.hotovo ? "Nahlášeno Porrezovi" : "Odpověď odeslaná") + (o.cas.map { " \(Cas.stari($0, v.ted()))" } ?? ""), "checkmark", Barva.slabsi)
             case .ceka: stitek(!v.spojeno ? "Odejde, až se server ozve" : v.pcSpi ? "Odejde, až se zapne PC" : "Odesílá se", "clock", Barva.slabsi)
             case .nejiste: vyreseni("Nevím, jestli došla")
             case .selhalo: vyreseni("Neodeslalo se")
@@ -191,7 +191,7 @@ private struct OdpovedNaPokyn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .bottom, spacing: 2) {
-                TextField("Odpověď", text: $text, prompt: Text(diktat.bezi ? "Poslouchám…" : "Odpovědět Jarvisovi").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...8).focused($pise)
+                TextField("Odpověď", text: $text, prompt: Text(diktat.bezi ? "Poslouchám…" : "Odpovědět Porrezovi").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...8).focused($pise)
                     .padding(.leading, 12).padding(.vertical, 10).frame(minHeight: 44)
                 Button { diktat.prepni(text) { text = $0 } } label: {
                     Image(systemName: diktat.bezi ? "stop.circle.fill" : "mic").font(.system(size: 20, weight: .medium)).foregroundStyle(diktat.bezi ? Barva.chyba : Barva.text).frame(width: 44, height: 44).contentShape(Rectangle())

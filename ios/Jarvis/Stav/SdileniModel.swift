@@ -48,9 +48,9 @@ final class SdileniModel: ObservableObject {
     func posli() async {
         guard jdePoslat, !Task.isCancelled else { return }
         overPrihlaseni()
-        guard prihlasen, let t = Klicenka.nacti("token"), let a = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) else { hlaska = "Neodesláno. Otevři Jarvise, přihlas se a pak tu klepni na Poslat."; return }
+        guard prihlasen, let t = Klicenka.nacti("token"), let a = Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu) else { hlaska = "Neodesláno. Otevři \(Soukrome.appka), přihlas se a pak tu klepni na Poslat."; return }
         if let token, token != t {
-            guard !nejiste else { hlaska = "Mezitím ses přihlásil znovu. Jestli zpráva došla, uvidíš v chatu v Jarvisovi."; return }
+            guard !nejiste else { hlaska = "Mezitím ses přihlásil znovu. Jestli zpráva došla, uvidíš v chatu v appce."; return }
             for i in prilohy.indices { prilohy[i].idServeru = nil }
             umi = nil
         }

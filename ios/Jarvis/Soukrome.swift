@@ -13,7 +13,7 @@ enum Soukrome {
     static let loga: [String: [String]] = [:]
     static let barvy: [String: String] = [:]
     static let stylLog: [String: (String, Double)] = [:]
-    static let osloveni = ""
+    static let osloveni = "", appka = "Appka"
     static let strankyPlochy: [String] = [], agentPlochy = ""
     static let hlavni: [[String]] = []
     static let bezLoga: Set<String> = []

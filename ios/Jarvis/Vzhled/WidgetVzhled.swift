@@ -57,7 +57,7 @@ private struct WidgetOdhlaseny: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetZnak(plne: plne); Spacer(minLength: 4)
-            Text("Otevři Jarvise").font(.headline).foregroundStyle(Barva.text)
+            Text("Otevři \(Soukrome.appka)").font(.headline).foregroundStyle(Barva.text)
             Text("Bez přihlášení nic nevím.").font(.footnote).foregroundStyle(Barva.slabsi)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -112,7 +112,7 @@ struct WidgetStredni: View {
         Link(destination: StavWidgetu.hlas) {
             Image(systemName: "mic.fill").font(.system(size: 19, weight: .semibold)).foregroundStyle(plne ? Barva.naBarve : .white).frame(width: 44, height: 44)
                 .background(plne ? Barva.akcent : Color.white.opacity(0.2), in: Circle())
-        }.accessibilityLabel("Mluvit s Jarvisem")
+        }.accessibilityLabel("Mluvit s Porrezem")
     }
     private func dlazdice(_ znak: String, _ n: Int?, _ text: (Int) -> String) -> some View {
         VStack(spacing: 2) {
@@ -142,7 +142,7 @@ struct WidgetObdelnik: View {
                 Text(StavWidgetu.veci(stav?.pocet(ted))).font(.headline)
                 if let r = stav?.rozpis(ted), !r.isEmpty { Text(r).font(.footnote) }
                 if let stav { (Text(Image(systemName: stav.stav(ted).znak)) + Text(" \(stav.kratce(ted)) · stav \(stav.cas(ted))")).font(.footnote) }
-            } else { Text("Otevři Jarvise").font(.headline); Text("Bez přihlášení nic nevím.").font(.footnote) }
+            } else { Text("Otevři \(Soukrome.appka)").font(.headline); Text("Bez přihlášení nic nevím.").font(.footnote) }
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

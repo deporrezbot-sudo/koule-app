@@ -9,7 +9,7 @@ struct HlasView: View {
         VStack(spacing: 0) {
             HStack { Spacer(); Button { h.zavri(); v.hlasOtevren = false } label: { Image(systemName: "xmark").font(.title3).frame(width: 44, height: 44) }.accessibilityLabel("Zavřít") }.padding(.horizontal, 12)
             Emko(velikost: 168, pohyb: pohyb, sila: h.sila, zari: true).padding(.vertical, 70).contentShape(Circle()).onTapGesture { h.klepnuti() }
-                .accessibilityElement().accessibilityLabel("Jarvis").accessibilityHint("Klepni a mluv").accessibilityAddTraits(.isButton).accessibilityAction { h.klepnuti() }
+                .accessibilityElement().accessibilityLabel("Porrez").accessibilityHint("Klepni a mluv").accessibilityAddTraits(.isButton).accessibilityAction { h.klepnuti() }
             Text(popisek).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.6)).padding(.bottom, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -27,5 +27,5 @@ struct HlasView: View {
     }
     private func zacni() { guard v.hlasHned, popredi.aktivni else { return }; let smi = v.smiPoslouchatHned && v.kPotvrzeni == nil; v.hlasHned = false; if smi { h.hned() } }
     private var pohyb: Emko.Pohyb { switch h.faze { case .posloucha, .mluvi: return .vlni; case .premysli: return .dycha; default: return .klid } }
-    private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return h.bezSpojeni ? "Čekám na spojení…" : "Jarvis pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
+    private var popisek: String { switch h.faze { case .klid: return "Klepni a mluv"; case .posloucha: return "Poslouchám…"; case .premysli: return h.bezSpojeni ? "Čekám na spojení…" : "Porrez pracuje…"; case .mluvi: return "Mluvím, klepnutím přerušíš"; case .chyba: return "Klepni a zkus to znovu" } }
 }

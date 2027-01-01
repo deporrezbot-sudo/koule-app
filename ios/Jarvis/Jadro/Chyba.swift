@@ -4,10 +4,10 @@ enum Chyba: LocalizedError, Equatable {
     case text(String), odhlaseno, klid(String?), konflikt(String?), neumi, sit, neodeslo, klic, pcSpi
     var errorDescription: String? {
         switch self {
-        case .text(let t): return t
+        case .text(let t): return Cesky.porrez(t)
         case .odhlaseno: return "Telefon je odhlášený. Přihlas se znovu kódem z okna Kanceláře."
-        case .klid(let t): return t ?? "Server chce chvíli klid, zkus to za moment."
-        case .konflikt(let t): return t ?? "Už vyřízeno jinde."
+        case .klid(let t): return t.map(Cesky.porrez) ?? "Server chce chvíli klid, zkus to za moment."
+        case .konflikt(let t): return t.map(Cesky.porrez) ?? "Už vyřízeno jinde."
         case .klic: return "Server nepřijal klíč pro schvalování kreditů."
         case .pcSpi: return "PC spí. Půjde to, až se zapne."
         case .neumi: return "Server tohle zatím neumí."

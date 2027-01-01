@@ -264,7 +264,7 @@ struct Pokyn: Identifiable, Equatable {
     var coChce: String? {
         guard stav == "na_tebe" else { return nil }
         let t = (cekaNa ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? "Jarvis čeká na tebe, ale nenapsal na co. Zeptej se ho tady." : t.prefix(1).uppercased() + t.dropFirst()
+        return t.isEmpty ? "Porrez čeká na tebe, ale nenapsal na co. Zeptej se ho tady." : t.prefix(1).uppercased() + t.dropFirst()
     }
     func dlouho(_ ted: Date) -> Bool { bezOdpovedi && (po || cekaOd.map { ted.timeIntervalSince($0) > 900 } ?? false) }
     func popis(_ ted: Date) -> String {
@@ -272,7 +272,7 @@ struct Pokyn: Identifiable, Equatable {
         let ceka = cekaOd.map { " \(Cas.trvani($0, ted))" } ?? ""
         switch stav {
         case "ceka": return "Čeká na odpověď" + ceka
-        case "vzato": return "Jarvis četl, bez odpovědi" + ceka
+        case "vzato": return "Porrez četl, bez odpovědi" + ceka
         case "na_tebe": return "Čeká na tebe" + (cekaNa.map { ": \($0)" } ?? "")
         case "resi": return (kdo.isEmpty ? "Řeší se" : "Řeší " + kdo.map(Cesky.jmeno).joined(separator: ", ")) + (procent.map { ", \($0) %" } ?? "")
         case "slibeno": return kdyz("Odpověděl", odpovedCas) + ", výsledek ještě dodá"
@@ -316,7 +316,7 @@ struct Vystup: Identifiable, Equatable {
         minule = j.pole("poznamky_minule").compactMap { p in p.s("text").map { t in (p.cislo("cas_s").map { PoznamkaVidea.cas($0) + " " } ?? "") + t } }
         let k = j.o(Soukrome.prijemce)
         predaniCas = k.cas("cas")
-        switch k.s("stav") { case "zadano": predani = "Jarvis posílá \(Soukrome.komu)"; case "odeslano": predani = "\(Soukrome.kdo) to má"; case "odpovedel": predani = "\(Soukrome.kdo): " + (k.s("text") ?? "odpověděl"); case "chyba": predani = "\(Soukrome.komu) se to neposlalo" + (k.s("text").map { ": " + $0 } ?? ""); predaniChyba = true; default: predani = nil }
+        switch k.s("stav") { case "zadano": predani = "Porrez posílá \(Soukrome.komu)"; case "odeslano": predani = "\(Soukrome.kdo) to má"; case "odpovedel": predani = "\(Soukrome.kdo): " + (k.s("text") ?? "odpověděl"); case "chyba": predani = "\(Soukrome.komu) se to neposlalo" + (k.s("text").map { ": " + $0 } ?? ""); predaniChyba = true; default: predani = nil }
         disk = j.s("disk_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
     }
     static func sluc(_ mame: [Vystup], melo: Bool, prvni: [Vystup], ma: Bool) -> (data: [Vystup], starsi: Bool) {

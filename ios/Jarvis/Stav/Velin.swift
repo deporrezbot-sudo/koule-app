@@ -447,7 +447,7 @@ final class Velin: ObservableObject {
             }
             do {
                 try await posli("POST", "api/vystupy/\(cast(z.vystup))/\(Soukrome.predat)", ["klic": z.klic, "md5": z.md5 ?? NSNull()])
-                predano[z.vystup] = z; zadosti.removeAll { $0 == z }; hlaska = "Jarvis to pošle \(Soukrome.komu)."
+                predano[z.vystup] = z; zadosti.removeAll { $0 == z }; hlaska = "Porrez to pošle \(Soukrome.komu)."
             }
             catch Chyba.odhlaseno { return }
             catch Chyba.pcSpi { uvazlo("PC spí"); return }
@@ -886,7 +886,7 @@ final class Velin: ObservableObject {
         do {
             let j = try await posli("POST", "api/pokyny/\(p.id)", ["akce": hotovo ? "hotovo" : "vratit"])
             if let n = Pokyn(j.o("pokyn")), let i = pokyny?.firstIndex(where: { $0.id == n.id }) { pokyny?[i] = n }
-            hlaska = (hotovo ? "Odškrtnuto: " : "Vráceno Jarvisovi: ") + (p.nazev.count > 60 ? p.nazev.prefix(60) + "…" : p.nazev)
+            hlaska = (hotovo ? "Odškrtnuto: " : "Vráceno Porrezovi: ") + (p.nazev.count > 60 ? p.nazev.prefix(60) + "…" : p.nazev)
         }
         catch is CancellationError { return }
         catch Chyba.sit { hlaska = "Nevím, jestli to došlo. Klidně to zkus znovu." }

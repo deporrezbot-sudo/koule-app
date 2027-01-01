@@ -12,7 +12,7 @@ struct PrubehWidget: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { Image(systemName: PrubehText.znak(f)).font(.title2).foregroundStyle(PrubehText.barva(f)).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { PrubehText.cislo(s, f).font(.title2.weight(.semibold)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing) }
-                DynamicIslandExpandedRegion(.center) { Text(s.nazev).font(.headline).lineLimit(1) }
+                DynamicIslandExpandedRegion(.center) { Text(Cesky.porrez(s.nazev)).font(.headline).lineLimit(1) }
                 DynamicIslandExpandedRegion(.bottom) { PrubehSpodek(s: s, f: f) }
             } compactLeading: { Image(systemName: PrubehText.znak(f)).foregroundStyle(PrubehText.barva(f)) }
             compactTrailing: { PrubehText.cislo(s, f).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 58) }
@@ -50,7 +50,7 @@ private struct PrubehSpodek: View {
         VStack(alignment: .leading, spacing: 8) {
             if f == .bezi, let p = s.procent { ProgressView(value: Double(p), total: 100).tint(Color(red: 1, green: 0.23, blue: 0.21)) }
             HStack {
-                Text(PrubehText.veta(s, f)).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(2)
+                Text(Cesky.porrez(PrubehText.veta(s, f))).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(2)
                 Spacer(minLength: 8)
                 if f == .nevim { Button(intent: OveritPrubeh()) { Text("Ověřit").font(.subheadline.weight(.semibold)) }.buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black) }
             }
@@ -63,7 +63,7 @@ private struct PrubehZamek: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: PrubehText.znak(f)).foregroundStyle(PrubehText.barva(f))
-                Text(s.nazev).fontWeight(.semibold).lineLimit(1)
+                Text(Cesky.porrez(s.nazev)).fontWeight(.semibold).lineLimit(1)
                 Spacer(minLength: 8)
                 PrubehText.cislo(s, f).font(.title2.weight(.bold)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
             }.font(.headline).foregroundStyle(.white)

@@ -49,7 +49,7 @@ struct OblastiView: View {
         HStack(spacing: 12) {
             LogoVeci(vec: .oblast(o.id, o.nazev, o.barva), strana: 40).rozvin("oblast:" + o.id, 12)
             VStack(alignment: .leading, spacing: 2) {
-                Text(o.nazev).font(.body.weight(o.neprectene > 0 ? .semibold : .medium))
+                Text(Cesky.porrez(o.nazev)).font(.body.weight(o.neprectene > 0 ? .semibold : .medium))
                 if o.ceka > 0 { Text("čeká na tebe: \(o.ceka)").font(.subheadline).foregroundStyle(Barva.akcent) }
             }
             Spacer()
@@ -94,7 +94,7 @@ struct OblastView: View {
         let o = v.oblasti.data?.first { $0.id == id }
         VStack(spacing: 0) {
             Picker("Zobrazit", selection: $galerie) { Text("Rozhovor").tag(false); Text("Hotové věci").tag(true) }.pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
-            Group { if galerie { Galerie(oblast: id) } else { ChatView(chat: v.chat("oblast:" + id), nazev: o?.nazev ?? id, vlozeny: true) } }.environment(\.bezPozadi, true)
+            Group { if galerie { Galerie(oblast: id) } else { ChatView(chat: v.chat("oblast:" + id), nazev: Cesky.porrez(o?.nazev ?? id), vlozeny: true) } }.environment(\.bezPozadi, true)
         }
         .background(Pozadi()).hlavicka(.oblast(id, o?.nazev, o?.barva), o?.nazev ?? id, o.map { $0.ceka > 0 ? "čeká na tebe: \($0.ceka)" : $0.neprectene > 0 ? "nové: \($0.neprectene)" : "nic nového" }, tecka: o.map { $0.ceka > 0 || $0.neprectene > 0 ? Barva.akcent : Barva.nevim })
         .toolbar {
@@ -125,7 +125,7 @@ struct Galerie: View {
     @Namespace private var prostor
     private let sloupce = [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)]
     var body: some View {
-        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }?.nazev ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
+        Obrazovka(nazev: oblast.map { o in v.oblasti.data?.first { $0.id == o }.map { Cesky.porrez($0.nazev) } ?? "" } ?? "Hotové věci", zdroj: z, prazdne: { $0.isEmpty }, znak: "photo.on.rectangle", nic: oblast == nil ? "Zatím nic. Objeví se tu, co ti agenti ukážou." : "Zatím nic hotového", obnov: { await nacti() }) { nactene in
             let agenti = Array(Set(nactene.compactMap(\.agent))).sorted()
             if oblast == nil, jen == nil, agenti.count > 1 || !agent.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + agenti, id: \.self) { a in Button(a.isEmpty ? "Všichni" : Cesky.jmeno(a)) { agent = a }.buttonStyle(Tlacitko(hlavni: agent == a, naPozadi: true, vyska: 44)).accessibilityAddTraits(agent == a ? .isSelected : []) } } }
@@ -245,7 +245,7 @@ struct Prohlizec: View {
         .confirmationDialog("Schválit a poslat \(Soukrome.komu)?", isPresented: $ptaSeSchvalit, titleVisibility: .visible) {
             Button("Schválit a poslat") { schval(predat: true) }
             Button("Zpět", role: .cancel) {}
-        } message: { Text("Jarvis pošle čisté video \(Soukrome.kam). Pár vteřin to půjde vrátit.") }
+        } message: { Text("Porrez pošle čisté video \(Soukrome.kam). Pár vteřin to půjde vrátit.") }
     }
     @ViewBuilder private var obsah: some View {
         if let soubor {
@@ -312,17 +312,17 @@ struct Prohlizec: View {
     }
     @ViewBuilder private var predani: some View {
         let z = v.zadosti.first { $0.vystup == vystup.id }
-        if let r = rozhodnuto { Label(r.hlaska + ", čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.slabsi) }
+        if let r = rozhodnuto { Label(Cesky.porrez(r.hlaska) + ", čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.slabsi) }
         if let c = z?.chyba { Label("\(Soukrome.komu) se to neposlalo: \(c)", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Barva.pozor) }
         else if z != nil { Label("Čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.slabsi) }
-        else if prevzato { Label("Jarvis posílá \(Soukrome.komu)", systemImage: "paperplane").font(.footnote).foregroundStyle(Barva.slabsi) }
+        else if prevzato { Label("Porrez posílá \(Soukrome.komu)", systemImage: "paperplane").font(.footnote).foregroundStyle(Barva.slabsi) }
         else if let p = vystup.predani { Label(Cesky.nelamat(p), systemImage: vystup.predaniChyba ? "exclamationmark.triangle" : "paperplane").font(.footnote).foregroundStyle(vystup.predaniChyba ? Barva.pozor : Barva.slabsi) }
         if vystup.jdePredat, !prevzato, z == nil || z?.chyba != nil {
             Button { ptaSePredat = true } label: { Label("Poslat \(Soukrome.komu)", systemImage: "paperplane") }.buttonStyle(Tlacitko())
                 .confirmationDialog("Poslat \(Soukrome.komu)?", isPresented: $ptaSePredat, titleVisibility: .visible) {
                     Button("Poslat") { v.predej(ZadostPredani(vystup: vystup.id, popis: vystup.popis, md5: vystup.md5, znala: vystup.predaniCas)) }
                     Button("Zpět", role: .cancel) {}
-                } message: { Text("Jarvis pošle čisté video \(Soukrome.kam).") }
+                } message: { Text("Porrez pošle čisté video \(Soukrome.kam).") }
         }
     }
     private func stahni() async {

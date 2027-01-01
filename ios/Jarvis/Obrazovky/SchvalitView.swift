@@ -104,7 +104,7 @@ struct SchvalitView: View {
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor).frame(minHeight: 28).contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 if rozbalena == z.vystup {
-                    Text(z.chyba ?? "").font(.footnote).foregroundStyle(Barva.slabsi)
+                    Text(Cesky.porrez(z.chyba ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
                     HStack(spacing: 8) { Button("Zkusit znovu") { v.predej(z) }.buttonStyle(Tlacitko()); Button("Zahodit") { v.zadosti.removeAll { $0.vystup == z.vystup } }.buttonStyle(Tlacitko()) }
                 }
             }.dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 8).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).padding(.horizontal, 16).environment(\.colorScheme, denni.schema)
@@ -135,7 +135,7 @@ struct PruhVraceni: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: r.schvaleno ? "checkmark.circle.fill" : "pencil.circle.fill").foregroundStyle(Barva.text).font(.title3)
-            VStack(alignment: .leading, spacing: 1) { Text(r.hlaska).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text); if !r.popis.isEmpty { Text(r.popis).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+            VStack(alignment: .leading, spacing: 1) { Text(Cesky.porrez(r.hlaska)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text); if !r.popis.isEmpty { Text(Cesky.porrez(r.popis)).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             Spacer(minLength: 8)
             Button("Vrátit") { v.vrat(r) }.font(.subheadline.weight(.semibold)).buttonStyle(Textove())
         }
@@ -293,7 +293,7 @@ private struct StrankaVidea: View {
         .confirmationDialog("Schválit a poslat \(Soukrome.komu)?", isPresented: $ptaSe, titleVisibility: .visible) {
             Button("Schválit a poslat") { schval(predat: true) }
             Button("Zpět", role: .cancel) {}
-        } message: { Text("Jarvis pošle čisté video \(Soukrome.kam). Pár vteřin to půjde vrátit.") }
+        } message: { Text("Porrez pošle čisté video \(Soukrome.kam). Pár vteřin to půjde vrátit.") }
     }
     private func stitek(_ t: String) -> some View { Text(t).font(.footnote.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 6).background(.black.opacity(0.55), in: Capsule()).frame(maxHeight: .infinity, alignment: .top).padding(.top, 110).allowsHitTesting(false) }
 

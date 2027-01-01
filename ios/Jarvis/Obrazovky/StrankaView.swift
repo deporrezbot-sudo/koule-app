@@ -84,9 +84,9 @@ struct StrankaView: View {
         if let t = s.test, !t.radky.isEmpty {
             Karta {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline) { Text(t.nazev).font(.headline); Spacer(); Text("\(t.hotovo)/\(t.celkem ?? t.radky.count)").font(.title2.weight(.bold)).monospacedDigit() }
+                    HStack(alignment: .firstTextBaseline) { Text(Cesky.porrez(t.nazev)).font(.headline); Spacer(); Text("\(t.hotovo)/\(t.celkem ?? t.radky.count)").font(.title2.weight(.bold)).monospacedDigit() }
                     ProgressView(value: Double(t.hotovo), total: Double(max(t.celkem ?? t.radky.count, t.hotovo, 1))).tint(Barva.prubeh)
-                }.accessibilityElement(children: .ignore).accessibilityLabel("\(t.nazev), vyšlo \(t.hotovo) z \(t.celkem ?? t.radky.count)")
+                }.accessibilityElement(children: .ignore).accessibilityLabel("\(Cesky.porrez(t.nazev)), vyšlo \(t.hotovo) z \(t.celkem ?? t.radky.count)")
             }
             Karta {
                 VStack(spacing: 0) {
@@ -174,11 +174,11 @@ struct UgcView: View {
             }
             .overlay(alignment: .topLeading) { if n > 0 { Text("\(n)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 25, minHeight: 25).background(Color(red: 0.9, green: 0.16, blue: 0.14), in: Capsule()).offset(x: 46, y: -9) } }
             VStack(alignment: .leading, spacing: 2) {
-                Text(x.nazev).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                Text(Cesky.porrez(x.nazev)).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 Text(d.map { "vyjde " + Cas.kdy($0, v.ted()) } ?? (x.vyjde == nil ? "plán neznámý" : "nic naplánovaného")).font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
             }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Barva.text).sklo(24).contentShape(Rectangle())
-            .accessibilityElement(children: .ignore).accessibilityLabel(x.nazev).accessibilityAddTraits(.isButton)
+            .accessibilityElement(children: .ignore).accessibilityLabel(Cesky.porrez(x.nazev)).accessibilityAddTraits(.isButton)
             .accessibilityValue([n > 0 ? "\(n) čeká na tebe" : nil, d.map { "vyjde " + Cas.kdy($0, v.ted()) } ?? "nic naplánovaného", x.test.map { "test \($0.hotovo) z \($0.celkem ?? $0.radky.count)" }].compactMap { $0 }.joined(separator: ", "))
     }
 }

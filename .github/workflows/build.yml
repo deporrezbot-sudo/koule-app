@@ -34,6 +34,8 @@ jobs:
           [ -n "$SOUKROME_SWIFT" ] && [ "${#IPA_KLIC}" -ge 32 ] || { echo "chybí secrety"; exit 1; }
           [[ "$BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "špatné BUNDLE_ID"; exit 1; }
           printf '%s' "$SOUKROME_SWIFT" | base64 --decode > ios/Jarvis/Soukrome.swift
+          N=$(sed -nE 's/.*static let appka = "([A-Za-z0-9 ]+)".*/\1/p' ios/Jarvis/Soukrome.swift); [ -n "$N" ] || { echo "chybí název appky"; exit 1; }
+          echo "::add-mask::$N"; sed -i '' "s/NAZEVAPPKY/$N/" ios/project.yml 2>/dev/null || { echo "sed selhal"; exit 1; }
           [ -z "$LOGA_TXZ" ] || printf '%s%s%s%s' "$LOGA_TXZ" "$LOGA_TXZ2" "$LOGA_TXZ3" "${LOGA_TXZ4# }" | base64 --decode | tar -xJ -C ios/Jarvis/Resources
           [ -z "$IKONA_PNG" ] || printf '%s' "$IKONA_PNG" | base64 --decode > ios/Jarvis/Assets.xcassets/AppIcon.appiconset/ikona.png
           sed -i '' "s/cz\.example\.jarvis/$BUNDLE_ID/; s/bundleIdPrefix: cz\.example/bundleIdPrefix: ${BUNDLE_ID%.*}/" ios/project.yml 2>/dev/null || { echo "sed selhal"; exit 1; }

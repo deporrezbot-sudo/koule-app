@@ -27,8 +27,8 @@ struct StavWidgetu: Codable, Equatable {
 
     func pocet(_ ted: Date) -> Int? { prosly(ted) || (celkem == 0 && !jenPCZname) ? nil : celkem }
     func stav(_ ted: Date) -> StavKarty { prosly(ted) ? .nevim : zdravi }
-    func veta(_ ted: Date) -> String { prosly(ted) ? "Nevím, jestli vše jede" : nadpis }
-    func kratce(_ ted: Date) -> String { switch stav(ted) { case .chyba: return nadpis; case .pozor: return "Pozor"; case .ok: return "Jede"; case .nevim: return "Nevím" } }
+    func veta(_ ted: Date) -> String { prosly(ted) ? "Nevím, jestli vše jede" : Cesky.porrez(nadpis) }
+    func kratce(_ ted: Date) -> String { switch stav(ted) { case .chyba: return Cesky.porrez(nadpis); case .pozor: return "Pozor"; case .ok: return "Jede"; case .nevim: return "Nevím" } }
     func cas(_ ted: Date) -> String { Cas.dnu(od: kdy, do: ted) == 0 ? Cas.hodiny(kdy) : Cas.datum(kdy) + " " + Cas.hodiny(kdy) }
 
     static func ceka(_ n: Int?) -> String { n.map { $0 == 0 ? "na tebe nečeká" : (2...4).contains($0) ? "čekají na tebe" : "čeká na tebe" } ?? "co na tebe čeká" }

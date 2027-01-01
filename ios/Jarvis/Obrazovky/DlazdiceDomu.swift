@@ -62,7 +62,7 @@ struct DlazdiceDomu: View {
         guard let x = domena, v.spojeno, !ztisena else { return nil }
         if k == "treninky", stav == .pozor, v.umi.contains("hokej") { return ("Připravit trénink", { v.pripravHned = true; otevri() }) }
         switch stav {
-        case .chyba, .pozor: return ("Předat Jarvisovi", { v.predejJarvisovi(x) })
+        case .chyba, .pozor: return ("Předat Porrezovi", { v.predejJarvisovi(x) })
         case .nevim: return v.pcSpi ? nil : ("Ověřit znovu", { Task { await v.over(x) } })
         case .ok: return k == "kancelar" ? ("Zadat práci", { v.zalozka = .jarvis }) : nil
         }
@@ -170,7 +170,7 @@ struct DlazdiceDomu: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Cas.den(h.od, v.ted())).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi).lineLimit(1)
                 Text(h.celyDen ? "celý den" : Cas.hodiny(h.od)).font(.title.weight(.bold)).monospacedDigit().foregroundStyle(Barva.text).lineLimit(1)
-                Text(h.trenink ?? h.titulek).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(1)
+                Text(Cesky.porrez(h.trenink ?? h.titulek)).font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).lineLimit(1)
             }
         }
     }

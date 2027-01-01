@@ -251,7 +251,7 @@ struct Tlacitko: ButtonStyle {
 struct Poznamka: View {
     let t: String
     init(_ t: String) { self.t = t }
-    var body: some View { Text(t).font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6) }
+    var body: some View { Text(Cesky.porrez(t)).font(.footnote).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6) }
 }
 struct Textove: ButtonStyle {
     var barva: Color = Barva.akcent

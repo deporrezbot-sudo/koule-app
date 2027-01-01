@@ -26,7 +26,7 @@ struct PraceView: View {
             }
             .mekkyDole().background(Pozadi()).navigationTitle("Práce agentů").navigationBarTitleDisplayMode(.inline)
             .refreshable { await v.obnovPrehled(); await v.obnovPracovniky() }
-            .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
+            .toolbar { Button { if v.umi.contains("ukoly") { novy = true } else { v.hlaska = "Zadávat úkoly server zatím neumí. Napiš to Porrezovi v Chatu." } } label: { Image(systemName: "plus") }.accessibilityLabel("Nový úkol") }
         }
         .onChange(of: v.zavriListy) { uprava = nil; novy = false }
         .sheet(isPresented: $novy) { UpravaUkolu(ukol: nil).zakryt(list: true) }
@@ -67,7 +67,7 @@ struct PraceView: View {
         Karta { VStack(spacing: 12) { ForEach(l) { u in radek(u).id("u\(u.id)"); if u.id != l.last?.id { Divider() } } } }
     }
     private func radek(_ u: Ukol, odlozeny: Bool = false) -> some View {
-        Button { if v.umi.contains("ukoly") { uprava = u } else { v.hlaska = "Měnit úkoly server zatím neumí. Napiš to Jarvisovi v Chatu." } } label: {
+        Button { if v.umi.contains("ukoly") { uprava = u } else { v.hlaska = "Měnit úkoly server zatím neumí. Napiš to Porrezovi v Chatu." } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Cesky.nelamat(u.text)).font(.body.weight(.medium)).multilineTextAlignment(.leading)
@@ -85,7 +85,7 @@ struct PraceView: View {
     @ViewBuilder private var agenti: some View {
         if !v.agenti.isEmpty {
             Nadpis("Agenti")
-            if v.spojeno, !v.umi.contains("agent") { Poznamka("Psát agentům přímo server zatím neumí. Vzkaz předá Jarvis.") }
+            if v.spojeno, !v.umi.contains("agent") { Poznamka("Psát agentům přímo server zatím neumí. Vzkaz předá Porrez.") }
             Karta { VStack(spacing: 10) {
                 ForEach(v.agenti) { a in
                     let psat = v.psatelni.contains(a.jmeno) && v.umi.contains("agent")
@@ -285,9 +285,9 @@ struct UpravaUkolu: View {
                             HStack(spacing: 12) { LogoVeci(vec: .agent(agent.isEmpty ? "jarvis" : agent), strana: 40); Text("Kdo").font(.body.weight(.semibold)).foregroundStyle(Barva.text) }
                             if !pismo.isAccessibilitySize { Spacer(minLength: 0) }
                             Picker("Kdo", selection: $agent) {
-                                Text("Rozhodne Jarvis").tag("")
+                                Text("Rozhodne Porrez").tag("")
                                 ForEach(v.agenti) { Text(Cesky.jmeno($0.jmeno)).tag($0.jmeno) }
-                                if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(agent).tag(agent) }
+                                if !agent.isEmpty, !v.agenti.contains(where: { $0.jmeno == agent }) { Text(Cesky.jmeno(agent)).tag(agent) }
                             }.labelsHidden().tint(Barva.akcent).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.accessibility2).disabled(ukol?.hotovy ?? false)
                         }
                     }

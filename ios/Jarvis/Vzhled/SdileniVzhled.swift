@@ -10,16 +10,16 @@ struct SdileniVzhled: View {
             HStack {
                 Button("Zrušit") { guard m.jdeZrusit else { return }; m.zastav(); if m.poslano { m.konec(true) } else if m.nejiste || !m.poznamka.isEmpty { zahodit = true } else { m.konec(false) } }.disabled(!m.jdeZrusit).frame(minHeight: 44)
                 Spacer()
-            }.overlay { Text("Poslat Jarvisovi").font(.headline).foregroundStyle(Barva.text) }.padding(.horizontal, 16).padding(.top, 8)
+            }.overlay { Text("Poslat Porrezovi").font(.headline).foregroundStyle(Barva.text) }.padding(.horizontal, 16).padding(.top, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     TextField("Co s tím?", text: $m.poznamka, prompt: Text("Co s tím?").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(3...8).font(.body).focused($pise).disabled(m.zamceno)
-                        .padding(14).background(karta).accessibilityLabel("Co s tím má Jarvis udělat")
+                        .padding(14).background(karta).accessibilityLabel("Co s tím má Porrez udělat")
                     nahled
                 }.padding(16)
             }.scrollDismissesKeyboard(.interactively)
             VStack(spacing: 10) {
-                if let t = m.hlaska ?? (m.nacita ? nil : m.prekazka) ?? (m.prihlasen ? nil : "Nejsi přihlášený. Otevři Jarvise, přihlas se a pak tu klepni na Poslat.") {
+                if let t = m.hlaska ?? (m.nacita ? nil : m.prekazka) ?? (m.prihlasen ? nil : "Nejsi přihlášený. Otevři \(Soukrome.appka), přihlas se a pak tu klepni na Poslat.") {
                     Label(t, systemImage: m.nejiste ? "questionmark.circle.fill" : "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(m.nejiste ? Barva.nevim : Barva.pozor).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button { pise = false; m.spust() } label: {
@@ -33,7 +33,7 @@ struct SdileniVzhled: View {
         }
         .background { LinearGradient(colors: Barva.listu(schema == .dark), startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         .tint(Barva.akcent).onAppear { pise = m.prihlasen }
-        .confirmationDialog(m.nejiste ? "Nevím, jestli zpráva došla. Uvidíš to v chatu v Jarvisovi." : "Neodeslaný text se zahodí.", isPresented: $zahodit, titleVisibility: .visible) {
+        .confirmationDialog(m.nejiste ? "Nevím, jestli zpráva došla. Uvidíš to v chatu v appce." : "Neodeslaný text se zahodí.", isPresented: $zahodit, titleVisibility: .visible) {
             Button(m.nejiste ? "Zavřít" : "Zahodit", role: .destructive) { m.konec(false) }
             Button("Zpátky", role: .cancel) {}
         }

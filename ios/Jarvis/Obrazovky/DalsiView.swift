@@ -6,7 +6,7 @@ struct EmailView: View {
     var body: some View {
         Obrazovka(nazev: "Emaily k odpovědi", zdroj: v.emaily, prazdne: { $0.isEmpty }, znak: "envelope.open", nic: "Nikdo nečeká", obnov: { await v.obnovEmaily() }) { e in
             ForEach(e) { x in
-                Karta { VStack(alignment: .leading, spacing: 4) { HStack(alignment: .firstTextBaseline) { Text(x.odesilatel).font(.headline); Spacer(); if let c = x.cekaOd { Text("čeká \(Cas.trvani(c, v.ted()))").font(.footnote).foregroundStyle(Barva.pozor) } }; Text(x.predmet).font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                Karta { VStack(alignment: .leading, spacing: 4) { HStack(alignment: .firstTextBaseline) { Text(x.odesilatel).font(.headline); Spacer(); if let c = x.cekaOd { Text("čeká \(Cas.trvani(c, v.ted()))").font(.footnote).foregroundStyle(Barva.pozor) } }; Text(Cesky.porrez(x.predmet)).font(.subheadline).foregroundStyle(Barva.slabsi) } }
             }
             Poznamka("Jen emaily, u kterých se čeká na tebe. Odpovídá se mimo appku.")
         }
@@ -19,7 +19,7 @@ struct RutinyView: View {
             ForEach(Rutina.serad(r)) { x in
                 Karta {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text(x.nazev).font(.headline); Spacer(); if x.stav != .ok { Label(x.stav.slovo, systemImage: x.stav.znak).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) } }
+                        HStack { Text(Cesky.porrez(x.nazev)).font(.headline); Spacer(); if x.stav != .ok { Label(x.stav.slovo, systemImage: x.stav.znak).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.stavu(x.stav)) } }
                         if !x.duvod.isEmpty { Text(Cesky.nelamat(x.duvod)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                         Text([x.posledni.map { "naposledy \(Cas.stari($0, v.ted()))" } ?? "naposledy neznámo", x.dalsi.map { "další \(Cas.den($0, v.ted()).lowercased()) \(Cas.hodiny($0))" }].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(Barva.slabsi)
                         if !x.denik.isEmpty { DisclosureGroup("Deník") { VStack(alignment: .leading, spacing: 4) { ForEach(Array(x.denik.enumerated()), id: \.offset) { Text($0.element).font(.footnote.monospaced()).frame(maxWidth: .infinity, alignment: .leading) } }.padding(.top, 4) }.font(.footnote) }
@@ -87,7 +87,7 @@ struct KartaTelefonu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Nový telefon chce schvalovat kredity", systemImage: "iphone.gen3.badge.exclamationmark").font(.headline).foregroundStyle(Barva.pozor)
-            Text(t.nazev + (t.cas.map { ", přihlášený \(Cas.stari($0, v.ted()))" } ?? "")).font(.subheadline)
+            Text(Cesky.telefon(t.nazev) + (t.cas.map { ", přihlášený \(Cas.stari($0, v.ted()))" } ?? "")).font(.subheadline)
             if let k = t.kod { VStack(alignment: .leading, spacing: 3) { Text("Na něm musí být stejný kontrolní kód:").font(.footnote).foregroundStyle(Barva.slabsi); Text(k.replacingOccurrences(of: " ", with: "\u{00A0}")).font(.title3.monospaced().weight(.bold)).lineLimit(1).minimumScaleFactor(0.5) } }
             Text("Když jsi ho nepřihlašoval ty, odmítni ho.").font(.footnote).foregroundStyle(Barva.slabsi)
             HStack(spacing: 10) {
@@ -107,13 +107,13 @@ struct KartaObnovy: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if v.smiKredity {
-                Label("Telefon \(x.nazev) má převzít schvalování kreditů", systemImage: "exclamationmark.shield.fill").font(.headline).foregroundStyle(Barva.chyba)
+                Label("Telefon \(Cesky.telefon(x.nazev)) má převzít schvalování kreditů", systemImage: "exclamationmark.shield.fill").font(.headline).foregroundStyle(Barva.chyba)
                 Text((kdy.map { "Stane se to \($0)." } ?? "Lhůta 24 hodin ještě nezačala.") + " Nejsi to ty? Zruš to.").font(.subheadline)
                 if x.kPodpisu != nil { Button("Zrušit předání") { bezi = true; Task { await v.zrusObnovu(x); bezi = false } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(bezi || !v.spojeno) }
                 else { Text("Zrušit to jde v okně na PC.").font(.footnote).foregroundStyle(Barva.slabsi) }
             } else {
                 Label("Schvalování kreditů se předává", systemImage: "hourglass").font(.headline)
-                Text("Telefon \(x.nazev) ho dostane \(kdy ?? "24 hodin po prvním upozornění").").font(.subheadline)
+                Text("Telefon \(Cesky.telefon(x.nazev)) ho dostane \(kdy ?? "24 hodin po prvním upozornění").").font(.subheadline)
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
     }
@@ -147,8 +147,8 @@ struct NastaveniView: View {
                 }
                 Section { Picker("Vzhled", selection: $denni.volba) { ForEach(Doba.Volba.allCases) { Text($0.nazev).tag($0) } }.pickerStyle(.segmented) } header: { hl("Vzhled") } footer: { hl("Světlý je barevný. Sám: přes den barevný, od 18:00 do 6:00 tmavý.") }
                 Section { Picker("Domů", selection: Binding(get: { !v.bezPlochy ? 0 : v.stareDnes ? 2 : 1 }, set: { v.bezPlochy = $0 != 0; if $0 != 0 { v.prepniDnes($0 == 2) } })) { Text("Plocha").tag(0); Text("Dlaždice").tag(1); Text("Malé ikony").tag(2) } } footer: { hl("Plocha je jako na iPhonu: podrž ikonu a uprav si ji. Každá podoba si pamatuje svoje rozložení.") }
-                if v.umi.contains("zive") { Section { Toggle("Průběh na zamčené obrazovce", isOn: $zivy).onChange(of: zivy) { _, z in if !z { Task { await ZivyPrubeh.konec() } } } } footer: { hl("Odpočet do vydání a dlouhá práce v procentech. Spustí se, když otevřeš Jarvise. Když po čase vydání telefon neví, jak dopadlo, napíše to a nabídne Ověřit.") } }
-                Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber Jarvis, Mluvit. V appce stačí podržet M uprostřed dole.") }
+                if v.umi.contains("zive") { Section { Toggle("Průběh na zamčené obrazovce", isOn: $zivy).onChange(of: zivy) { _, z in if !z { Task { await ZivyPrubeh.konec() } } } } footer: { hl("Odpočet do vydání a dlouhá práce v procentech. Spustí se, když otevřeš \(Soukrome.appka). Když po čase vydání telefon neví, jak dopadlo, napíše to a nabídne Ověřit.") } }
+                Section { Toggle("Číst odpovědi nahlas při mluvení", isOn: $nahlas); ShortcutsLink().frame(maxWidth: .infinity) } header: { hl("Hlas") } footer: { hl("Mluvit jedním stiskem: v Nastavení iPhonu otevři Tlačítko akce, posuň na Zkratku a vyber \(Soukrome.appka), Mluvit. V appce stačí podržet M uprostřed dole.") }
                 Section { Toggle("Zamykat přes Face ID", isOn: Binding(get: { zamek.zapnuto }, set: { n in Task { await zamek.prepni(n) } })) } header: { hl("Zámek") } footer: { hl("Po 5 minutách mimo appku a po každém novém spuštění.") }
                 Section {
                     LabeledContent("Server") { hl(v.spojeno ? "připojeno" : "neozývá se") }

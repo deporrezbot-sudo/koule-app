@@ -14,7 +14,7 @@ struct PrihlaseniView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Znacka(velikost: 64).frame(maxWidth: .infinity).padding(.vertical, 28)
-                    Text("Připojit Jarvise").font(.title.weight(.bold))
+                    Text("Připojit \(Soukrome.appka)").font(.title.weight(.bold))
                     if let d = v.duvodOdhlaseni { Label(d, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Barva.pozor) }
                     Text("Zapni v iPhonu Tailscale. V okně Kanceláře na PC klikni dole na Mobil a pak na Ukázat kód.").foregroundStyle(Barva.slabsi)
                     if DataScannerViewController.isSupported { Button { qr = true } label: { Label("Načíst QR kód", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }.buttonStyle(Tlacitko(naPozadi: true)) }

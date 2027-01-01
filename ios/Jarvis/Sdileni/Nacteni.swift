@@ -34,7 +34,7 @@ enum Nacteni {
         }
         m.texty = Sdileni.bezOpakovani(texty, odkazy: m.odkazy)
         m.nacita = false
-        if m.prazdne { m.hlaska = "Tohle Jarvis přečíst neumí. Můžeš mu ale napsat." }
+        if m.prazdne { m.hlaska = "Tohle Porrez přečíst neumí. Můžeš mu ale napsat." }
     }
 
     private static func vadna(_ nazev: String, _ proc: String) -> SdileniModel.Priloha { .init(nazev: nazev, znak: "exclamationmark.triangle.fill", chyba: proc) }

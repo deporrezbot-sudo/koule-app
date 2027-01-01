@@ -55,7 +55,7 @@ enum Tajne {
         (#"(?<![A-Za-z0-9+/_-])((?=[A-Za-z0-9+/_-]*[0-9])(?=[A-Za-z0-9+/_-]*[A-Z])(?=[A-Za-z0-9+/_-]*[a-z])[A-Za-z0-9+_-]{32,}={0,2})(?![A-Za-z0-9+/_-])"#, 1),
     ].compactMap { v, s in (try? NSRegularExpression(pattern: v)).map { ($0, s) } }
     static func zakryj(_ t: String) -> String {
-        var s = t
+        var s = Cesky.porrez(t)
         for (r, k) in vzory {
             for m in r.matches(in: s, range: NSRange(s.startIndex..., in: s)).reversed() {
                 guard let u = Range(m.range(at: k), in: s) else { continue }

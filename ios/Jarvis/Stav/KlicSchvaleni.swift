@@ -35,10 +35,10 @@ enum KlicSchvaleni {
             case .biometryLockout?: return (nil, "Face ID je zamčené po moc pokusech. Zamkni a odemkni iPhone kódem a pak se tu přihlas znovu.")
             case .biometryNotEnrolled?: return (nil, "V iPhonu není nastavené Face ID. Nastav ho a pak se tu přihlas znovu.")
             case .passcodeNotSet?: return (nil, "iPhone nemá kód. Nastav kód i Face ID a pak se tu přihlas znovu.")
-            default: return (nil, "Face ID je pro appku vypnuté. Povol ho v Nastavení iPhonu → Jarvis a pak se tu přihlas znovu.")
+            default: return (nil, "Face ID je pro appku vypnuté. Povol ho v Nastavení iPhonu → \(Soukrome.appka) a pak se tu přihlas znovu.")
             }
         }
-        guard let pristup = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return (nil, "iPhone nedovolil chráněný klíč. Napiš to Jarvisovi, zatím schvaluj v okně na PC.") }
+        guard let pristup = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil) else { return (nil, "iPhone nedovolil chráněný klíč. Napiš to Porrezovi, zatím schvaluj v okně na PC.") }
         let popis: [String: Any] = [
             kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
             kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
@@ -46,9 +46,9 @@ enum KlicSchvaleni {
         var e: Unmanaged<CFError>?
         guard let k = SecKeyCreateRandomKey(popis as CFDictionary, &e) else {
             let kod = e.map { ($0.takeRetainedValue() as Error as NSError).code } ?? 0
-            return (nil, "Klíč pro schvalování v iPhonu nevznikl (chyba \(kod)). Napiš to Jarvisovi, zatím schvaluj v okně na PC.")
+            return (nil, "Klíč pro schvalování v iPhonu nevznikl (chyba \(kod)). Napiš to Porrezovi, zatím schvaluj v okně na PC.")
         }
-        guard let v = SecKeyCopyPublicKey(k), let d = SecKeyCopyExternalRepresentation(v, nil) as Data? else { zahod(id); return (nil, "Klíč pro schvalování nejde přečíst. Napiš to Jarvisovi, zatím schvaluj v okně na PC.") }
+        guard let v = SecKeyCopyPublicKey(k), let d = SecKeyCopyExternalRepresentation(v, nil) as Data? else { zahod(id); return (nil, "Klíč pro schvalování nejde přečíst. Napiš to Porrezovi, zatím schvaluj v okně na PC.") }
         return ((id, d.base64EncodedString()), "")
     }
     static func pouzij(_ id: String?) {

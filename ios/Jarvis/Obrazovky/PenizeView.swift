@@ -38,9 +38,9 @@ struct PenizeView: View {
 
     private func kredit(_ k: Penize.Kredit) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(k.nazev + (k.ucet.map { ", " + $0 } ?? "")).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
+            Text(Cesky.porrez(k.nazev + (k.ucet.map { ", " + $0 } ?? ""))).font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi)
             Text(Penize.castka(k.zustatek, k.jednotka) ?? "Nevím").font(.system(.largeTitle, weight: .bold)).monospacedDigit().foregroundStyle(Barva.text).lineLimit(1).minimumScaleFactor(0.6)
-            Text(k.zustatek == nil ? k.duvod ?? "Zůstatek teď nejde zjistit." : puvod(k.zjisteno, k.zdroj)).font(.footnote).foregroundStyle(Barva.slabsi)
+            Text(k.zustatek == nil ? k.duvod.map(Cesky.porrez) ?? "Zůstatek teď nejde zjistit." : puvod(k.zjisteno, k.zdroj)).font(.footnote).foregroundStyle(Barva.slabsi)
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading).sklo().accessibilityElement(children: .combine)
     }
     private func radek<A: View, B: View>(@ViewBuilder _ a: () -> A, @ViewBuilder _ b: () -> B) -> some View {
@@ -64,7 +64,7 @@ struct PenizeView: View {
     }
     private func faktura(_ x: Penize.Faktura) -> some View {
         radek {
-            Text(x.kdo ?? (x.vydana ? "Komu, nevím" : "Od koho, nevím")).font(.body.weight(.semibold)).foregroundStyle(Barva.text)
+            Text(Cesky.porrez(x.kdo ?? (x.vydana ? "Komu, nevím" : "Od koho, nevím"))).font(.body.weight(.semibold)).foregroundStyle(Barva.text)
             Text(x.cislo.map { "č. " + $0 } ?? "číslo nevím").font(.footnote).foregroundStyle(Barva.slabsi)
             if let s = x.splatnost, x.stav != .zaplaceno { Text("splatnost " + Cas.datum(s)).font(.footnote).foregroundStyle(Barva.slabsi) }
             Text(puvod(x.zjisteno, x.zdroj)).font(.footnote).foregroundStyle(Barva.slabsi)

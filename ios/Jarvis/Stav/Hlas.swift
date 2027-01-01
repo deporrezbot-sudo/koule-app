@@ -114,7 +114,7 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.soloAmbient, mode: .spokenAudio)
         try? s.setActive(true)
-        let u = AVSpeechUtterance(string: Blok.proHlas(co))
+        let u = AVSpeechUtterance(string: Cesky.porrez(Blok.proHlas(co)))
         u.voice = Self.ceskyHlas()
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
         syntetizator.speak(u)

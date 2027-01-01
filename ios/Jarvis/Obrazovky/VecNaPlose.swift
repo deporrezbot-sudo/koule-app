@@ -162,11 +162,11 @@ struct WidgetPlochy: View {
         return VStack(alignment: .leading, spacing: siroky ? 9 : 2) {
             HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.plocha(13, .semibold)).foregroundStyle(Barva.chyba).lineLimit(1) } }
             if let x = u.first {
-                if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } } }
+                if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(Cesky.porrez(x.titulek)).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } } }
                 else {
                     Spacer(minLength: 0)
                     HStack(spacing: 8) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 28) }; Text(Cas.hodiny(x.od)).font(.plocha(34, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6) }
-                    Text(x.titulek).font(.plocha(14, .medium)).lineLimit(1)
+                    Text(Cesky.porrez(x.titulek)).font(.plocha(14, .medium)).lineLimit(1)
                     Text(Cas.den(x.od, v.ted())).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1)
                 }
             } else { Spacer(minLength: 0); Text(zna ? "Do deseti dnů nic nečeká." : "Kalendář teď nevím.").font(.plocha(15, .medium)).lineLimit(3) }
@@ -207,8 +207,8 @@ struct WidgetPlochy: View {
         return VStack(alignment: .leading, spacing: siroky ? 8 : 7) {
             hlava(Cas.denDatum(v.ted()))
             ForEach(u) { x in
-                if siroky { HStack(spacing: 10) { Text(Self.cas(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(x.titulek).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } }
-                else { VStack(alignment: .leading, spacing: 1) { Text(Self.cas(x, v)).font(.plocha(14, .semibold)).monospacedDigit(); Text(x.titulek).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
+                if siroky { HStack(spacing: 10) { Text(Self.cas(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(Cesky.porrez(x.titulek)).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } }
+                else { VStack(alignment: .leading, spacing: 1) { Text(Self.cas(x, v)).font(.plocha(14, .semibold)).monospacedDigit(); Text(Cesky.porrez(x.titulek)).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(1) } }
             }
             if let t = vyhrada ?? (u.isEmpty ? "Dnes ani zítra už nic." : nil) { Text(t).font(.plocha(13)).foregroundStyle(Barva.slabsi).lineLimit(u.isEmpty ? 3 : 1) }
             else if vse.count > u.count { Text("a další \(vse.count - u.count)").font(.plocha(13)).foregroundStyle(Barva.slabsi) }
@@ -258,7 +258,7 @@ struct Knihovna: View {
         let ted = v.ted(), zKalendare = (v[kalendar: Mrizka.klic(ted)].data?.udalosti ?? []).compactMap(\.stranka)
         let stranky = Soukrome.strankyPlochy + Set(zKalendare + (v.strankyUgc.data ?? []).map(\.nazev)).filter { x in !Soukrome.strankyPlochy.contains { StrankaUgc.stejna($0, x) } }.sorted()
         let veci = (v.naPlochu.contains("@ugc") ? ["vec:ugc"] : []) + ["vec:schvalit", "vec:kalendar"] + (v.umi.contains("hledani") || ma.contains("vec:hledat") ? ["vec:hledat"] : []) + Vic.vse(v).map { "vic:" + $0.rawValue } + ["vec:vyuziti"]
-        let vse = [Skupina(nazev: "Stránky", ids: stranky.map { "stranka:" + $0 }), Skupina(nazev: "Jarvis", ids: veci), Skupina(nazev: "Oblasti", ids: v.domeny.map { "domena:" + $0 }),
+        let vse = [Skupina(nazev: "Stránky", ids: stranky.map { "stranka:" + $0 }), Skupina(nazev: "Porrez", ids: veci), Skupina(nazev: "Oblasti", ids: v.domeny.map { "domena:" + $0 }),
                    Skupina(nazev: "Agenti", ids: v.agenti.map { "agent:" + $0.jmeno }), Skupina(nazev: "Pracovníci", ids: (v.pracovnici.data ?? []).map { "clovek:" + $0.jmeno }), Skupina(nazev: "Složky v galerii", ids: (v.oblasti.data ?? []).map { "oblast:" + $0.id })]
         let h = Self.prosty(hledam)
         return vse.compactMap { s in let i = h.isEmpty ? s.ids : s.ids.filter { Self.prosty(DilDnes.nazev($0, v)).contains(h) }; return i.isEmpty ? nil : Skupina(nazev: s.nazev, ids: i) }

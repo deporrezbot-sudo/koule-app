@@ -88,8 +88,8 @@ final class Chat: ObservableObject, Identifiable {
     static func poznamka(_ jak: String?, agent: String? = nil) -> String? {
         switch jak {
         case "preruseno": return "Přerušeno, zbytek možná chybí."
-        case "chyba": return agent.map { "\($0): odpověď spadla, zbytek možná chybí." } ?? "Jarvisovi to spadlo, zbytek možná chybí."
-        case "limit": return (agent.map { "\($0): došel limit účtu." } ?? "Jarvisovi došel limit účtu.") + " Pokračovat může, až se obnoví."
+        case "chyba": return agent.map { "\($0): odpověď spadla, zbytek možná chybí." } ?? "Porrezovi to spadlo, zbytek možná chybí."
+        case "limit": return (agent.map { "\($0): došel limit účtu." } ?? "Porrezovi došel limit účtu.") + " Pokračovat může, až se obnoví."
         default: return nil
         }
     }

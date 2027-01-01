@@ -110,7 +110,7 @@ struct Lista: View {
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             .onTapGesture { v.zalozka = .jarvis }
             .onLongPressGesture(minimumDuration: 0.3) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); v.mluv() }
-            .accessibilityElement().accessibilityLabel("Jarvis").accessibilityValue(v.stavM.slovo).accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
+            .accessibilityElement().accessibilityLabel("Porrez").accessibilityValue(v.stavM.slovo).accessibilityAddTraits(v.zalozka == .jarvis ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { v.zalozka = .jarvis }.accessibilityAction(named: "Mluvit") { v.mluv() }
     }
 }
@@ -138,7 +138,7 @@ struct Zamceno: View {
     var body: some View {
         VStack(spacing: 22) {
             Znacka(velikost: 68).padding(.bottom, 16)
-            Text("Jarvis je zamčený").font(.title3.weight(.semibold))
+            Text("\(Soukrome.appka) je zamčený").font(.title3.weight(.semibold))
             if !zamek.chyba.isEmpty { Text(zamek.chyba).font(.subheadline).foregroundStyle(Barva.slabsi) }
             Button { Task { await zamek.odemkni() } } label: { Label("Odemknout", systemImage: "faceid") }.buttonStyle(Tlacitko(hlavni: true))
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Pozadi())
@@ -168,7 +168,7 @@ private struct Hlaska: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let h = v.hlaska {
-                Text(h).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
+                Text(Cesky.porrez(h)).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
                     .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
             }
         }

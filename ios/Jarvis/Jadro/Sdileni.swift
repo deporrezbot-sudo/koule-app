@@ -34,8 +34,8 @@ enum Sdileni {
     static func nejiste(_ bylo: Bool, po k: Krok) -> Bool { switch k { case .nejiste, .znovu: return true; case .neodeslo: return bylo; case .poslano, .ulozeno, .nedorucitelne, .odmitnuto: return false } }
     static func hlaska(_ k: Krok, nejiste: Bool, znaKlic: Bool, chyba: String) -> String? {
         if k == .poslano || k == .ulozeno { return nil }
-        if k == .nedorucitelne { return "Jarvis zprávu nedostal. Pošli ji znovu." }
-        if nejiste { return znaKlic ? "Nevím, jestli zpráva došla. Poslat znovu můžeš klidně, podruhé se nezapíše." : "Nevím, jestli zpráva došla. Podívej se do chatu v Jarvisovi." }
+        if k == .nedorucitelne { return "Porrez zprávu nedostal. Pošli ji znovu." }
+        if nejiste { return znaKlic ? "Nevím, jestli zpráva došla. Poslat znovu můžeš klidně, podruhé se nezapíše." : "Nevím, jestli zpráva došla. Podívej se do chatu v appce." }
         return (k == .odmitnuto ? "Server zprávu nepotvrdil. " : "Neodesláno. ") + chyba
     }
 }

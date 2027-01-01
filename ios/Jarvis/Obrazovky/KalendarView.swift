@@ -208,7 +208,7 @@ private struct OsaDne: View {
                 Text(Cesky.nelamat(u.titulek)).font(.footnote.weight(.semibold)).foregroundStyle(Barva.text).lineLimit(b.do - b.od > 50 ? 2 : 1)
                 HStack(spacing: 4) {
                     if let s = u.vydani(ted) { Image(systemName: s.znak).foregroundStyle(s.barva).accessibilityLabel(s.slovo) }
-                    Text(([Cas.hodiny(u.od)] + [b.sloupcu < 3 ? u.stranka ?? u.trenink : nil, b.sloupcu < 2 ? u.misto : nil].compactMap { $0 }).joined(separator: " · ")).lineLimit(1)
+                    Text(([Cas.hodiny(u.od)] + [b.sloupcu < 3 ? u.stranka ?? u.trenink : nil, b.sloupcu < 2 ? u.misto : nil].compactMap { $0 }).map(Cesky.porrez).joined(separator: " · ")).lineLimit(1)
                 }.font(.footnote).foregroundStyle(Barva.slabsi)
                 if u.neovereno, b.do - b.od >= 45 { StitekNeovereno() }
                 if u.zapis != nil { Label("čeká na odeslání", systemImage: "clock.arrow.circlepath").font(.footnote).foregroundStyle(Barva.pozor).lineLimit(1) }

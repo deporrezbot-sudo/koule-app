@@ -153,7 +153,7 @@ struct PripravaTreninku: View {
                     }
                     if puvodni.skrytych > plan.skrytych { Text("V přípravě chybí řádek se jménem hráče. Uložením by z tréninku zmizel.").font(.footnote).foregroundStyle(Barva.pozor) }
                     Button { schovejKlavesnici(); radi = false; vetou = true } label: { Label("Trénink z věty", systemImage: "text.bubble").frame(minHeight: 32) }
-                    if v.umi.contains("hokej-navrh") { Button { schovejKlavesnici(); radi = false; navrhuje = true } label: { Label(predNavrhem.isEmpty ? "Navrhnout od Jarvise" : "Navrhnout jinak", systemImage: "sparkles").frame(minHeight: 32) }.disabled(!v.spojeno); if !v.spojeno { Text("Návrh potřebuje spojení.").font(.footnote).foregroundStyle(Barva.slabsi) } }
+                    if v.umi.contains("hokej-navrh") { Button { schovejKlavesnici(); radi = false; navrhuje = true } label: { Label(predNavrhem.isEmpty ? "Navrhnout od Porreze" : "Navrhnout jinak", systemImage: "sparkles").frame(minHeight: 32) }.disabled(!v.spojeno); if !v.spojeno { Text("Návrh potřebuje spojení.").font(.footnote).foregroundStyle(Barva.slabsi) } }
                 }.listRowBackground(Barva.plocha)
                 if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor).id("chyba"); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
                 ForEach(CastTreninku.allCases) { c in cast(c) }
@@ -310,9 +310,9 @@ private struct NavrhTreninku: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text([t.druh.nazev, t.minut.map { "\($0) minut" }, Cas.datum(t.kdy)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Barva.slabsi)
                     TextField("Na co má být trénink", text: $text, prompt: Text("Třeba: bruslení a přechod do útoku, na konec hra na malém prostoru").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(4...12).focused($pise).padding(16).sklo(20).disabled(prace != nil)
-                    if rozdelany != nil { Toggle("Upravit to, co už tu je", isOn: $vyjit).disabled(prace != nil); Text(vyjit ? "Jarvis vyjde z rozdělané přípravy." : "Jarvis začne od nuly a tvoje řádky nahradí. Vrátit půjdou.").font(.footnote).foregroundStyle(Barva.slabsi) }
+                    if rozdelany != nil { Toggle("Upravit to, co už tu je", isOn: $vyjit).disabled(prace != nil); Text(vyjit ? "Porrez vyjde z rozdělané přípravy." : "Porrez začne od nuly a tvoje řádky nahradí. Vrátit půjdou.").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if let chyba { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor) }
-                    if prace != nil { HStack(spacing: 12) { ProgressView(); Text(dlouho ? "Trvá to déle, nejvýš dvě minuty. Můžeš to zrušit, zadání tu zůstane." : "Jarvis připravuje návrh, většinou asi 10 sekund.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                    if prace != nil { HStack(spacing: 12) { ProgressView(); Text(dlouho ? "Trvá to déle, nejvýš dvě minuty. Můžeš to zrušit, zadání tu zůstane." : "Porrez připravuje návrh, většinou asi 10 sekund.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
                     else { Button("Navrhnout") { zacni() }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(prazdne || !v.spojeno) }
                     Text("Nic se neuloží, dokud v přípravě nedáš Uložit.").font(.footnote).foregroundStyle(Barva.slabsi)
                 }.padding(20)
@@ -337,7 +337,7 @@ private struct NavrhTreninku: View {
                 let n = try await v.navrhniTrenink(t, text, vyjit ? rozdelany : nil)
                 guard !Task.isCancelled else { return }
                 prace = nil
-                if n.radky.isEmpty { chyba = "Jarvis nic nenavrhl, zkus to napsat jinak." } else { hotovo(n); zavri() }
+                if n.radky.isEmpty { chyba = "Porrez nic nenavrhl, zkus to napsat jinak." } else { hotovo(n); zavri() }
             } catch { guard !Task.isCancelled else { return }; prace = nil; chyba = error is CancellationError ? nil : error.localizedDescription }
         }
     }

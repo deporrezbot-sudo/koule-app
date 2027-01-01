@@ -24,9 +24,9 @@ struct DilDnes: View {
     static func nazev(_ id: String, _ v: Velin) -> String {
         let d = Dil(id: id, velikost: .mala), k = d.klic
         switch d.druh {
-        case "domena": return Soukrome.kratce[k] ?? v.zdravi.data?.domeny.first { $0.id == k }?.nazev ?? k
+        case "domena": return Soukrome.kratce[k] ?? Cesky.porrez(v.zdravi.data?.domeny.first { $0.id == k }?.nazev ?? k)
         case "vic": return Vic(rawValue: k)?.kratce ?? k
-        case "oblast": return v.oblasti.data?.first { $0.id == k }?.nazev ?? k
+        case "oblast": return Cesky.porrez(v.oblasti.data?.first { $0.id == k }?.nazev ?? k)
         case "vec": return ["ugc": "UGC", "ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití", "schvalit": "Schválit", "hledat": "Hledat"][k] ?? k
         case "stranka": return Soukrome.kratce[k] ?? StrankaUgc.najdi(k, v.strankyUgc.data)?.nazev ?? k
         case "agent": return Soukrome.kratce[k] ?? Cesky.jmeno(k)
@@ -58,7 +58,7 @@ struct DilDnes: View {
     }
     private var popis: String {
         guard let x = domena else { return hodnota ?? "" }
-        let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + duvod(x, s, v.ted()))
+        let s = v.stav(x); return (x.ztisena(v.ted()) ? "ztišeno, " : "") + s.slovo + (s == .ok ? "" : ", " + Cesky.porrez(duvod(x, s, v.ted())))
     }
     private func ikona(_ strana: CGFloat, zdroj: Bool = false) -> some View {
         let s = domena.map { v.stav($0) } ?? .ok, t = domena?.ztisena(v.ted()) ?? false
@@ -81,14 +81,14 @@ struct DilDnes: View {
     private var hodnota: String? {
         let k = d.klic
         switch d.druh {
-        case "domena": return domena.map { duvod($0, v.stav($0), v.ted()) }
+        case "domena": return domena.map { Cesky.porrez(duvod($0, v.stav($0), v.ted())) }
         case "vic": return Vic(rawValue: k)?.hodnota(v)
         case "oblast": return v.oblasti.data?.first { $0.id == k }.map { $0.neprectene > 0 ? Cesky.pocet($0.neprectene, "nová", "nové", "nových") : "nic nového" }
         case "clovek": return v.pracovnici.data?.first { $0.jmeno == k }.map { p in v.dnes(p).map { "dnes \(Cesky.pocet($0, "video", "videa", "videí"))" } ?? "dnešek nevím" }
         case "stranka": return kalendar(k).first.map { "další " + cas($0) } ?? "dnes ani zítra nic"
         default:
             switch k { case "ceka": return v.cekaNaTebe == 0 ? "nic nečeká" : Cesky.pocet(v.cekaNaTebe, "věc", "věci", "věcí")
-            case "kalendar": return kalendar(nil).first.map { cas($0) + " " + $0.titulek } ?? "dnes ani zítra nic"
+            case "kalendar": return kalendar(nil).first.map { cas($0) + " " + Cesky.porrez($0.titulek) } ?? "dnes ani zítra nic"
             case "platby": return platby.first.map { "\($0.sluzba) \($0.platba.map { Cas.den($0, v.ted()).lowercased() } ?? "")" } ?? "do 3 dnů žádná"
             case "vyuziti": return v.vyuziti.isEmpty ? "nezjištěno" : v.vyuziti.map { "\($0.id.uppercased()): \($0.tyden.map { "\($0) %" } ?? "?")" }.joined(separator: ", ")
             default: return nil }

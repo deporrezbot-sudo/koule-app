@@ -8,7 +8,7 @@ struct SouhrnView: View {
             Picker("Souhrn", selection: Binding(get: { kdy }, set: { v.souhrnKdy = $0 })) { Text("Ráno").tag("rano"); Text("Večer").tag("vecer") }.pickerStyle(.segmented)
             ForEach(Array(s.casti.enumerated()), id: \.offset) { _, c in
                 Karta { VStack(alignment: .leading, spacing: 4) {
-                    Text(c.nadpis).font(.headline).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+                    Text(Cesky.porrez(c.nadpis)).font(.headline).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
                     ForEach(Array(c.radky.enumerated()), id: \.offset) { _, r in
                         if let u = r.odkaz { Button { v.otevri(u) } label: { radek(r, sipka: true) }.buttonStyle(.plain) } else { radek(r, sipka: false) }
                     }

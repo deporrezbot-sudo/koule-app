@@ -11,7 +11,7 @@ struct PruhPrubehu: View {
         if !prubehy.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(prubehy.prefix(n)) { radek($0) }
-                if prubehy.count > n { let d = Prubeh.dalsi(Array(prubehy.dropFirst(n))); Text(d.text).font(.footnote.weight(d.chyba ? .semibold : .regular)).foregroundStyle(d.chyba ? Barva.chyba : Barva.slabsi) }
+                if prubehy.count > n { let d = Prubeh.dalsi(Array(prubehy.dropFirst(n))); Text(Cesky.porrez(d.text)).font(.footnote.weight(d.chyba ? .semibold : .regular)).foregroundStyle(d.chyba ? Barva.chyba : Barva.slabsi) }
             }
             .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Barva.plocha, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

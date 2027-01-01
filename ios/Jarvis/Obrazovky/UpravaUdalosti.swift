@@ -101,8 +101,8 @@ struct OdmitnuteZapisy: View {
             Karta {
                 VStack(alignment: .leading, spacing: 10) {
                     Label((z.akce == .smazat ? "Smazání se neuložilo" : "Neuloženo: \(z.pole?.nazev ?? "")"), systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Barva.pozor)
-                    Text(z.chyba ?? "").font(.subheadline).foregroundStyle(Barva.slabsi)
-                    if z.akce != .pridat, let u = v.platna(z) { Text("Teď je v kalendáři: \(u.nazev), \(Cas.den(u.od, v.ted()).lowercased())\(u.celyDen ? "" : " " + Cas.hodiny(u.od))").font(.subheadline).foregroundStyle(Barva.text) }
+                    Text(Cesky.porrez(z.chyba ?? "")).font(.subheadline).foregroundStyle(Barva.slabsi)
+                    if z.akce != .pridat, let u = v.platna(z) { Text("Teď je v kalendáři: \(Cesky.porrez(u.nazev)), \(Cas.den(u.od, v.ted()).lowercased())\(u.celyDen ? "" : " " + Cas.hodiny(u.od))").font(.subheadline).foregroundStyle(Barva.text) }
                     HStack(spacing: 8) {
                         if z.akce != .smazat { Button("Otevřít") { uprava = .zapis(z) }.buttonStyle(Tlacitko(hlavni: true, siroke: true)) }
                         Button("Zahodit") { v.zapisy.removeAll { $0.klic == z.klic } }.buttonStyle(Tlacitko(siroke: true))

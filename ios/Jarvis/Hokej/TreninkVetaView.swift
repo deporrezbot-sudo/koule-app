@@ -153,8 +153,8 @@ struct TreninkVetaView: View {
             Text(o == 0 ? "\(vysledek.cviky.count) cvičení, \(vysledek.soucet) min" : "\(Cesky.pocet(o, "otázka", "otázky", "otázek")) – co nevyřešíš, zůstane tvými slovy").font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.center)
             Button(puvodni.radky.isEmpty ? "Dát do přípravy" : "Nahradit přípravu") { pouzij() }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(jarvis != nil)
             if v.umi.contains("hokej-navrh"), v.spojeno {
-                if jarvis != nil { HStack(spacing: 10) { ProgressView(); Text("Jarvis zpřesňuje, obvykle do 10 s").font(.footnote).foregroundStyle(Barva.slabsi) } }
-                else { Button { zpresni() } label: { Label("Zpřesnit od Jarvise", systemImage: "sparkles") }.font(.subheadline.weight(.medium)).frame(minHeight: 44) }
+                if jarvis != nil { HStack(spacing: 10) { ProgressView(); Text("Porrez zpřesňuje, obvykle do 10 s").font(.footnote).foregroundStyle(Barva.slabsi) } }
+                else { Button { zpresni() } label: { Label("Zpřesnit od Porreze", systemImage: "sparkles") }.font(.subheadline.weight(.medium)).frame(minHeight: 44) }
             }
             if !puvodni.radky.isEmpty { Text("Stávající řádky jdou v přípravě vrátit.").font(.footnote).foregroundStyle(Barva.slabsi) }
         }
@@ -190,7 +190,7 @@ struct TreninkVetaView: View {
                 let n = try await v.navrhniTrenink(t, text, p)
                 guard !Task.isCancelled else { return }
                 jarvis = nil
-                if n.radky.isEmpty { chyba = "Jarvis nic nenavrhl, nech to z telefonu." } else { hotovo(n); text = ""; zavri() }
+                if n.radky.isEmpty { chyba = "Porrez nic nenavrhl, nech to z telefonu." } else { hotovo(n); text = ""; zavri() }
             } catch { guard !Task.isCancelled else { return }; jarvis = nil; chyba = (error is CancellationError ? nil : error.localizedDescription).map { $0 + " Rozklad z telefonu tu zůstal." } }
         }
     }
