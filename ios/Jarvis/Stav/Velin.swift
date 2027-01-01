@@ -133,8 +133,6 @@ final class Velin: ObservableObject {
     private var uklidHlasky: Task<Void, Never>?
     @Published var cil: Odkaz?
     @Published var hlasOtevren = false
-    @Published var hokejOtevren = false
-    func otevriHokej() -> Bool { guard umi.contains("hokej") || treninky.data != nil else { return false }; hokejOtevren = true; return true }
     @Published var fronta: [KOdeslani] = [] { didSet { if fronta != oldValue { ulozFrontu() } } }
 
     private(set) var spojeni: Spojeni?
@@ -969,7 +967,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; hokejOtevren = false; koncepty = [:]; novyKoncept = nil
+        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     private var mluvitOd = Date.distantPast
@@ -994,7 +992,7 @@ final class Velin: ObservableObject {
         if case .prihlas(let a, let k) = o { predvyplneno = (a, k); prihlasit = true; return }
         if case .mluvit = o { mluv(); return }
         guard spojeni != nil else { return }
-        hlasOtevren = false; hokejOtevren = false; zavriListy += 1
+        hlasOtevren = false; zavriListy += 1
         switch o {
         case .otazka, .video, .schvalit: zalozka = .schvalit
         case .zprava: zalozka = .jarvis
