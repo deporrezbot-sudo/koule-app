@@ -68,7 +68,7 @@ struct Koren: View {
             Zalozky(v: v, zamek: zamek, cesty: cesty, zalozka: v.zalozka).ignoresSafeArea(.container, edges: [.top, .horizontal])
             if !klavesnice, !v.bezListy { Lista() }
         }
-        .background { if v.zalozka == .schvalit, v.tmavaLista { OkoloVidea(obraz: v.obrazVidea).overlay { Color.black.opacity(OkoloVidea.dole).ignoresSafeArea() }.animation(.easeInOut(duration: 0.3), value: v.obrazVidea) } else { Pozadi() } }
+        .background { if v.zalozka == .schvalit, v.tmavaLista { OkoloVidea(obraz: v.obrazVidea).overlay { Color.black.opacity(OkoloVidea.dole).ignoresSafeArea() }.animation(.easeInOut(duration: 0.3), value: v.obrazVidea) } else if v.zalozka == .dnes, let o = v.oblohaListy { o.ignoresSafeArea() } else { Pozadi() } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .overlay(alignment: .top) { if v.zalozka != .schvalit { VStack(spacing: 8) { ForEach(v.jdouVratit) { PruhVraceni(r: $0).transition(.move(edge: .top).combined(with: .opacity)) } }.animation(.snappy, value: v.jdouVratit.map(\.klic)).padding(.top, 52) } }

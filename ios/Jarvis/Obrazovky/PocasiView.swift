@@ -11,7 +11,7 @@ struct PocasiView: View {
     @State private var mesto = false
     @State private var videt = false
     var body: some View {
-        let ted = v.ted(), p = s.data.flatMap { $0.stav(ted) == .prosle ? nil : $0 }
+        let ted = v.ted(), p = s.data.flatMap { $0.stav(ted) == .prosle ? nil : $0 }, spodek = Self.spodek(p, ted)
         ScrollView {
             if let m = s.mesto, let p { obsah(m, p, ted) } else { prazdno }
         }
@@ -21,16 +21,23 @@ struct PocasiView: View {
             Group {
                 if let p { let t = p.v(ted); ZivaObloha(druh: Pocasi.druh(t.kod), den: t.den, stoji: klid || dychani.usporny || faze != .active || !videt || mesto) }
                 else { Kresba.prechod(0x3d5f86, 0x23364f) }
-            }.ignoresSafeArea()
+            }
+            .overlay(alignment: .bottom) { LinearGradient(colors: [spodek.opacity(0), spodek], startPoint: .top, endPoint: .bottom).frame(height: 120) }
+            .ignoresSafeArea()
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { mesto = true } label: { Image(systemName: "magnifyingglass") }.accessibilityLabel("Změnit město") } }
         .toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $mesto) { VyberMesta().zakryt(list: true) }
         .onChange(of: v.zavriListy) { mesto = false }
-        .onAppear { videt = true }.onDisappear { videt = false }
+        .onAppear { videt = true; v.oblohaListy = spodek }.onDisappear { videt = false; v.oblohaListy = nil }
+        .onChange(of: spodek) { _, b in if videt { v.oblohaListy = b } }
         .task { while !Task.isCancelled { await s.obnov(); try? await Task.sleep(for: .seconds(60)) } }
         .refreshable { await s.obnov() }
+    }
+    private static func spodek(_ p: Pocasi?, _ ted: Date) -> Color {
+        guard let p else { return Kresba.b(0x23364f) }
+        let t = p.v(ted); return Obloha.spodek(Pocasi.druh(t.kod), t.den)
     }
     private func obsah(_ m: Mesto, _ p: Pocasi, _ ted: Date) -> some View {
         let t = p.v(ted)

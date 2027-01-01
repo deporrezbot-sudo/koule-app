@@ -220,6 +220,13 @@ jobs:
             xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/emka.mp4 >/dev/null 2>&1 & N=$!
             sleep 9; kill -INT $N; wait $N || true; xcrun simctl terminate "$ZAR" $A || true
           fi
+          if [ "$DIL" = nebe ]; then   # obloha se musí opravdu hýbat
+            for co in nebe61 nebe71; do
+              xcrun simctl launch "$ZAR" $A -ukazka $co >/dev/null; sleep 6
+              xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/$co.mp4 >/dev/null 2>&1 & N=$!
+              sleep 9; kill -INT $N; wait $N || true; xcrun simctl terminate "$ZAR" $A || true
+            done
+          fi
           if [ "$DIL" = svetle2 ]; then   # otevření a zavření dlaždice jako video
             xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/rozvinuti.mp4 >/dev/null 2>&1 & N=$!
             sleep 2; xcrun simctl launch "$ZAR" $A -ukazka rozvinuti >/dev/null; sleep 13; kill -INT $N; wait $N || true; xcrun simctl terminate "$ZAR" $A || true

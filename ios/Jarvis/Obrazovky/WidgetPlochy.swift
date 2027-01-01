@@ -57,7 +57,7 @@ struct WidgetPlochy: View {
     private var vydani: some View {
         let u = Self.vydani(v), zle = Self.nevyslo(v), zna = v[kalendar: Mrizka.klic(v.ted())].data != nil
         return VStack(alignment: .leading, spacing: siroky ? 9 : 2) {
-            HStack { hlava("Další vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.plocha(13, .semibold)).foregroundStyle(Kresba.b(0xffb3ad)).lineLimit(1) } }
+            HStack { hlava(siroky || zle == 0 ? "Další vydání" : "Vydání"); Spacer(minLength: 4); if zle > 0 { Text(siroky ? "dnes nevyšlo \(zle)" : "\(zle) nevyšlo").font(.plocha(13, .semibold)).foregroundStyle(Kresba.b(0xffb3ad)).lineLimit(1) } }
             if let x = u.first {
                 if siroky { ForEach(u.prefix(3)) { x in HStack(spacing: 10) { if let s = x.stranka { IkonaPlochy(id: "stranka:" + s, strana: 24) }; Text(Self.kdy(x, v)).font(.plocha(15, .semibold)).monospacedDigit().fixedSize(); Text(Cesky.porrez(x.titulek)).font(.plocha(15)).lineLimit(1); Spacer(minLength: 0) } } }
                 else {

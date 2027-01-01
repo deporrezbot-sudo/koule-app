@@ -38,6 +38,7 @@ struct Obloha: View {
     static func stin(_ g: inout GraphicsContext, _ r: CGSize, _ den: Bool) {
         g.fill(Path(CGRect(origin: .zero, size: r)), with: .linearGradient(Gradient(stops: [.init(color: .black.opacity(den ? 0.06 : 0), location: 0), .init(color: .black.opacity(den ? 0.08 : 0.02), location: 0.35), .init(color: .black.opacity(den ? 0.24 : 0.14), location: 1)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: r.height)))
     }
+    static func spodek(_ d: DruhOblohy, _ den: Bool) -> Color { let c = prechod(d, den).1, k = den ? 0.76 : 0.86; return barva((c.0 * k, c.1 * k, c.2 * k)) }
     static func skvrna(_ g: GraphicsContext, _ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ c: RGB, _ a: Double) {
         guard rx > 0.1, ry > 0.1 else { return }
         var k = g; k.translateBy(x: x, y: y); k.scaleBy(x: 1, y: ry / rx)
