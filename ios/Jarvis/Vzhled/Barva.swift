@@ -7,9 +7,11 @@ enum Barva {
         return Color(UIColor { $0.userInterfaceStyle == .dark ? c(t) : c(s) })
     }
     private static func bila(_ s: CGFloat, _ t: CGFloat) -> Color { Color(UIColor { UIColor(white: 1, alpha: $0.userInterfaceStyle == .dark ? t : s) }) }
-    static let kartaNahore = bila(0.55, 0.12), kartaDole = bila(0.36, 0.06), kartaOkraj = bila(0.34, 0.09)
-    static let pruh = bila(0.5, 0.11)
-    static let dlazdice = bila(0.56, 0.12)
+    static let kartaNahore = karta(0.55, 0x272427), kartaDole = karta(0.36, 0x191719)
+    private static func karta(_ den: Double, _ tma: UInt32) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: Double(tma >> 16 & 255) / 255, green: Double(tma >> 8 & 255) / 255, blue: Double(tma & 255) / 255, alpha: 1) : UIColor(white: 1, alpha: den) }) }
+    static let kartaOkraj = bila(0.34, 0.09)
+    static let pruh = karta(0.5, 0x252225)
+    static let dlazdice = karta(0.56, 0x272427)
     static func listu(_ tma: Bool) -> [Color] {
         tma ? [Color(red: 0.12, green: 0.10, blue: 0.12), Color(red: 0.03, green: 0.025, blue: 0.03)] : [Color(red: 0.73, green: 0.79, blue: 1), Color(red: 0.83, green: 0.75, blue: 0.97), Color(red: 0.96, green: 0.78, blue: 0.79)]
     }

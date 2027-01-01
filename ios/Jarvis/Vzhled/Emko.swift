@@ -24,8 +24,9 @@ struct Emko: View {
     var body: some View {
         kruh
             .background {
-                if zari || pohyb == .vlni {
+                if (zari && pohyb != .stoji) || pohyb == .vlni {
                     svetlo
+                    if pohyb == .dycha { Oblouk(barva: UIColor(druha), tloustka: max(1.5, velikost / 28), stoji: bezPohybu || d.usporny || d.video).frame(width: velikost * 1.15, height: velikost * 1.15) }
                     if pohyb == .vlni { Vlny(velikost: velikost, sila: sila, stoji: bezPohybu || d.usporny, barva: barva, druha: druha) }
                 }
             }
@@ -39,7 +40,8 @@ struct Emko: View {
             else { Image(systemName: "waveform").font(.system(size: velikost * 0.42, weight: .bold)).foregroundStyle(Color(red: 246/255, green: 242/255, blue: 233/255)) }
         }
         .overlay {
-            if tma, zari, pohyb != .hori { Circle().strokeBorder(Self.cervena, lineWidth: max(1, velikost / 34)) }
+            if zari, pohyb == .stoji { Circle().strokeBorder(Color(white: 0.55), lineWidth: max(1, velikost / 34)) }
+            else if tma, zari, pohyb != .hori { Circle().strokeBorder(Self.cervena, lineWidth: max(1, velikost / 34)) }
             else { Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.65), .white.opacity(0.08), .white.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(0.7, velikost / 48)) }
         }
         .overlay(alignment: .bottom) {
@@ -51,8 +53,43 @@ struct Emko: View {
     }
     private var svetlo: some View {
         let c = UIColor(pohyb == .hori ? ohen : barva)
-        return DychajiciZare(barvy: [(c, 0.6), (c.withAlphaComponent(0.35), 0.76), (c.withAlphaComponent(0), 1)], pohyb: pohyb, sila: sila, mira: 1.3, stoji: d.usporny || d.video)
+        return DychajiciZare(barvy: [(c, 0.6), (c.withAlphaComponent(0.35), 0.76), (c.withAlphaComponent(0), 1)], pohyb: pohyb, sila: sila, mira: 1.3, stoji: d.usporny || (d.video && pohyb != .vlni))
             .frame(width: velikost * 1.52, height: velikost * 1.52).opacity(tma ? 0.85 : 0.55).allowsHitTesting(false)
+    }
+
+    private struct Oblouk: UIViewRepresentable {
+        let barva: UIColor, tloustka: CGFloat, stoji: Bool
+        func makeUIView(context: Context) -> Kolo { Kolo() }
+        func updateUIView(_ v: Kolo, context: Context) { v.nastav(barva, tloustka, stoji) }
+        final class Kolo: UIView {
+            private let o = CAShapeLayer()
+            private var stoji = true
+            override init(frame: CGRect) {
+                super.init(frame: frame); isUserInteractionEnabled = false; isAccessibilityElement = false
+                o.fillColor = nil; o.lineCap = .round; layer.addSublayer(o)
+            }
+            required init?(coder: NSCoder) { nil }
+            func nastav(_ b: UIColor, _ t: CGFloat, _ s: Bool) {
+                CATransaction.begin(); CATransaction.setDisableActions(true); o.strokeColor = b.cgColor; o.lineWidth = t; CATransaction.commit()
+                if s != stoji { stoji = s; roztoc() }
+            }
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                o.bounds = bounds; o.position = CGPoint(x: bounds.midX, y: bounds.midY)
+                o.path = UIBezierPath(arcCenter: CGPoint(x: bounds.midX, y: bounds.midY), radius: bounds.width / 2 - o.lineWidth / 2, startAngle: -.pi / 2, endAngle: 0, clockwise: true).cgPath
+                CATransaction.commit()
+            }
+            override func didMoveToWindow() { super.didMoveToWindow(); roztoc() }
+            private func roztoc() {
+                o.removeAllAnimations()
+                guard !stoji, window != nil else { return }
+                let a = CABasicAnimation(keyPath: "transform.rotation.z"), ted = o.convertTime(CACurrentMediaTime(), from: nil)
+                a.fromValue = 0; a.toValue = 2 * Double.pi; a.duration = 3; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+                a.beginTime = ted - ted.truncatingRemainder(dividingBy: 3); a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+                o.add(a, forKey: "tocit")
+            }
+        }
     }
 
     private struct Vlny: View {

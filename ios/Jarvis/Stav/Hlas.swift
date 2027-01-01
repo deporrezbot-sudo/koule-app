@@ -6,6 +6,7 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
     private let rozpoznavac = SFSpeechRecognizer(locale: Locale(identifier: "cs-CZ"))
     private var motor = AVAudioEngine()
     private var poslech = 0
+    private var slovo = 0
     private var pozadavek: SFSpeechAudioBufferRecognitionRequest?
     private var ukol: SFSpeechRecognitionTask?
     private var ticho: Timer?
@@ -128,7 +129,11 @@ final class Hlas: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance: AVSpeechUtterance) {
-        DispatchQueue.main.async { self.naHlasitost?(Float.random(in: 0.25...0.5)) }
+        DispatchQueue.main.async {
+            self.slovo += 1; let n = self.slovo
+            self.naHlasitost?(min(1, 0.45 + 0.07 * Float(r.length)))
+            DispatchQueue.main.asyncAfter(deadline: .now() + min(0.4, 0.08 + 0.03 * Double(r.length))) { if n == self.slovo, s.isSpeaking { self.naHlasitost?(0.08) } }
+        }
     }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { DispatchQueue.main.async { self.uvolni(); self.naKonecMluveni?() } }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { DispatchQueue.main.async { self.uvolni(); self.naKonecMluveni?() } }

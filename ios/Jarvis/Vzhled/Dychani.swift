@@ -47,7 +47,7 @@ struct DychajiciZare: UIViewRepresentable {
 
     final class Vrstva: UIView {
         private let g = CAGradientLayer()
-        private var d: DychajiciZare?, klic = "", odkaz: CADisplayLink?, hladka = 0.0
+        private var d: DychajiciZare?, klic = "", odkaz: CADisplayLink?, hladka = 0.0, zbyva = (kryti: 0.0, zvetseni: 0.0)
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false; isAccessibilityElement = false
@@ -70,13 +70,15 @@ struct DychajiciZare: UIViewRepresentable {
             guard let d, window != nil else { odkaz?.invalidate(); odkaz = nil; g.removeAllAnimations(); klic = ""; return }
             let stoji = d.stoji || UIAccessibility.isReduceMotionEnabled, n = "\(d.pohyb)|\(d.mira)|\(stoji)"
             guard n != klic else { return }
-            let predtim = klic.isEmpty ? nil : g.presentation()?.opacity
+            let predtim = klic.isEmpty ? nil : g.presentation()?.opacity, predtimVelke = Double(g.presentation()?.transform.m11 ?? 1)
             klic = n
             odkaz?.invalidate(); odkaz = nil; g.removeAllAnimations()
             let zaklad = d.pohyb == .stoji ? 0.7 : d.pohyb == .vlni ? 0.65 : 0.95
             tise { g.opacity = Float(zaklad); g.transform = CATransform3DIdentity }
             var nove = zaklad
             if !stoji, d.pohyb == .vlni {
+                hladka = 0; zbyva = predtim.map { (Double($0) - zaklad, predtimVelke - 1) } ?? (0, 0)
+                hlas()
                 let o = CADisplayLink(target: Prostrednik(self), selector: #selector(Prostrednik.tik))
                 o.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30); o.add(to: .main, forMode: .common); odkaz = o
             } else if !stoji, let k = Nadech(d.pohyb) {
@@ -100,7 +102,8 @@ struct DychajiciZare: UIViewRepresentable {
         fileprivate func hlas() {
             let c = Double(min(1, max(0, d?.sila?.ted ?? 0))), m = min(1, d?.mira ?? 1)
             hladka += (c - hladka) * (c > hladka ? 0.5 : 0.16)
-            tise { g.opacity = Float(0.65 + 0.35 * hladka); let z = 1 + 0.2 * m * hladka; g.transform = CATransform3DMakeScale(z, z, 1) }
+            zbyva = (zbyva.kryti * 0.87, zbyva.zvetseni * 0.87)
+            tise { g.opacity = Float(min(1, 0.65 + 0.35 * hladka + zbyva.kryti)); let z = 1 + 0.2 * m * hladka + zbyva.zvetseni; g.transform = CATransform3DMakeScale(z, z, 1) }
         }
     }
     private final class Prostrednik: NSObject {
@@ -114,11 +117,12 @@ struct ZareZespodu: View {
     var doba: Doba
     var pohyb: Emko.Pohyb?
     var sila: Sila?
+    var detail = false
     @ObservedObject private var d = Dychani.spolecne
     private func b(_ v: UInt32, _ k: Double = 1) -> UIColor { UIColor(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, alpha: k) }
     var body: some View {
         let o = UIScreen.main.bounds, p = pohyb ?? d.pohyb, r = o.width * 1.72
-        DychajiciZare(barvy: barvy(p == .hori), pohyb: p, sila: sila ?? Poslech.spolecny.sila, mira: pohyb == nil && d.jemne ? 0.5 : 1, stoji: d.usporny || d.video)
+        DychajiciZare(barvy: barvy(p == .hori), pohyb: p, sila: sila ?? Poslech.spolecny.sila, mira: (pohyb == nil && (d.jemne || detail) ? 0.5 : 1) * (doba == .den ? 0.6 : 1), stoji: d.usporny || (d.video && pohyb == nil))
             .frame(width: r, height: r).position(x: o.width * 0.5, y: o.height * 0.95).frame(width: o.width, height: o.height).allowsHitTesting(false).accessibilityHidden(true)
     }
     private func barvy(_ hori: Bool) -> [(UIColor, Double)] {
@@ -127,7 +131,7 @@ struct ZareZespodu: View {
         case (.den, true): (0xff9a5c, 0xffa886)
         case (.vecer, false): (0x8a0f16, 0x4a0a10)
         case (.noc, false): (0x640d14, 0x38080c)
-        case (_, true): (0x96380f, 0x4f1d0a)
+        case (_, true): (0x6e290b, 0x451909)
         }
         return [(b(c.0), 0), (b(c.1), 0.38), (b(c.1, 0.35), 0.62), (b(c.1, 0), 1)]
     }

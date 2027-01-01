@@ -46,7 +46,7 @@ struct Pozadi: View {
                 }
             }
             if denni.doba == .den { zare(0xf08cc8, 0, 0.88, 1) }
-            ZareZespodu(doba: denni.doba)
+            ZareZespodu(doba: denni.doba, detail: vec != nil)
         }.frame(width: w, height: h)
     }
     @ViewBuilder private func znak(_ v: Vec, _ w: CGFloat) -> some View {
