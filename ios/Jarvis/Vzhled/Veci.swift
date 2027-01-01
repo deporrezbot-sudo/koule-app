@@ -51,14 +51,15 @@ struct LogoVeci: View {
     let vec: Vec
     var strana: CGFloat = 36
     var bila = false
+    var roh: CGFloat = 0.29
     var body: some View {
         Group {
             if let n = vec.logo, let l = Loga.obrazek(n) {
                 let s = Soukrome.stylLog[n] ?? ("ffffff", 0.8)
                 Image(uiImage: l).resizable().interpolation(.high).scaledToFit().scaleEffect(s.1).frame(width: strana, height: strana).background(Barva.hex(s.0) ?? .white)
-                    .clipShape(RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) }
-                    .overlay { if s.0 == "ffffff", !bila { RoundedRectangle(cornerRadius: strana * 0.29, style: .continuous).strokeBorder(Barva.okraj, lineWidth: 1) } }
+                    .clipShape(RoundedRectangle(cornerRadius: strana * roh, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: strana * roh, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) }
+                    .overlay { if s.0 == "ffffff", !bila { RoundedRectangle(cornerRadius: strana * roh, style: .continuous).strokeBorder(Barva.okraj, lineWidth: 1) } }
             } else { Ikona(znak: vec.znak, strana: strana, bila: bila) }
         }.accessibilityHidden(true)
     }

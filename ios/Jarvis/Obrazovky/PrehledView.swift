@@ -22,6 +22,20 @@ struct PrehledView: View {
     }
     private var obrazovka: some View {
         NavigationStack(path: $cesty.dnes) {
+            Group { if v.bezPlochy { dlazdice } else { PlochaView(otevri: otevriZPlochy).background(Pozadi()) } }
+            .navigationTitle("Domů").toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
+            .cile()
+        }
+        .environment(\.prostor, prostor).environment(\.podrzeno, $podrzel).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
+        .onAppear(perform: cil).onChange(of: v.cil) { cil() }
+        .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
+        .task(id: v.penizeZive) { await v.obnovUcty() }
+        .task { if v.bezPlochy, !v.stareDnes || v.dilyDnes.contains(where: { $0.id == "vic:oblasti" }) { await v.obnovPosledni() } }
+        .task { let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
+        .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: v.stareDnes ? 1 : 10, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; if !v.bezPlochy { let d = v.plochaDomu.ids; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains("vic:rutiny") { await v.obnovRutiny() } }; try? await Task.sleep(for: .seconds(180)) } }
+    }
+    private var dlazdice: some View {
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
                     VStack(spacing: 16) {
@@ -35,23 +49,12 @@ struct PrehledView: View {
                 }
             }
             .mekkyDole().background(Pozadi())
-            .navigationTitle("Dnes").toolbar(.hidden, for: .navigationBar)
             .refreshable { await v.obnovPrehled() }
-            .navigationDestination(for: Domena.ID.self) { DomenaView(id: $0).rozvinuto("domena:" + $0) }
-            .cile()
-        }
-        .environment(\.prostor, prostor).environment(\.podrzeno, $podrzel).sensoryFeedback(.impact(weight: .light), trigger: cesty.dnes.count)
-        .onAppear(perform: cil).onChange(of: v.cil) { cil() }
-        .onAppear { if Self.otevriUpravu { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { zacniUpravu(nil) } } }
-        .task(id: v.penizeZive) { await v.obnovUcty() }
-        .task { if !v.stareDnes || v.dilyDnes.contains(where: { $0.id == "vic:oblasti" }) { await v.obnovPosledni() } }
-        .task { let d = Set(v.dilyDnes.map(\.id)); if d.contains("vic:rutiny") { await v.obnovRutiny() }; if d.contains("vic:vysledky") { await v.obnovVysledky() }; if d.contains("vic:email") { await v.obnovEmaily() }; if d.contains(where: { $0.hasPrefix("clovek:") || $0 == "domena:lide" }) { await v.obnovPracovniky() } }
-        .task { while !Task.isCancelled { let t = v.ted(); await v.obnovKalendar(t); if let z = Cas.kalendar.date(byAdding: .day, value: v.stareDnes ? 1 : 10, to: t), Mrizka.klic(z) != Mrizka.klic(t) { await v.obnovKalendar(z) }; try? await Task.sleep(for: .seconds(180)) } }
     }
     private func cil() {
         switch v.cil {
         case .domena(let id)?: cesty.dnes = NavigationPath([id]); v.cil = nil
-        case .prehled?: cesty.dnes = NavigationPath(); v.cil = nil
+        case .prehled?: if cesty.dnes.isEmpty { v.domuNahoru += 1 } else { cesty.dnes = NavigationPath() }; v.cil = nil
         default: break
         }
     }
@@ -142,6 +145,19 @@ struct PrehledView: View {
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in podrzel = true; zacniUpravu(d.id) })
         .accessibilityAction(named: "Upravit Dnes") { zacniUpravu(d.id) }
+    }
+    private func otevriZPlochy(_ id: String) {
+        let d = Dil(id: id, velikost: .mala)
+        switch (d.druh, d.klic) {
+        case ("agent", let k): cesty.dnes.append(Mistnost(jmeno: k))
+        case ("domena", let k): cesty.dnes.append(k)
+        case ("vec", "hledat"): cesty.dnes.append(Hledat())
+        case ("vec", "schvalit"): v.zalozka = .schvalit
+        case ("widget", "ceka"): if let o = v.keSchvaleni.first { v.cil = .otazka(o.id) }; v.zalozka = .schvalit
+        case ("widget", "hokej"): cesty.dnes.append("treninky")
+        case ("widget", _): v.zalozka = .kalendar
+        default: otevri(d)
+        }
     }
     private func otevri(_ d: Dil) {
         if podrzel { podrzel = false; return }

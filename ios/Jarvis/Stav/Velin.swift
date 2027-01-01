@@ -283,10 +283,20 @@ final class Velin: ObservableObject {
         stareDnes = stare
         if let d { ulozDnes(d.rozlozeni) }
     }
+    @Published var plocha: Plocha? { didSet { if plocha != oldValue, let d = try? JSONEncoder().encode(plocha) { Uloziste.uloz("plocha", d) } } }
+    @Published var bezPlochy = UserDefaults.standard.bool(forKey: "bezPlochy") { didSet { UserDefaults.standard.set(bezPlochy, forKey: "bezPlochy") } }
+    @Published var domuNahoru = 0
+    func nactiPlochu() { if let u = Uloziste.nacti("plocha"), let p = try? JSONDecoder().decode(Plocha?.self, from: u.data) { plocha = p } }
+    var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(domeny) }
+    private var vychoziPlocha: Plocha {
+        Plocha.vychozi(domeny: domeny, hlavni: Soukrome.hlavni, stranky: Soukrome.strankyPlochy, agent: Soukrome.agentPlochy, vic: Vic.vse(self).map { "vic:" + $0.rawValue }, vlastni: dnes.rozlozeni?.dily.map(\.id))
+    }
+    func naDomu(_ id: String) -> Bool { bezPlochy ? dilyDnes.contains { $0.id == id } : plochaDomu.ids.contains(id) }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
     @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
     var dilyDnes: [Dil] { stareDnes ? Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) : Rozlozeni.domu(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy, hlavni: Soukrome.hlavni) }
     func pridejNaDnes(_ id: String, _ v: Velikost = .mala) {
+        if !bezPlochy { var p = plochaDomu; p.zname = Array(Set(p.zname + domeny)).sorted(); plocha = p.pridano(NaPlose(id: id), strana: 0, radku: 6); return }
         var d = dnes.rozlozeni?.dily ?? (stareDnes ? Rozlozeni.vychozi(domeny) : Rozlozeni.vychoziDomu(domeny, hlavni: Soukrome.hlavni))
         guard !d.contains(where: { $0.id == id }) else { return }
         d.append(Dil(id: id, velikost: v)); ulozDnes(Rozlozeni(dily: d, zname: Array(Set((dnes.rozlozeni?.zname ?? (stareDnes ? [] : [Rozlozeni.znackaDomu])) + domeny)).sorted()))
@@ -567,6 +577,7 @@ final class Velin: ObservableObject {
         zapisy = Self.ctiZapisy()
         naLede = Uloziste.nacti("hokej-na-lede").flatMap { try? JSONDecoder().decode(PrubehTreninku?.self, from: $0.data) } ?? nil
         konceptyTreninku = Uloziste.nacti("hokej-koncepty").map { KonceptTreninku.nacti($0.data) } ?? [:]
+        nactiPlochu()
         dnes = Uloziste.nacti("dnes").flatMap { try? JSONDecoder().decode(UlozeneDnes.self, from: $0.data) } ?? UlozeneDnes()
         rozhodnuti = Uloziste.nacti("rozhodnuti").flatMap { try? JSONDecoder().decode([Rozhodnuti].self, from: $0.data) } ?? []
         zadosti = Uloziste.nacti("zadosti").flatMap { try? JSONDecoder().decode([ZadostPredani].self, from: $0.data) } ?? []
@@ -922,14 +933,14 @@ final class Velin: ObservableObject {
         spust()
     }
     func odhlas(volat: Bool = true) {
-        let s = spojeni, f = frontaBezJistoty(), k = zapisy, r = rozhodnuti, p = poznamky, u = dnes, y = zadosti
+        let s = spojeni, f = frontaBezJistoty(), k = zapisy, r = rozhodnuti, p = poznamky, u = dnes, y = zadosti, pl = plocha
         if volat, let s {
             Task { do { _ = try await s.volej("POST", "api/odhlaseni", [:]) } catch { hlaska = "V telefonu je smazáno, ale server se to nedozvěděl. Odhlas telefon i v okně Kanceláře." } }
         }
         Klicenka.smaz("token"); KlicSchvaleni.pouzij(nil)
         let z = volat ? [:] : Self.odloz(), h = konceptyTreninku
         vycisti(nechat: volat ? [] : idPoznamek); vrat(z); if !volat { vratKoncepty(h) }; ukazPrihlaseni(po: 0.7)
-        if !volat { fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y }
+        if !volat { fronta = f; zapisy = k; rozhodnuti = r; poznamky = p; dnes = u; zadosti = y; plocha = pl }
     }
     func ukazPrihlaseni(po: Double = 0) {
         let cekej = prihlasit ? max(po, 0.3) : po, g = generace
@@ -954,7 +965,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     private var mluvitOd = Date.distantPast
