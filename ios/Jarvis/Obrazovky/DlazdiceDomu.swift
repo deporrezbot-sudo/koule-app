@@ -60,6 +60,7 @@ struct DlazdiceDomu: View {
 
     private var akce: (nazev: String, udelej: () -> Void)? {
         guard let x = domena, v.spojeno, !ztisena else { return nil }
+        if k == "treninky", stav == .pozor, v.umi.contains("hokej") { return ("Připravit trénink", otevri) }
         switch stav {
         case .chyba, .pozor: return ("Předat Jarvisovi", { v.predejJarvisovi(x) })
         case .nevim: return v.pcSpi ? nil : ("Ověřit znovu", { Task { await v.over(x) } })

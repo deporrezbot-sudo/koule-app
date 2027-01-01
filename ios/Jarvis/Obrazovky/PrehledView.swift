@@ -290,8 +290,14 @@ func duvod(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String {
 struct DomenaView: View {
     let id: String
     @EnvironmentObject var v: Velin
+    var jenStav = false
     private var dm: Domena? { v.zdravi.data?.domeny.first { $0.id == id } }
+    private var hokej: Bool { !jenStav && id == "treninky" && (v.umi.contains("hokej") || v.treninky.data != nil) }
     var body: some View {
+        Group { if hokej { HokejView(d: dm) } else { stav } }
+            .hlavicka(.domena(id), Soukrome.kratce[id] ?? dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.flatMap { v.stav($0) == .chyba ? Barva.chyba : nil })
+    }
+    private var stav: some View {
         ScrollView {
             if let d = dm {
                 let ted = v.ted(), s = v.stav(d)
@@ -317,7 +323,7 @@ struct DomenaView: View {
                 if id == "lide" { SeznamPracovniku().padding(.horizontal, 16).padding(.bottom, 24) }
             } else { Prazdno(znak: "questionmark.circle", text: "Tahle oblast už v přehledu není") }
         }
-        .background(Pozadi()).hlavicka(.domena(id), Soukrome.kratce[id] ?? dm?.nazev ?? "", dm.map { v.stav($0).slovo }, tecka: dm.flatMap { v.stav($0) == .chyba ? Barva.chyba : nil })
+        .background(Pozadi())
     }
 }
 func rano(_ ted: Date) -> Date { Cas.kalendar.nextDate(after: ted, matching: DateComponents(hour: 8, minute: 0), matchingPolicy: .nextTime) ?? ted.addingTimeInterval(8 * 3600) }

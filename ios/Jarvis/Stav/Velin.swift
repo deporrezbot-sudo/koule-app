@@ -102,6 +102,10 @@ final class Velin: ObservableObject {
     @Published private var kalendare: [String: Zdroj<ObsahKalendare>] = [:]
     subscript(kalendar m: String) -> Zdroj<ObsahKalendare> { get { kalendare[m] ?? Zdroj() } set { kalendare[m] = newValue } }
     @Published var emaily = Zdroj<[CekajiciEmail]>()
+    @Published var treninky = Zdroj<[Trenink]>()
+    @Published private(set) var kalendarHokejeNejde = false
+    @Published var cviceni = Zdroj<[Cviceni]>()
+    @Published private(set) var konceptyTreninku: [String: KonceptTreninku] = [:]
     @Published var souhrny: [String: Zdroj<SouhrnDne>] = [:]
     @Published var souhrnKdy: String?
     private(set) var podepisuje = false
@@ -484,6 +488,37 @@ final class Velin: ObservableObject {
     private func obnovStareUcty() async { await napln(\.ucty, "api/velin/ucty") { Ucet.serad($0.pole("ucty").compactMap(Ucet.init)) } }
     func obnovSouhrn(_ k: String) async { await napln(\.[souhrn: k], "api/velin/souhrn?kdy=\(k)", klic: "souhrn-\(k)", SouhrnDne.init) }
     func obnovVysledky() async { await napln(\.vysledky, "api/velin/vysledky?dni=7", klic: "vysledky", VysledkyVidei.init) }
+    func obnovTreninky() async {
+        guard umi.contains("hokej") else { return }
+        func den(_ n: Int) -> String { String(Cas.iso(Cas.kalendar.date(byAdding: .day, value: n, to: ted()) ?? ted()).prefix(10)) }
+        await napln(\.treninky, "api/velin/hokej/treninky?od=\(den(-90))&do=\(den(60))", klic: "hokej-treninky") { [weak self] j in
+            self?.kalendarHokejeNejde = j.b("kalendar_ok") == false
+            return j.pole("treninky").compactMap(Trenink.init)
+        }
+    }
+    func obnovCviceni() async { guard umi.contains("hokej") else { return }; await napln(\.cviceni, "api/velin/hokej/cviceni", klic: "hokej-cviceni") { $0.pole("cviceni").compactMap(Cviceni.init) } }
+    private func klicKonceptu(_ t: Trenink) -> String { t.datum + "-" + t.druh.rawValue + "-" + (t.od.map(Cas.hodiny) ?? "") }
+    func konceptTreninku(_ t: Trenink) -> KonceptTreninku? { konceptyTreninku[klicKonceptu(t)] }
+    func ulozKoncept(_ t: Trenink, _ k: KonceptTreninku?) {
+        guard konceptyTreninku[klicKonceptu(t)] != k else { return }
+        konceptyTreninku[klicKonceptu(t)] = k
+        if let d = try? JSONEncoder().encode(konceptyTreninku) { Uloziste.uloz("hokej-koncepty", d) }
+    }
+    enum VysledekUlozeni { case ulozeno, zmeneno(String), neulozeno(String) }
+    func ulozTrenink(_ t: Trenink, _ plan: PlanTreninku, verze: String?) async -> VysledekUlozeni {
+        func prevezmi(_ n: Trenink) { if let i = treninky.data?.firstIndex(where: { $0.stejny(n) }) { treninky.data?[i] = n } else { treninky.data?.append(n) } }
+        do {
+            guard let n = Trenink(try await posli("PUT", "api/velin/hokej/trenink", t.telo(plan, verze: verze))), n.plan?.stejnyObsah(plan) == true else { await obnovTreninky(); return .neulozeno("Server uložil něco jiného, než je tady. Otevři trénink znovu a zkontroluj ho.") }
+            prevezmi(n); return .ulozeno
+        } catch is CancellationError { return .neulozeno("Ukládání se přerušilo.") }
+        catch Chyba.konflikt(let c) { await obnovTreninky(); return .zmeneno((c ?? "Trénink se mezitím změnil jinde.") + " Tvoje úpravy zůstaly v telefonu.") }
+        catch Chyba.sit {
+            await obnovTreninky()
+            guard treninky.chyba == nil else { return .neulozeno("Nevím, jestli se to uložilo, server se neozývá. Úpravy zůstaly v telefonu, uložit jde bezpečně znovu.") }
+            return treninky.data?.first(where: { $0.stejny(t) })?.plan?.stejnyObsah(plan) == true ? .ulozeno : .neulozeno("Neuložilo se. Úpravy zůstaly v telefonu, zkus to za chvíli znovu.")
+        }
+        catch { return .neulozeno("Neuloženo. " + error.localizedDescription) }
+    }
     func obnovPush() async { await napln(\.push, "api/push/nastaveni", NastaveniPush.init) }
 
     private func zUloziste() {
@@ -504,9 +539,12 @@ final class Velin: ObservableObject {
         z(\.push, "api/push/nastaveni", NastaveniPush.init)
         for k in ["rano", "vecer"] { z(\.[souhrn: k], "souhrn-\(k)", SouhrnDne.init) }
         z(\.vysledky, "vysledky", VysledkyVidei.init)
+        z(\.treninky, "hokej-treninky") { $0.pole("treninky").compactMap(Trenink.init) }
+        z(\.cviceni, "hokej-cviceni") { $0.pole("cviceni").compactMap(Cviceni.init) }
     }
     private func nactiFrontu() {
         zapisy = Self.ctiZapisy()
+        konceptyTreninku = Uloziste.nacti("hokej-koncepty").flatMap { try? JSONDecoder().decode([String: KonceptTreninku].self, from: $0.data) } ?? [:]
         dnes = Uloziste.nacti("dnes").flatMap { try? JSONDecoder().decode(UlozeneDnes.self, from: $0.data) } ?? UlozeneDnes()
         rozhodnuti = Uloziste.nacti("rozhodnuti").flatMap { try? JSONDecoder().decode([Rozhodnuti].self, from: $0.data) } ?? []
         zadosti = Uloziste.nacti("zadosti").flatMap { try? JSONDecoder().decode([ZadostPredani].self, from: $0.data) } ?? []
@@ -880,7 +918,7 @@ final class Velin: ObservableObject {
         otazky = []; agenti = []; ukoly = []; odlozene = nil; pustene = [:]; selhani = 2; vyuziti = []; prubehyVse = [:]; pokyny = nil; psatelni = []; umi = []; vOkne = 0; vOkneZname = false; smiKredity = false; cekamNaPotvrzeni = false; telefony = []; obnova = nil; umiTelefony = false; duvodOdhlaseni = nil; jarvisStav = ""; jarvisPracuje = false; zastaveno = false; zastavenoOd = nil; nejiste = [:]; vyrizeno = [:]; faceIdZmena = false; galerieUlozena = false
         odlozenaPotvrzeni = [:]; zdravi = Zdroj(); oblasti = Zdroj(); pracovnici = Zdroj(); kalendare = [:]; emaily = Zdroj(); souhrny = [:]; souhrnKdy = nil; vysledky = Zdroj(); rutiny = Zdroj(); ucty = Zdroj(); push = Zdroj()
         spojeno = false; nacteno = false; zkuseno = false; prehledKdy = nil; pcSpi = false; chybaServeru = nil; oblastiKdy = nil
-        poslednich = Zdroj(); penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
+        poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
     private var mluvitOd = Date.distantPast
