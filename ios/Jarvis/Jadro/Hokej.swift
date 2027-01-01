@@ -10,6 +10,7 @@ struct PlanTreninku: Equatable, Codable {
     struct Radek: Identifiable, Equatable, Codable {
         var cislo: String?
         var popis = "", opakovani = "", minuty = ""
+        var cviceni: String?
         var id = UUID()
         var prazdny: Bool { [popis, opakovani, minuty].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
         var kolik: Double? { Double(minuty.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite && $0 >= 0 && $0 < 1000 ? $0 : nil } }
@@ -21,7 +22,7 @@ struct PlanTreninku: Equatable, Codable {
     init() {}
     init(_ j: J) {
         meta = j.o("meta").d.compactMapValues { $0 as? String }; pomucky = j.s("pomucky") ?? ""
-        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "") } }
+        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "", cviceni: $0.s("cviceni")) } }
     }
     subscript(_ c: CastTreninku) -> [Radek] { get { casti[c] ?? [] } set { casti[c] = newValue } }
     var zamereni: String { get { meta["zamereni"] ?? "" } set { meta["zamereni"] = newValue } }
@@ -68,6 +69,12 @@ struct PlanTreninku: Equatable, Codable {
         for c in CastTreninku.allCases { n[c] = self[c].filter { !$0.prazdny }.map { Radek(popis: bez($0.popis), opakovani: bez($0.opakovani), minuty: $0.minuty) } }
         return n
     }
+    func sNavrhem(_ n: PlanTreninku) -> PlanTreninku {
+        var v = self; v.casti = n.casti
+        if !Self.orez(n.zamereni).isEmpty, !zamereni.contains(Self.skryte) { v.zamereni = n.zamereni }
+        if !Self.orez(n.pomucky).isEmpty, !pomucky.contains(Self.skryte) { v.pomucky = n.pomucky }
+        return v
+    }
     mutating func presun(_ r: Radek, z: CastTreninku, do kam: CastTreninku) { guard z != kam, let i = self[z].firstIndex(where: { $0.id == r.id }) else { return }; let x = self[z].remove(at: i); self[kam].append(x) }
 }
 
@@ -108,5 +115,9 @@ struct Cviceni: Identifiable, Equatable {
         let slova = p(dotaz).split(separator: " ")
         return c.filter { x in let t = p(x.nazev + " " + (x.zamereni ?? "")); return slova.allSatisfy { t.contains($0) } }
     }
-    static func proRadek(_ r: PlanTreninku.Radek, _ c: [Cviceni]) -> Cviceni? { c.filter { !$0.nazev.isEmpty && r.popis.hasPrefix($0.nazev) }.max { $0.nazev.count < $1.nazev.count } }
+    static func proRadek(_ r: PlanTreninku.Radek, _ c: [Cviceni]) -> Cviceni? {
+        if let i = r.cviceni, let x = c.first(where: { $0.id == i }) { return x }
+        if let x = c.first(where: { !$0.nazev.isEmpty && r.popis.contains("„" + $0.nazev + "“") }) { return x }
+        return c.filter { !$0.nazev.isEmpty && r.popis.hasPrefix($0.nazev) }.max { $0.nazev.count < $1.nazev.count }
+    }
 }

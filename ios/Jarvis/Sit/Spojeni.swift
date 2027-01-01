@@ -38,7 +38,7 @@ final class ServerSpojeni: Spojeni {
 
     func volej(_ metoda: String, _ cesta: String, _ telo: [String: Any]?) async throws -> Data {
         var r = try pozadavek(cesta, metoda)
-        if cesta == "api/velin/hokej/trenink" { r.timeoutInterval = 60 } else if cesta == "api/prepis" { r.timeoutInterval = 150 } else if cesta.hasSuffix("/rozhodnuti") || cesta.hasSuffix("/" + Soukrome.predat) { r.timeoutInterval = 60 }
+        if cesta == "api/velin/hokej/trenink" { r.timeoutInterval = 60 } else if cesta == "api/velin/hokej/navrh" { r.timeoutInterval = 115 } else if cesta == "api/prepis" { r.timeoutInterval = 150 } else if cesta.hasSuffix("/rozhodnuti") || cesta.hasSuffix("/" + Soukrome.predat) { r.timeoutInterval = 60 }
         if let telo {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             r.httpBody = try JSONSerialization.data(withJSONObject: telo)

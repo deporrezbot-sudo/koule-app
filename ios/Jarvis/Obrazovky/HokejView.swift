@@ -4,6 +4,7 @@ struct HokejView: View {
     let d: Domena?
     @EnvironmentObject var v: Velin
     @State private var otevreny: Otevreny?
+    @State private var led: Otevreny?
     struct Otevreny: Identifiable { let t: Trenink, plan: PlanTreninku?; var id: String { t.id } }
     private var vse: [Trenink] { v.treninky.data ?? [] }
     private var dalsi: [Trenink] { vse.filter { !$0.probehl(v.ted()) }.sorted { $0.kdy < $1.kdy } }
@@ -29,14 +30,18 @@ struct HokejView: View {
             await v.obnovTreninky()
             if v.pripravHned, !Task.isCancelled { v.pripravHned = false; if otevreny == nil, let t = dalsi.first(where: { jdePripravit($0) && !$0.pripraveno }) { otevreny = Otevreny(t: t, plan: nil) } }
             await v.obnovCviceni()
+            if let t = dalsi.first, let p = plan(t) { await v.stahniSchemata(p) }
         }
         .sheet(item: $otevreny) { PripravaTreninku(t: $0.t, zacni: $0.plan).zakryt(list: true) }
-        .onChange(of: v.zavriListy) { otevreny = nil }
+        .fullScreenCover(item: $led) { x in NaLedeView(t: x.t, plan: x.plan ?? PlanTreninku(), prubeh: rozjety(x.t) ?? PrubehTreninku(klic: x.t.klic, ted: v.ted())).zakryt() }
+        .onChange(of: v.zavriListy) { otevreny = nil; led = nil }
     }
     private func den(_ t: Trenink) -> String { let d = Cas.dnu(od: v.ted(), do: t.kdy); return d == 0 ? "Dnes" : d == 1 ? "Zítra" : Cas.denDatum(t.kdy) }
     private func cas(_ t: Trenink) -> String { t.od.map { Cas.hodiny($0) + (t.do.map { "–" + Cas.hodiny($0) } ?? "") } ?? "čas nevím" }
     private func stav(_ t: Trenink) -> String { t.druh == .zapas ? "" : t.nemaMisto(vse) ? "druhý trénink téhož dne, Second Brain ho neumí uložit" : v.konceptTreninku(t) != nil ? "rozdělaný v telefonu" : t.pripraveno ? "připravený" : "není připravený" }
 
+    private func plan(_ t: Trenink) -> PlanTreninku? { (v.konceptTreninku(t)?.plan ?? t.plan).flatMap { $0.radky.isEmpty ? nil : $0 } }
+    private func rozjety(_ t: Trenink) -> PrubehTreninku? { v.naLede.flatMap { $0.klic == t.klic && $0.plati(v.ted()) ? $0 : nil } }
     private func jdePripravit(_ t: Trenink) -> Bool { t.druh != .zapas && !t.nemaMisto(vse) }
     private func hlavni(_ t: Trenink) -> some View {
         Karta {
@@ -50,8 +55,10 @@ struct HokejView: View {
                 }
                 if t.druh != .zapas, t.cislo == nil, vse.filter({ $0.klic == t.klic }).count > 1 { Text("V tenhle den jde uložit jen jeden trénink stejného druhu.").font(.footnote).foregroundStyle(Barva.slabsi) }
                 if jdePripravit(t) {
+                    let naLed = plan(t), dnes = Cas.dnu(od: v.ted(), do: t.kdy) == 0
                     Moznosti {
-                        Button(t.pripraveno || v.konceptTreninku(t) != nil ? "Upravit přípravu" : "Připravit") { otevreny = Otevreny(t: t, plan: nil) }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
+                        if let naLed { Button(rozjety(t) != nil ? "Pokračovat" : "Spustit trénink") { led = Otevreny(t: t, plan: naLed) }.buttonStyle(Tlacitko(hlavni: dnes, siroke: true)) }
+                        Button(t.pripraveno || v.konceptTreninku(t) != nil ? "Upravit přípravu" : "Připravit") { otevreny = Otevreny(t: t, plan: nil) }.buttonStyle(Tlacitko(hlavni: naLed == nil || !dnes, siroke: true))
                         if !t.pripraveno, v.konceptTreninku(t) == nil, let m = minule.first(where: { $0.druh == t.druh && $0.plan != nil }), let p = m.plan { Button("Jako minule") { otevreny = Otevreny(t: t, plan: p.kopie()) }.buttonStyle(Tlacitko(siroke: true)) }
                     }
                 }
@@ -115,6 +122,9 @@ struct PripravaTreninku: View {
     @State private var schema: Cviceni?
     @State private var zahodit = false
     @State private var radi = false
+    @State private var navrhuje = false
+    @State private var zadani = ""
+    @State private var predNavrhem: PlanTreninku?
     @State private var pomalu = false
     @State private var zavreno = false
     @State private var neodkladat = false
@@ -132,6 +142,10 @@ struct PripravaTreninku: View {
                     popisek("Zaměření") { TextField("Zaměření", text: $plan.zamereni, prompt: Text("Na co je trénink zaměřený").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...4).disabled(puvodni.zamereni.contains(PlanTreninku.skryte)) }
                     popisek("Pomůcky") { TextField("Pomůcky", text: $plan.pomucky, prompt: Text("Kužely, branky…").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...3).disabled(puvodni.pomucky.contains(PlanTreninku.skryte)) }
                     if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
+                    if let p = predNavrhem, zmena {
+                        VStack(alignment: .leading, spacing: 4) { Text("Návrh od Jarvise, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); withAnimation { plan = p; predNavrhem = nil } }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
+                    }
+                    if v.umi.contains("hokej-navrh") { Button { schovejKlavesnici(); radi = false; navrhuje = true } label: { Label(predNavrhem == nil ? "Navrhnout od Jarvise" : "Navrhnout jinak", systemImage: "sparkles").frame(minHeight: 32) }.disabled(!v.spojeno) }
                 }.listRowBackground(Barva.plocha)
                 if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor).id("chyba"); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
                 ForEach(CastTreninku.allCases) { c in cast(c) }
@@ -155,6 +169,9 @@ struct PripravaTreninku: View {
         .onChange(of: faze) { _, f in if f != .active { odloz() } }.onDisappear(perform: odloz)
         .sheet(item: $kam) { c in VyberCviceni(cast: c) { x in plan[c].append(.init(popis: x.nazev)) }.zakryt(list: true) }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
+        .sheet(isPresented: $navrhuje) {
+            NavrhTreninku(t: t, rozdelany: plan.radky.isEmpty ? nil : plan, text: $zadani) { n in predNavrhem = plan; withAnimation { plan = plan.sNavrhem(n) }; zadani = "" }.zakryt(list: true)
+        }
         .confirmationDialog("Zahodit rozdělané úpravy?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { if zmeneny { Task { await navazat(svoje: false) } } else { plan = puvodni; chyba = nil } }; Button("Zpět", role: .cancel) {} }
         .onChange(of: v.zavriListy) { if v.treninky.data != nil { odloz() }; neodkladat = true; zavreno = true; zavri() }
     }
@@ -256,6 +273,52 @@ struct PripravaTreninku: View {
     }
 }
 
+private struct NavrhTreninku: View {
+    let t: Trenink, rozdelany: PlanTreninku?
+    @Binding var text: String
+    let hotovo: (PlanTreninku) -> Void
+    @EnvironmentObject var v: Velin
+    @Environment(\.dismiss) private var zavri
+    @State private var vyjit = true
+    @State private var chyba: String?
+    @State private var prace: Task<Void, Never>?
+    @FocusState private var pise: Bool
+    private var prazdne: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text([t.druh.nazev, t.minut.map { "\($0) minut" }, Cas.datum(t.kdy)].compactMap { $0 }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Barva.slabsi)
+                    TextField("Na co má být trénink", text: $text, prompt: Text("Třeba: bruslení a přechod do útoku, na konec hra na malém prostoru").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(4...12).focused($pise).padding(16).sklo(20).disabled(prace != nil)
+                    if rozdelany != nil { Toggle("Upravit to, co už tu je", isOn: $vyjit).disabled(prace != nil); Text(vyjit ? "Jarvis vyjde z rozdělané přípravy." : "Jarvis začne od nuly a tvoje řádky nahradí. Vrátit půjdou.").font(.footnote).foregroundStyle(Barva.slabsi) }
+                    if let chyba { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor) }
+                    if prace != nil { HStack(spacing: 12) { ProgressView(); Text("Jarvis připravuje návrh, většinou asi 10 sekund.").font(.subheadline).foregroundStyle(Barva.slabsi) } }
+                    else { Button("Navrhnout") { zacni() }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(prazdne || !v.spojeno) }
+                    Text("Nic se neuloží, dokud v přípravě nedáš Uložit.").font(.footnote).foregroundStyle(Barva.slabsi)
+                }.padding(20)
+            }.background(Pozadi()).foregroundStyle(Barva.text).scrollDismissesKeyboard(.interactively)
+                .navigationTitle("Navrhnout trénink").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(prace == nil ? "Zavřít" : "Zrušit") { if let p = prace { p.cancel(); prace = nil } else { zavri() } } } }
+        }
+        .interactiveDismissDisabled(prace != nil).onDisappear { prace?.cancel() }.onChange(of: v.zavriListy) { zavri() }
+        .onAppear { if Self.klavesnice { pise = true } }
+    }
+    private static var klavesnice: Bool {
+        return true
+    }
+    private func zacni() {
+        pise = false; chyba = nil
+        prace = Task {
+            do {
+                let n = try await v.navrhniTrenink(t, text, vyjit ? rozdelany : nil)
+                guard !Task.isCancelled else { return }
+                prace = nil
+                if n.radky.isEmpty { chyba = "Jarvis nic nenavrhl, zkus to napsat jinak." } else { hotovo(n); zavri() }
+            } catch { guard !Task.isCancelled else { return }; prace = nil; chyba = error is CancellationError ? nil : error.localizedDescription }
+        }
+    }
+}
+
 private struct VyberCviceni: View {
     let cast: CastTreninku, vyber: (Cviceni) -> Void
     @EnvironmentObject var v: Velin
@@ -284,7 +347,7 @@ private struct VyberCviceni: View {
         }
     }
 }
-private struct SchemaCviceni: View {
+struct SchemaCviceni: View {
     let c: Cviceni
     @Environment(\.dismiss) private var zavri
     var body: some View {
