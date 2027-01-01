@@ -69,8 +69,9 @@ jobs:
           xcrun simctl boot "$ZAR"; xcrun simctl bootstatus "$ZAR" -b >/dev/null
           xcrun simctl spawn "$ZAR" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           if [[ "$DIL" = dotyky* ]]; then   # skutečné dotyky, ne jen obrázky
-            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
+            case "$DIL" in dotykyS*) T="1Loga 3Slozka 4PoUpravach 7Nazev"; export TEST_RUNNER_STISK=${DIL#dotykyS};; dotykyP) T="2DruhaStranka 5PoPresunu 6PoZalozce";; dotykyH) T="";; dotyky1) T="1Loga 7Nazev";; dotyky2) T="3Slozka 4PoUpravach";; *) T="1Loga 2DruhaStranka 3Slozka 4PoUpravach 5PoPresunu 6PoZalozce 7Nazev";; esac
             CO=""; for t in $T; do CO="$CO -only-testing:Dotyky/Dotyky/test$t"; done
+            [ "$DIL" != dotykyH ] || CO="-only-testing:Dotyky/DotykyHokej"
             mkdir -p snimky; xcrun simctl io "$ZAR" recordVideo --codec h264 --force snimky/dotyky.mp4 >/dev/null 2>&1 & N=$!
             xcodebuild -project Jarvis.xcodeproj -scheme Dotyky -configuration Debug -destination "id=$ZAR" -derivedDataPath build $CO test-without-building > /tmp/t.log 2>&1 & T=$!
             for i in $(seq 48); do kill -0 $T 2>/dev/null || break; sleep 10; done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
@@ -133,7 +134,9 @@ jobs:
             svetle2) VSE="oblasti oblast galerie neumi prace prace2 nastaveni email rutiny ucty souhrn vysledky vysledkycisla vypadekdata spi castecne zastaveno stop stara ukol agent mistnost mistnost2 mistnost3 mistnost4 mistnosthotove videogalerie videooblast vystup vystupdlouhy hotove zamceno pokyny pokyn pokyn2 odlozene prubeh prubeh2";;
             nove) VSE="prehled domusvetla domudole domuvideo jede vypadek dnesvlastni dnesuprava vic osa hokej hokejpriprava hokejvyber hokejrazeni";;
             odkaz) VSE="plochaodkaz";;
+            widgety) VSE="widgetyvelke widgetymale widgetybez plochaknihovna";;
             plocha) VSE="plocha plocha2 plochauprava plochaslozka plochaknihovna plochawidgety plochaodkaz chatklavesnice vypadek jede vic";;
+            hokejapp) VSE="hokej hokejtrenink hokejveta hokejanimace hokejkadr kadrprazdny hokejdresy hokejpetky dresynejasne hokejtesty hokejkarta hokejtest hokejled nalede naledeseznam naledekonec hokejceka hokejnavrh2 hokejpriprava";;
             led) VSE="nalede naledestoji naledeseznam naledekonec hokejled hokejpriprava hokejnavrh2 hokejceka hokejrazeni";;
             ledvelke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="nalede naledestoji hokejled hokejnavrh pojistka";;
             pojistka) VSE="pojistka pojistka2 prehled nastaveni zamceno";;
@@ -145,7 +148,7 @@ jobs:
           esac
           for co in $VSE; do
             xcrun simctl launch "$ZAR" $A -ukazka "$co" >/dev/null
-            case "$co" in schvalit|upravavidea|domuvideo|videovratit|videogalerie|videooblast|stop|zastaveno) sleep 11;; chat|fronta|prehled|osa|hokejvyber|hokejrazeni|domusvetla|domudole) sleep 12;; *) sleep 6;; esac   # video a ustálení
+            case "$co" in schvalit|upravavidea|domuvideo|videovratit|videogalerie|videooblast|stop|zastaveno) sleep 11;; chat|fronta|prehled|osa|hokejvyber|hokejrazeni|naledeseznam|hokejceka|hokejnavrh2|hokejveta|hokejanimace|domusvetla|domudole) sleep 12;; *) sleep 6;; esac   # video a ustálení
             xcrun simctl io "$ZAR" screenshot "snimky/$co-$REZIM.png" >/dev/null 2>&1
             if [ "$DIL" = start ]; then K=$((${K:-0}+1)); cp "snimky/$co-$REZIM.png" "snimky/$co$K-6s.png"; ps -axo %cpu,comm | awk '/Jarvis$/{print "cpu", $1}' | head -2; sleep 10; xcrun simctl io "$ZAR" screenshot "snimky/$co$K-16s.png" >/dev/null 2>&1; ps -axo %cpu,comm | awk '/Jarvis$/{print "cpu", $1}' | head -2; fi
             [ "$co" != zastaveno ] || for n in 2 3; do sleep 0.7; xcrun simctl io "$ZAR" screenshot "snimky/$co$n-$REZIM.png" >/dev/null 2>&1; done   # nic se nesmí hýbat

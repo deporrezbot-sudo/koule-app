@@ -111,6 +111,7 @@ struct StavOblasti: Hashable { let id: String }
 struct PripravaTreninku: View {
     let t: Trenink
     var zacni: PlanTreninku?
+    var zVety = false
     @EnvironmentObject var v: Velin
     @Environment(\.dismiss) private var zavri
     @Environment(\.dynamicTypeSize) private var pismo
@@ -126,6 +127,7 @@ struct PripravaTreninku: View {
     @State private var zahodit = false
     @State private var radi = false
     @State private var navrhuje = false
+    @State private var vetou = false
     @State private var vratit = false
     @State private var zadani = ""
     @State private var predNavrhem: [PlanTreninku] = []
@@ -147,9 +149,10 @@ struct PripravaTreninku: View {
                     popisek("Pomůcky") { TextField("Pomůcky", text: $plan.pomucky, prompt: Text("Kužely, branky…").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...3).disabled(puvodni.pomucky.contains(PlanTreninku.skryte)) }
                     if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
                     if !predNavrhem.isEmpty, zmena {
-                        VStack(alignment: .leading, spacing: 4) { Text("Návrh od Jarvise, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
+                        VStack(alignment: .leading, spacing: 4) { Text("Návrh, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
                     }
                     if puvodni.skrytych > plan.skrytych { Text("V přípravě chybí řádek se jménem hráče. Uložením by z tréninku zmizel.").font(.footnote).foregroundStyle(Barva.pozor) }
+                    Button { schovejKlavesnici(); radi = false; vetou = true } label: { Label("Trénink z věty", systemImage: "text.bubble").frame(minHeight: 32) }
                     if v.umi.contains("hokej-navrh") { Button { schovejKlavesnici(); radi = false; navrhuje = true } label: { Label(predNavrhem.isEmpty ? "Navrhnout od Jarvise" : "Navrhnout jinak", systemImage: "sparkles").frame(minHeight: 32) }.disabled(!v.spojeno); if !v.spojeno { Text("Návrh potřebuje spojení.").font(.footnote).foregroundStyle(Barva.slabsi) } }
                 }.listRowBackground(Barva.plocha)
                 if let chyba { Section { Label(chyba, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Barva.pozor).id("chyba"); if zmeneny { Button("Nechat svoje a pokračovat") { Task { await navazat(svoje: true) } }; Button("Vzít uložené, svoje zahodit", role: .destructive) { Task { await navazat(svoje: false) } } } }.listRowBackground(Barva.plocha) }
@@ -169,19 +172,21 @@ struct PripravaTreninku: View {
             }
         }
         .interactiveDismissDisabled(uklada)
-        .onAppear(perform: otevri)
+        .onAppear { otevri(); if zVety { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { vetou = true } } }
         .task(id: plan) { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { odloz() } }
         .onChange(of: faze) { _, f in if f != .active { odloz() } }.onDisappear(perform: odloz)
         .sheet(item: $kam) { c in VyberCviceni(cast: c) { x in plan[c].append(.init(popis: x.nazev)) }.zakryt(list: true) }
         .sheet(item: $schema) { SchemaCviceni(c: $0).zakryt(list: true) }
         .sheet(isPresented: $navrhuje) {
-            NavrhTreninku(t: t, rozdelany: plan.radky.isEmpty ? nil : plan, text: $zadani) { n in predNavrhem = Array(predNavrhem.prefix(1)) + (predNavrhem.dropFirst() + (predNavrhem.isEmpty ? [] : [plan])).suffix(4) + (predNavrhem.isEmpty ? [plan] : []); withAnimation { plan = plan.sNavrhem(n) }; zadani = "" }.zakryt(list: true)
+            NavrhTreninku(t: t, rozdelany: plan.radky.isEmpty ? nil : plan, text: $zadani) { n in prijmi(n); zadani = "" }.zakryt(list: true)
         }
+        .sheet(isPresented: $vetou) { TreninkVetaView(t: t, puvodni: plan) { prijmi($0) }.zakryt(list: true) }
         .confirmationDialog("Vrátit přípravu před posledním návrhem?", isPresented: $vratit, titleVisibility: .visible) { Button("Vrátit", role: .destructive) { if let p = predNavrhem.last { withAnimation { plan = p; predNavrhem.removeLast() } } }; Button("Zpět", role: .cancel) {} } message: { Text("Návrh i úpravy po něm zmizí.") }
         .confirmationDialog("Zahodit rozdělané úpravy?", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit", role: .destructive) { if zmeneny { Task { await navazat(svoje: false) } } else { plan = puvodni; predNavrhem = []; chyba = nil } }; Button("Zpět", role: .cancel) {} }
         .onChange(of: v.zavriListy) { if v.treninky.data != nil { odloz() }; neodkladat = true; zavreno = true; zavri() }
     }
     private func odloz() { if nacteno, !neodkladat, v.spojeni != nil { let hotove = t.najdi(v.treninky.data ?? []).flatMap { v.treninky.data?[$0].plan }.map(plan.stejnyObsah) == true; v.ulozKoncept(t, zmena && !hotove ? KonceptTreninku(plan: plan, verze: verze, pred: predNavrhem) : nil) } }
+    private func prijmi(_ n: PlanTreninku) { predNavrhem = Array(predNavrhem.prefix(1)) + (predNavrhem.dropFirst() + (predNavrhem.isEmpty ? [] : [plan])).suffix(4) + (predNavrhem.isEmpty ? [plan] : []); withAnimation { plan = plan.sNavrhem(n) } }
     private func schovejKlavesnici() { pise = nil; UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     private var procNejde: String? {
         guard zmena, !zmeneny, !uklada else { return nil }
@@ -247,8 +252,16 @@ struct PripravaTreninku: View {
                 Text("min").font(.subheadline).foregroundStyle(Barva.slabsi)
                 nabidka(r.wrappedValue, c)
             }
+            if let o = r.wrappedValue.otazka {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Label(o, systemImage: "questionmark.circle").font(.footnote.weight(.medium)).foregroundStyle(Barva.pozor).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Nechat") { r.wrappedValue.otazka = nil }.font(.footnote.weight(.semibold)).buttonStyle(.borderless).foregroundStyle(Barva.text).frame(minWidth: 44, minHeight: 44)
+                }
+            }
             if skryte { Text("Jméno hráče je schované. Řádek jde přesunout nebo smazat, upravit jen v Second Brainu.").font(.caption).foregroundStyle(Barva.slabsi) }
         }.padding(.vertical, 2).alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .onChange(of: r.wrappedValue.popis) { r.wrappedValue.otazka = nil }
     }
 
     private func otevri() {
@@ -363,7 +376,7 @@ struct SchemaCviceni: View {
     @Environment(\.dismiss) private var zavri
     var body: some View {
         NavigationStack {
-            ScrollView { ObrazCviceni(c: c).padding(16) }.background(Pozadi())
+            ScrollView { AnimaceCviceni(c: c) { ObrazCviceni(c: c) }.padding(16) }.background(Pozadi())
                 .navigationTitle(c.nazev).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } } }
         }
     }
