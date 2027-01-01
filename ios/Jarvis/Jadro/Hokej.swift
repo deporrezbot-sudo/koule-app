@@ -11,6 +11,7 @@ struct PlanTreninku: Equatable, Codable {
         var cislo: String?
         var popis = "", opakovani = "", minuty = ""
         var cviceni: String?
+        var otazka: String?
         var id = UUID()
         var prazdny: Bool { [popis, opakovani, minuty].allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
         var kolik: Double? { Double(minuty.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")).flatMap { $0.isFinite && $0 >= 0 && $0 < 1000 ? $0 : nil } }
@@ -19,11 +20,14 @@ struct PlanTreninku: Equatable, Codable {
     }
     static let skryte = "▒▒▒"
     static func citelne(_ t: String) -> String { t.replacingOccurrences(of: skryte, with: "(jméno)") }
+    static func naLede(_ t: String) -> String {
+        t.replacingOccurrences(of: "s " + skryte + " v (bráně|brance)", with: "na brankáře", options: .regularExpression).replacingOccurrences(of: skryte, with: "hráč")
+    }
     var meta: [String: String] = [:], casti: [CastTreninku: [Radek]] = [:], pomucky = ""
     init() {}
     init(_ j: J) {
         meta = j.o("meta").d.compactMapValues { $0 as? String }; pomucky = j.s("pomucky") ?? ""
-        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "", cviceni: $0.s("cviceni")) } }
+        for c in CastTreninku.allCases { casti[c] = j.o("sections").pole(c.rawValue).map { Radek(cislo: $0.s("id"), popis: $0.s("popis") ?? "", opakovani: $0.s("opakovani") ?? "", minuty: $0.s("minuty") ?? "", cviceni: $0.s("cviceni"), otazka: $0.s("otazka")) } }
     }
     subscript(_ c: CastTreninku) -> [Radek] { get { casti[c] ?? [] } set { casti[c] = newValue } }
     var zamereni: String { get { meta["zamereni"] ?? "" } set { meta["zamereni"] = newValue } }
