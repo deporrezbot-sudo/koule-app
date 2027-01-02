@@ -188,6 +188,7 @@ jobs:
             agentivelke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="agenti agentikroky";;
             odkaz) VSE="plochaodkaz";;
             rozhodni) VSE="schvalit rozhodni prehled detailvidea upravavidea videovratit vratit neposlanovic schvaleni hotovo pokyny vypadek";;
+            rozhodnistavy) VSE="rozhodnivypadek rozhodninejiste";;
             rozhodnivelke) REZIM=velke; xcrun simctl ui "$ZAR" content_size accessibility-extra-large; VSE="schvalit rozhodni prehled detailvidea";;
             nebe) VSE="widget widget2 widget3 widget4 widget5 widgetyvelke widgetymale widgetybez nebe2 nebe61 nebe0n nebe71";;
             widgety) VSE="widgetyvelke widgetymale widgetybez plochaknihovna";;
