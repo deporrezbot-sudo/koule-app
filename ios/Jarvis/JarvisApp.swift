@@ -169,10 +169,11 @@ private struct Hlaska: ViewModifier {
     let list: Bool
     @Environment(Velin.self) var v
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
+        let dole = !list && v.zalozka == .schvalit && !v.tmavaLista
+        content.overlay(alignment: dole ? .bottom : .top) {
             if let h = v.hlaska {
-                Text(Cesky.porrez(h)).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.horizontal, 24).padding(.top, list ? 64 : 6)
-                    .onTapGesture { v.hlaska = nil }.transition(.move(edge: .top).combined(with: .opacity))
+                Text(Cesky.porrez(h)).font(.subheadline).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 12).background(Barva.plocha, in: RoundedRectangle(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.14), radius: 16, y: 6).padding(.horizontal, 24).padding(.top, dole ? 0 : list ? 64 : 6).padding(.bottom, dole ? 72 + 64 * CGFloat(v.jdouVratit.count) : 0)
+                    .onTapGesture { v.hlaska = nil }.transition(.move(edge: dole ? .bottom : .top).combined(with: .opacity))
             }
         }
         .animation(.snappy, value: v.hlaska)

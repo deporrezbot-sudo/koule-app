@@ -135,14 +135,15 @@ struct KartaOtazky: View {
                     if vyskaTextu > stropTextu + 1 { Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.footnote).foregroundStyle(Barva.pozor) }
                 }
                 if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
-                if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
+                if let u = o.ucel, !o.text.contains(u), otevri == nil || !o.oKreditech {
+                    Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
                 if o.oKreditech { kredity }
                 else if o.vOkne { Label("Vyřiď v okně na PC.", systemImage: "desktopcomputer").font(.subheadline.weight(.medium)).foregroundStyle(Barva.slabsi) }
                 else {
                     VStack(spacing: 4) {
                         Moznosti { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { posli(m) }.buttonStyle(Tlacitko(hlavni: m == o.moznosti.first && !vlastni, siroke: true, vyska: vyskaTlacitka)) } }
-                        Button(vlastni ? "Zavřít" : "Jiná odpověď…") { vlastni.toggle() }.buttonStyle(Textove()).font(.callout)
-                    }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno || v.otazkySePosunuly)
+                        Button(vlastni ? "Zavřít" : "Jiná odpověď…") { if !v.otazkySePosunuly { vlastni.toggle() } }.buttonStyle(Textove()).font(.callout).padding(.bottom, vlastni ? 0 : -10)
+                    }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno)
                     if vlastni { pole("Vlastní odpověď", "Poslat") { posli(text) } }
                 }
             }
@@ -160,11 +161,11 @@ struct KartaOtazky: View {
             if v.faceIdZmena, !prosla { Text(KlicSchvaleni.vetaZmena).font(.footnote).foregroundStyle(Barva.pozor) }
             VStack(spacing: 4) {
                 Moznosti {
-                    if v.smiKredity { Button("Schválit…") { kPotvrzeni = o }.buttonStyle(Tlacitko(hlavni: !vlastni, siroke: true, vyska: vyskaTlacitka)).disabled(prosla) }
+                    if v.smiKredity { Button("Schválit…") { if !v.otazkySePosunuly { kPotvrzeni = o } }.buttonStyle(Tlacitko(hlavni: !vlastni, siroke: true, vyska: vyskaTlacitka)).disabled(prosla) }
                     Button("Zamítnout") { spust { await v.zamitni(o, "") } }.buttonStyle(Tlacitko(siroke: true, vyska: vyskaTlacitka))
                 }
-                Button(vlastni ? "Zavřít" : "Zamítnout s poznámkou") { vlastni.toggle() }.buttonStyle(Textove()).font(.callout)
-            }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno || v.otazkySePosunuly)
+                Button(vlastni ? "Zavřít" : "Zamítnout s poznámkou") { if !v.otazkySePosunuly { vlastni.toggle() } }.buttonStyle(Textove()).font(.callout).padding(.bottom, vlastni ? 0 : -10)
+            }.frame(maxWidth: .infinity).disabled(posila || !v.spojeno)
             .sheet(item: $kPotvrzeni) { PotvrzeniUtraty(o: $0).zakryt(list: true) }
             if vlastni {
                 pole("Proč ne, co jinak", "Zamítnout") { spust { await v.zamitni(o, text) } }
@@ -175,11 +176,11 @@ struct KartaOtazky: View {
     private func pole(_ napoveda: String, _ tlacitko: String, _ akce: @escaping () -> Void) -> some View {
         HStack {
             TextField(napoveda, text: $text, axis: .vertical).lineLimit(1...5).padding(12).background(Barva.plocha2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Button(tlacitko, action: akce).buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno || v.otazkySePosunuly)
+            Button(tlacitko, action: akce).buttonStyle(Tlacitko(hlavni: true)).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || posila || !v.spojeno)
         }
     }
-    private func spust(_ p: @escaping () async -> Void) { guard !posila else { return }; posila = true; Task { await p(); posila = false } }
-    private func posli(_ t: String) { guard !posila else { return }; if !vlastni, t != o.moznosti.first { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; posila = true; Task { await v.odpovez(o, t); posila = false } }
+    private func spust(_ p: @escaping () async -> Void) { guard !posila, !v.otazkySePosunuly else { return }; posila = true; Task { await p(); posila = false } }
+    private func posli(_ t: String) { guard !posila, !v.otazkySePosunuly else { return }; if !vlastni, t != o.moznosti.first { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; posila = true; Task { await v.odpovez(o, t); posila = false } }
 }
 
 struct PotvrzeniUtraty: View {

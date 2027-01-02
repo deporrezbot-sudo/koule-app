@@ -43,7 +43,7 @@ struct KartaCeka: View {
         .onChange(of: v.zavriListy) { uprava = nil; kPotvrzeni = nil }
     }
     private var smiHrat: Bool { akce && videt && v.zalozka == .dnes && cesty.dnes.isEmpty && !v.hlasOtevren && v.kPotvrzeni == nil && uprava == nil && kPotvrzeni == nil && faze == .active }
-    private func smi() -> Bool { if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return false }; return !zamceno && !posila }
+    private func smi() -> Bool { if podrzeno?.wrappedValue == true { podrzeno?.wrappedValue = false; return false }; return !zamceno && !posila && !v.otazkySePosunuly }
 
     private static let sirkaVidea: CGFloat = 148
     private func sVideem(_ o: Otazka) -> some View {
@@ -100,7 +100,7 @@ struct KartaCeka: View {
             } else if jdeTady(o) {
                 Moznosti { ForEach(o.moznosti, id: \.self) { m in Button(Cesky.nelamat(m)) { spust { await v.odpovez(o, m) } }.buttonStyle(Tlacitko(hlavni: m == o.moznosti.first, siroke: true)) } }
             } else { Button("Otevřít a rozhodnout") { jdi(o) }.buttonStyle(Tlacitko(hlavni: true, siroke: true)) }
-        }.disabled(posila || !v.spojeno || v.otazkySePosunuly)
+        }.disabled(posila || !v.spojeno)
     }
     private func spust(_ p: @escaping () async -> Void) { guard smi() else { return }; posila = true; Task { await p(); posila = false } }
     private func nactiFilm(_ o: Otazka?) async {

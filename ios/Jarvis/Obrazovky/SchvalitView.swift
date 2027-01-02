@@ -37,14 +37,19 @@ struct SchvalitView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if tmave { OkoloVidea(obraz: kino.pozadi[ted?.vystupId ?? ""]).onChange(of: kino.pozadi[ted?.vystupId ?? ""], initial: true) { _, o in v.obrazVidea = o } } else { Pozadi() }
-            if !tmave { if v.keSchvaleni.isEmpty && SeznamRozhodnuti<EmptyView>.naTebe(v).isEmpty { prazdno } else { seznam } } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
+            if v.keSchvaleni.isEmpty && SeznamRozhodnuti<EmptyView>.naTebe(v).isEmpty { prazdno } else { seznam.opacity(tmave ? 0 : 1).allowsHitTesting(!tmave).accessibilityHidden(tmave) }
+            if tmave { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
         .animation(.easeInOut(duration: 0.25), value: tmave)
         .environment(\.colorScheme, tmave ? .dark : denni.schema)
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { dal(po: u.o) }).zakryt(list: true) }
-        .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)\(detail)") { if detail { await kino.pripravit(veci, od: ted?.id, v) } }
+        .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)\(detail)") {
+            guard detail else { return }
+            if kino.filmy.isEmpty { try? await Task.sleep(for: .milliseconds(300)); if Task.isCancelled { return } }
+            await kino.pripravit(veci, od: ted?.id, v)
+        }
         .onChange(of: veci.isEmpty) { _, p in if p { detail = false } }
         .onChange(of: v.zalozka) { _, z in if z != .schvalit { detail = false } }
         .onAppear { cil(); kino.zapni() }.onChange(of: tmave, initial: true) { _, t in v.tmavaLista = t }.onDisappear { kino.vypni() }
@@ -70,7 +75,7 @@ struct SchvalitView: View {
     private func ukazVideo(_ o: Otazka) { naRade = o.id; zamkni(0.6); detail = true }
     private var seznam: some View {
         SeznamRozhodnuti(veci: v.keSchvaleni, najed: $najed, otevri: { vystup = await v.vystup($0) }, video: ukazVideo) { stavOdesilani }
-            .overlay(alignment: .top) { VStack(spacing: 4) { pruhy } }
+            .overlay(alignment: .bottom) { VStack(spacing: 4) { ForEach(v.jdouVratit) { r in PruhVraceni(r: r).transition(.move(edge: .bottom).combined(with: .opacity)) } }.padding(.bottom, 8) }
     }
 
     private var zasobnik: some View {
@@ -95,8 +100,8 @@ struct SchvalitView: View {
         HStack {
             Button { detail = false } label: { Label("Seznam", systemImage: "chevron.left").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36).background(.ultraThinMaterial, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Zpět na seznam")
             Spacer()
-            Text("\(poradi) / \(veci.count)").font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()).accessibilityLabel("\(poradi). z \(veci.count)")
-        }.padding(.horizontal, 16).padding(.top, 4)
+            Text("\(poradi) / \(veci.count)").font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12).frame(height: 36).background(.ultraThinMaterial, in: Capsule()).frame(minHeight: 44).accessibilityLabel("\(poradi). z \(veci.count)")
+        }.padding(.horizontal, 14).padding(.top, 4)
     }
     private var pruhy: some View { ForEach(v.jdouVratit) { r in PruhVraceni(r: r).transition(.move(edge: .top).combined(with: .opacity)) } }
     @ViewBuilder private var stavOdesilani: some View {
@@ -105,7 +110,7 @@ struct SchvalitView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Button { withAnimation(.snappy) { rozbalena = rozbalena == z.vystup ? nil : z.vystup } } label: {
                     HStack { Label("\(Soukrome.komu) se neposlalo: \(z.popis)", systemImage: "exclamationmark.triangle.fill").multilineTextAlignment(.leading).lineLimit(rozbalena == z.vystup ? nil : 1); Spacer(minLength: 4); Image(systemName: rozbalena == z.vystup ? "chevron.up" : "chevron.down") }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor).frame(minHeight: 28).contentShape(Rectangle())
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Barva.pozor).frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 if rozbalena == z.vystup {
                     Text(Cesky.porrez(z.chyba ?? "")).font(.footnote).foregroundStyle(Barva.slabsi)
@@ -237,7 +242,7 @@ struct OkoloVidea: View {
         let o = UIScreen.main.bounds
         Color(red: 0.09, green: 0.08, blue: 0.12).overlay(alignment: .top) {
             if let obraz { Image(uiImage: obraz).resizable().interpolation(.high).scaledToFill().frame(width: o.width, height: o.height).clipped().overlay(.black.opacity(0.14)).transition(.opacity) }
-        }.clipped().ignoresSafeArea().accessibilityHidden(true)
+        }.clipped().animation(.easeInOut(duration: 0.4), value: obraz).ignoresSafeArea().accessibilityHidden(true)
     }
 }
 
@@ -284,7 +289,7 @@ private struct StrankaVidea: View {
             LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .leading, endPoint: .trailing).frame(width: 120, height: 460)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.5), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                 .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
-            HStack(alignment: .bottom, spacing: 12) { popis; tlacitka.overlay { if zamceno { Pohlti() } } }.padding(.horizontal, 14).padding(.bottom, 40)
+            HStack(alignment: .bottom, spacing: 12) { popis; tlacitka.overlay { if zamceno { Pohlti() } } }.padding(.horizontal, 14).padding(.bottom, 46)
             posuvnik
         }
         .foregroundStyle(.white).clipped()
@@ -312,7 +317,7 @@ private struct StrankaVidea: View {
             }
             if !chtel.isEmpty { Label { Text("Minule: " + chtel).lineLimit(celyText ? 12 : 3) } icon: { Image(systemName: "arrow.uturn.left") }.font(.footnote) }
             if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange) }
-            if x?.nahrazuje != nil, minule == nil, film != nil { Button { Task { await porovnej() } } label: { Label(nacitaMinule ? "Načítám…" : "Před a po", systemImage: "square.split.2x1").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36).background(.white.opacity(0.18), in: Capsule()) }.disabled(nacitaMinule) }
+            if x?.nahrazuje != nil, minule == nil, film != nil { Button { Task { await porovnej() } } label: { Label(nacitaMinule ? "Načítám…" : "Před a po", systemImage: "square.split.2x1").font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36).background(.white.opacity(0.18), in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.disabled(nacitaMinule) }
         }
         .shadow(color: .black.opacity(0.6), radius: 3).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { celyText.toggle() }
     }
@@ -347,7 +352,7 @@ private struct StrankaVidea: View {
             .highPriorityGesture(DragGesture(minimumDistance: 0).updating($drziOsu) { _, d, _ in d = true }.onChanged { p in tahne = true; ZalozkyVC.zakazDo = Date().addingTimeInterval(0.4); cas = d * min(1, max(0, p.location.x / g.size.width)); skoc(cas) }.onEnded { _ in tahne = false })
             .onChange(of: drziOsu) { _, d in ZalozkyVC.drziOsu = d; if !d { tahne = false } }.onDisappear { ZalozkyVC.drziOsu = false }
         }
-        .frame(height: 30).padding(.horizontal, 14).padding(.bottom, 4).animation(.easeOut(duration: 0.15), value: tahne)
+        .frame(height: 44).contentShape(Rectangle()).padding(.horizontal, 14).animation(.easeOut(duration: 0.15), value: tahne)
         .accessibilityElement().accessibilityLabel("Čas videa").accessibilityValue("\(PoznamkaVidea.cas(cas)) z \(PoznamkaVidea.cas(delka))")
         .accessibilityAdjustableAction { cas = min(delka, max(0, cas + ($0 == .increment ? 1 : -1))); skoc(cas) }
     }
@@ -412,7 +417,7 @@ struct UpravaVidea: View {
                 VStack(alignment: .leading, spacing: 6) {
                     TextField("Co změnit", text: Binding(get: { v.poznamky[x.id]?.first { $0.id == p.id }?.text ?? "" }, set: { t in zmen(p.id) { $0.text = t } }), axis: .vertical).lineLimit(1...8).focused($pise, equals: p.id)
                     if v.prepisuji.contains(p.id) { Label("Přepisuji…", systemImage: "waveform").font(.footnote).foregroundStyle(Barva.slabsi) }
-                    else if p.hlasovka { Button { h.prehraj(p.id) } label: { Label(p.prazdna ? (v.jdePoslat(p) ? "Bez přepisu, pošle se hlasovka. Pustit" : "Přepis se nepovedl, dopiš text. Pustit") : "Pustit hlasovku", systemImage: "play.circle") }.font(.footnote).multilineTextAlignment(.leading).foregroundStyle(p.prazdna ? Barva.pozor : Barva.akcent).frame(minHeight: 36) }
+                    else if p.hlasovka { Button { h.prehraj(p.id) } label: { Label(p.prazdna ? (v.jdePoslat(p) ? "Bez přepisu, pošle se hlasovka. Pustit" : "Přepis se nepovedl, dopiš text. Pustit") : "Pustit hlasovku", systemImage: "play.circle") }.font(.footnote).multilineTextAlignment(.leading).foregroundStyle(p.prazdna ? Barva.pozor : Barva.akcent).frame(minHeight: 44) }
                 }
                 Button { v.poznamky[x.id]?.removeAll { $0.id == p.id }; Uloziste.smazPoznamku(p.id) } label: { Image(systemName: "trash").foregroundStyle(Barva.slabsi).frame(width: 44, height: 44) }.accessibilityLabel("Smazat poznámku v čase \(PoznamkaVidea.cas(p.cas))")
             }

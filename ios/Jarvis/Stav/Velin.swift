@@ -26,11 +26,14 @@ final class Velin {
         didSet {
             if odlozene?.isEmpty == false, oldValue.map(\.id) != otazky.map(\.id) { zamkniOdlozene() }
             guard !oldValue.isEmpty, !otazky.isEmpty, !otazky.map(\.id).starts(with: oldValue.map(\.id)) else { return }
-            otazkySePosunuly = true; uklidZamku?.cancel()
-            uklidZamku = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: 1_200_000_000) } catch { return }
-                self?.otazkySePosunuly = false
-            }
+            zamkniKarty()
+        }
+    }
+    func zamkniKarty() {
+        otazkySePosunuly = true; uklidZamku?.cancel()
+        uklidZamku = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: 800_000_000) } catch { return }
+            self?.otazkySePosunuly = false
         }
     }
     private(set) var otazkySePosunuly = false
@@ -131,9 +134,10 @@ final class Velin {
     var hlaska: String? {
         didSet {
             uklidHlasky?.cancel(); uklidHlasky = nil
-            guard hlaska != nil else { return }
+            guard let h = hlaska else { return }
+            let doba: UInt64 = h.hasPrefix("Odpovězeno:") ? 2_500_000_000 : 5_000_000_000
             uklidHlasky = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+                do { try await Task.sleep(nanoseconds: doba) } catch { return }
                 guard !Task.isCancelled else { return }
                 self?.hlaska = nil
             }
@@ -826,18 +830,19 @@ final class Velin {
     func odpovez(_ o: Otazka, _ text: String) async {
         guard !o.vOkne else { return }
         nejiste[o.id] = nil
+        let nevim = "Nevím, jestli odpověď „\(text)“ došla. Když došla, otázka po obnovení zmizí."
         do {
             try await posli("POST", "api/otazky/\(o.id)/odpoved", ["text": text])
             vyrizeno[o.id] = "Odpovězeno: \(text)"; otazky.removeAll { $0.id == o.id }
             hlaska = "Odpovězeno: \(text.count > 80 ? text.prefix(80) + "…" : text)"
             return
         }
-        catch is CancellationError { return }
+        catch is CancellationError { nejiste[o.id] = nevim }
         catch Chyba.konflikt {
             hlaska = "Už je odpovězeno. Jak to dopadlo, uvidíš v okně na PC."
             vyrizeno[o.id] = hlaska; nejiste[o.id] = hlaska
         }
-        catch Chyba.sit { nejiste[o.id] = "Nevím, jestli odpověď „\(text)“ došla. Když došla, otázka po obnovení zmizí."; hlaska = nejiste[o.id] }
+        catch Chyba.sit { nejiste[o.id] = nevim; hlaska = nevim }
         catch { hlaska = "Odpověď neodešla. " + error.localizedDescription; nejiste[o.id] = hlaska }
         Task { await obnovPrehled() }
     }

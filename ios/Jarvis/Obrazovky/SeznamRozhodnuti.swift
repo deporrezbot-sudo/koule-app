@@ -17,17 +17,18 @@ struct SeznamRozhodnuti<Stav: View>: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Rozhodni").font(.largeTitle.weight(.bold)).foregroundStyle(Barva.text).accessibilityAddTraits(.isHeader)
-                        Text(podtitul).font(.body).foregroundStyle(Barva.slabsi).contentTransition(.numericText())
+                        Text(bezSpojeni ? "Bez spojení, teď nejde odpovědět." : podtitul).font(.body).foregroundStyle(bezSpojeni ? Barva.pozor : Barva.slabsi).contentTransition(.numericText())
                     }.padding(.horizontal, 4).padding(.top, 12)
                     stav.padding(.horizontal, -16)
                     ForEach(veci) { o in
-                        Group { if o.oVideu { KartaVidea(o: o) { video(o) } } else { KartaOtazky(o: o, otevri: otevri) } }.id(o.id).transition(.pribude)
+                        Group { if o.oVideu { KartaVidea(o: o) { if !v.otazkySePosunuly { video(o) } } } else { KartaOtazky(o: o, otevri: otevri) } }.geometryGroup().id(o.id).transition(.pribude)
                     }
-                    if v.vOkne > 0 { Label("Jen v okně na PC \((2...4).contains(v.vOkne) ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "věc", "věci", "věcí")).", systemImage: "desktopcomputer").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.horizontal, 4) }
                     pokyny
+                    if v.vOkne > 0 { Label("Jen v okně na PC \((2...4).contains(v.vOkne) ? "čekají" : "čeká") \(Cesky.pocet(v.vOkne, "věc", "věci", "věcí")).", systemImage: "desktopcomputer").font(.subheadline).foregroundStyle(Barva.slabsi).padding(.horizontal, 4).padding(.top, 6) }
                 }
                 .plynule(pri: veci.map(\.id)).padding(.horizontal, 16).padding(.bottom, 32)
             }
+            .mask { Ztracena() }
             .scrollDismissesKeyboard(.interactively).refreshable { await v.obnovPrehled() }
             .task(id: najed) {
                 guard let i = najed else { return }
@@ -37,22 +38,25 @@ struct SeznamRozhodnuti<Stav: View>: View {
         }
         .sheet(item: $pokyn) { p in PokynyList(zacit: p.id) { _ in v.zalozka = .jarvis }.zakryt(list: true) }
         .onChange(of: v.zavriListy) { pokyn = nil }
+        .onChange(of: veci.map(\.id)) { a, b in if !a.isEmpty, !b.starts(with: a) { v.zamkniKarty() } }
+        .onChange(of: "\(v.cekajiRozhodnuti ?? "")\(v.zadosti.filter { $0.chyba != nil }.count)") { v.zamkniKarty() }
     }
+    private var bezSpojeni: Bool { !v.spojeno && v.zkuseno }
     private var podtitul: String {
         let n = v.cekaNaTebe
-        if n == 0 { return "Žádná otázka nečeká." }
-        return "\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe \(Cesky.pocet(n, "věc", "věci", "věcí"))\(v.vOkne == 0 ? "" : veci.isEmpty ? ", jen v okně na PC" : ", \(v.vOkne) jen v okně na PC")."
+        if n == 0 { return v.vOkneZname ? "Žádná otázka nečeká." : "Tady nic nečeká. Kolik čeká na PC, teď nevím." }
+        return "\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe \(Cesky.pocet(n, "věc", "věci", "věcí"))\(v.vOkne == 0 ? "" : veci.isEmpty ? ", jen v okně na PC" : ", z toho \(v.vOkne) jen na PC")."
     }
     @ViewBuilder private var pokyny: some View {
         let p = Self.naTebe(v)
         if !p.isEmpty {
-            Text("Tvoje pokyny, které čekají na tebe").font(.headline).foregroundStyle(Barva.text).padding(.horizontal, 4).padding(.top, 10).accessibilityAddTraits(.isHeader)
+            Text("Co chybí k tvým pokynům").font(.headline).foregroundStyle(Barva.text).padding(.horizontal, 4).padding(.top, 10).accessibilityAddTraits(.isHeader)
             ForEach(p) { x in
                 Karta {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(Cesky.nelamat(Cesky.porrez(x.nazev))).font(.subheadline).foregroundStyle(Barva.slabsi).lineLimit(2)
                         TextOdpovedi(text: Cesky.porrez(x.coChce ?? "")).font(.body.weight(.medium))
-                        Button("Odpovědět") { pokyn = x }.buttonStyle(Tlacitko(siroke: true, vyska: 50)).disabled(!v.spojeno)
+                        Button("Odpovědět") { pokyn = x }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 50)).disabled(!v.spojeno)
                             .accessibilityLabel("Odpovědět na \(Cesky.porrez(x.nazev))")
                     }
                 }
@@ -61,15 +65,25 @@ struct SeznamRozhodnuti<Stav: View>: View {
     }
 }
 
+private struct Ztracena: View {
+    var body: some View {
+        VStack(spacing: 0) { Rectangle(); LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 20) }
+            .overlay(alignment: .top) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14).offset(y: -14) }
+    }
+}
+
 struct HlavickaOtazky: View {
     let o: Otazka
+    var vec: Vec?
+    var projekt: String?
     @Environment(Velin.self) var v
     var body: some View {
         HStack(spacing: 10) {
-            LogoVeci(vec: o.oKreditech ? Vec(znak: "creditcard") : .agent(o.agent), strana: 36).accessibilityHidden(true)
+            LogoVeci(vec: vec ?? (o.oKreditech ? Vec(znak: "creditcard") : .agent(o.agent)), strana: 36).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(Cesky.jmeno(o.agent)).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.text)
-                if let c = o.cas { Text("čeká \(Cas.trvani(c, v.ted()))").font(.footnote).foregroundStyle(Barva.slabsi) }
+                let radek = [projekt, o.cas.map { "čeká \(Cas.trvani($0, v.ted()))" }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+                if !radek.isEmpty { Text(radek).font(.footnote).foregroundStyle(Barva.slabsi) }
             }
             Spacer(minLength: 0)
         }.accessibilityElement(children: .combine)
@@ -79,14 +93,20 @@ struct HlavickaOtazky: View {
 private struct KartaVidea: View {
     let o: Otazka
     let otevri: () -> Void
+    @Environment(Velin.self) var v
+    @State var x: Vystup?
     var body: some View {
         Karta {
             VStack(alignment: .leading, spacing: 12) {
-                HlavickaOtazky(o: o)
+                HlavickaOtazky(o: o, vec: x.map(Vec.vystup) ?? Vec(znak: "play.rectangle.fill"), projekt: x?.projekt)
                 TextOdpovedi(text: o.text).font(.title3.weight(.semibold))
                 if let id = o.vystupId { NahledOtazky(id: id, video: true) { otevri() } }
                 Button(action: otevri) { Label("Podívat se a rozhodnout", systemImage: "play.fill") }.buttonStyle(Tlacitko(hlavni: true, siroke: true, vyska: 50))
             }
+        }
+        .task(id: v.spojeno) {
+            guard x == nil, v.spojeno, let id = o.vystupId, let n = try? await v.nacti("api/vystupy?id=\(v.cast(id))", uloz: false).pole("vystupy").compactMap(Vystup.init).first(where: { $0.id == id }) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { x = n }
         }
     }
 }
