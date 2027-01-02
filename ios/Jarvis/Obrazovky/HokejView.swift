@@ -371,6 +371,9 @@ private struct VyberCviceni: View {
         }
     }
 }
+struct StitekSchema: View {
+    var body: some View { Label("Schéma", systemImage: "figure.hockey").font(.headline).padding(.horizontal, 22).frame(minHeight: 52).background(.white.opacity(0.12), in: Capsule()) }
+}
 struct SchemaCviceni: View {
     let c: Cviceni
     @Environment(\.dismiss) private var zavri
@@ -381,13 +384,17 @@ struct SchemaCviceni: View {
         }
     }
 }
-private struct ObrazCviceni: View {
+struct ObrazCviceni: View {
     let c: Cviceni
+    var naLede = false
     @Environment(Velin.self) var v
     @State private var obraz: UIImage?
     var body: some View {
         Group {
-            if let obraz { Image(uiImage: obraz).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) }
+            if let obraz {
+                Image(uiImage: obraz).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(maxHeight: naLede ? 190 : nil)
+            } else if naLede { StitekSchema() }
             else { Ikona(znak: "figure.hockey", strana: 46) }
         }.frame(maxWidth: .infinity, alignment: .center).accessibilityHidden(true)
         .task(id: v.spojeno) {

@@ -56,6 +56,15 @@ enum TreninkVeta {
         var radek: PlanTreninku.Radek { .init(popis: popis, opakovani: opakovani, minuty: minuty > 0 ? String(minuty) : "") }
     }
 
+    struct Rozepsane: Codable, Equatable {
+        var text: String
+        var rucniDelka: Int?
+        var vysledek: Vysledek
+        static func nacti(_ d: Data, text: String) -> Rozepsane? {
+            (try? JSONDecoder().decode(Rozepsane.self, from: d)).flatMap { $0.text == text && !$0.vysledek.cviky.isEmpty ? $0 : nil }
+        }
+    }
+
     struct Vysledek: Equatable, Codable {
         var cviky: [Cvik] = []
         var delka: Int

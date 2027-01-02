@@ -10,6 +10,7 @@ struct TreninkVetaView: View {
     @State private var neodkladat = false
     @State private var vysledek = TreninkVeta.Vysledek(delka: 60)
     @State private var rucniDelka: Int?
+    @State private var rozlozenaVeta: String?
     @State private var pise: UUID?
     @State private var upresneni = ""
     @State private var jarvis: Task<Void, Never>?
@@ -19,6 +20,7 @@ struct TreninkVetaView: View {
 
     private var zKalendare: Int? { t.minut.flatMap { (5...240).contains($0) ? $0 : nil } }
     private var klicVety: String { "hokej-veta-" + t.klic }
+    private var klicStavu: String { "hokej-veta-stav-" + t.klic }
     private var sucha: Bool { t.druh == .sucha }
     private var prazdne: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -45,9 +47,11 @@ struct TreninkVetaView: View {
         .interactiveDismissDisabled(jarvis != nil)
         .onAppear {
             if prazdne { text = Uloziste.nacti(klicVety).flatMap { String(data: $0.data, encoding: .utf8) } ?? "" }
+            if rozlozenaVeta == nil, let r = Uloziste.nacti(klicStavu).flatMap({ TreninkVeta.Rozepsane.nacti($0.data, text: text) }) { rucniDelka = r.rucniDelka; vysledek = r.vysledek; rozlozenaVeta = text; if r.rucniDelka == nil, !r.vysledek.delkaZVety, let k = zKalendare, k != r.vysledek.delka { vysledek.delka(k) } }
             rozloz(); if prazdne { veta = true }
         }
         .task(id: text) { try? await Task.sleep(for: .milliseconds(250)); if !Task.isCancelled { rozloz(); odloz() } }
+        .onChange(of: vysledek) { odloz() }
         .onChange(of: v.zavriListy) { neodkladat = true; zavri() }
         .onDisappear { jarvis?.cancel(); odloz() }
     }
@@ -165,13 +169,19 @@ struct TreninkVetaView: View {
     }
 
 
-    private func odloz() { if !neodkladat, v.spojeni != nil { Uloziste.uloz(klicVety, Data(text.utf8)) } }
+    private func odloz() {
+        guard !neodkladat, v.spojeni != nil else { return }
+        Uloziste.uloz(klicVety, Data(text.utf8))
+        let r = prazdne || rozlozenaVeta != text ? nil : TreninkVeta.Rozepsane(text: text, rucniDelka: rucniDelka, vysledek: vysledek)
+        Uloziste.uloz(klicStavu, r.flatMap { try? JSONEncoder().encode($0) } ?? Data())
+    }
 
     private func rozloz() {
+        guard rozlozenaVeta != text else { return }
         var n = TreninkVeta.rozloz(text, delka: zKalendare)
         if let r = rucniDelka { n.delka = r }
         n.prevezmi(vysledek)
-        vysledek = n
+        vysledek = n; rozlozenaVeta = text
     }
     private func zmenDelku(_ o: Int) { let d = max(10, min(240, vysledek.delka + o)); rucniDelka = d; withAnimation { vysledek.delka(d) } }
     private func potvrdUpresneni(_ c: TreninkVeta.Cvik) {

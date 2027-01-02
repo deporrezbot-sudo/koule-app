@@ -21,7 +21,7 @@ struct NaLedeView: View {
     var body: some View {
         VStack(spacing: 0) {
             hlava
-            if kroky.indices.contains(i) { TimelineView(.periodic(from: .now, by: p.bezi == nil ? 30 : 0.5)) { _ in ted(kroky[i]) } }
+            if kroky.indices.contains(i) { TimelineView(.periodic(from: .now, by: p.bezi == nil ? 30 : 0.5)) { _ in ViewThatFits(in: .vertical) { ted(kroky[i], nakres: true); ted(kroky[i], nakres: false) } } }
             if kroky.indices.contains(i + 1) { potom(kroky[i + 1]) }
             ovladani
         }
@@ -64,14 +64,15 @@ struct NaLedeView: View {
             Button { seznam = true } label: { Image(systemName: "list.bullet").font(.system(size: 19, weight: .semibold)).frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle()) }.accessibilityLabel("Celý trénink")
         }.buttonStyle(.plain).padding(.top, 8)
     }
-    private func ted(_ k: PrubehTreninku.Krok) -> some View {
+    private func ted(_ k: PrubehTreninku.Krok, nakres: Bool) -> some View {
         let z = p.zbyva(k, v.ted()), pres = (z ?? 0) < 0
         return VStack(spacing: 14) {
             Spacer(minLength: 0)
             Text(k.radek.popis.isEmpty ? "Bez popisu" : PlanTreninku.naLede(k.radek.popis)).font(.system(size: velke, weight: .bold)).multilineTextAlignment(.center).lineLimit(6).minimumScaleFactor(0.55)
             if !k.radek.opakovani.isEmpty { Text(PlanTreninku.naLede(k.radek.opakovani)).font(.title2.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(2) }
             if let c = Cviceni.proRadek(k.radek, v.cviceni.data ?? []), c.nahled {
-                Button { schema = c } label: { Label("Schéma", systemImage: "figure.hockey").font(.headline).padding(.horizontal, 22).frame(minHeight: 52).background(.white.opacity(0.12), in: Capsule()) }.buttonStyle(.plain)
+                Button { schema = c } label: { if nakres { ObrazCviceni(c: c, naLede: true).id(c.id) } else { StitekSchema() } }.buttonStyle(.plain)
+                    .accessibilityLabel("Schéma cvičení").accessibilityHint("Otevře velký nákres s přehráním")
             }
             Spacer(minLength: 0)
             Text(PrubehTreninku.hodiny(z ?? p.ubehlo(v.ted()))).font(.system(size: 92, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle((pres ? Barva.pozor : .white).opacity(p.bezi == nil ? 0.65 : 1))
