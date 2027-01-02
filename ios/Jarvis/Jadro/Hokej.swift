@@ -94,6 +94,11 @@ struct Trenink: Identifiable, Equatable {
         vKalendari = j.b("v_kalendari") ?? false; pripraveno = j.b("pripraveno") ?? false; verze = j.s("verze"); plan = j.ma("plan") ? PlanTreninku(j.o("plan")) : nil
     }
     var kdy: Date { od ?? Cas.cti(datum) ?? .distantPast }
+    var slovoPripravy: String {
+        guard pripraveno else { return "není připravený" }
+        guard let m = minut, let q = plan, q.bezMinut == 0, case let p = q.minut, p > 0, Double(m) - p >= 5 else { return "připravený" }
+        return "připravený, chybí \(Int(Double(m) - p)) min"
+    }
     var minut: Int? { guard let od, let k = self.do else { return nil }; let m = Int(k.timeIntervalSince(od) / 60); return m > 0 ? m : nil }
     func probehl(_ ted: Date) -> Bool { (od == nil ? Cas.kalendar.date(byAdding: .day, value: 1, to: Cas.cti(datum) ?? kdy) ?? kdy : self.do ?? kdy) < ted }
     init(datum: String, druh: Druh) { self.datum = datum; self.druh = druh; neovereno = false; vKalendari = false; pripraveno = false }

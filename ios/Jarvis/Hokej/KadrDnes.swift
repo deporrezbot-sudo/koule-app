@@ -52,7 +52,7 @@ struct DnesNaLedeView: View {
     private func cas(_ t: Trenink) -> String { t.od.map { Cas.hodiny($0) + (t.do.map { "–" + Cas.hodiny($0) } ?? "") } ?? "čas nevím" }
     private func stav(_ t: Trenink) -> String {
         let vse = v.treninky.data ?? []
-        let s = rozjety(t) != nil ? "právě běží" : t.nemaMisto(vse) ? "druhý trénink téhož dne, Second Brain ho neumí uložit" : v.konceptTreninku(t) != nil ? "rozdělaný v telefonu" : t.pripraveno ? "připravený" : "není připravený"
+        let s = rozjety(t) != nil ? "právě běží" : t.nemaMisto(vse) ? "druhý trénink téhož dne, Second Brain ho neumí uložit" : v.konceptTreninku(t) != nil ? "rozdělaný v telefonu" : t.slovoPripravy
         let z = t.plan?.zamereni ?? ""
         return z.isEmpty ? s : s + ", " + z
     }
@@ -86,6 +86,7 @@ struct DochazkaPrehled: View {
     let t: Trenink
     var velke = false
     @EnvironmentObject var k: KadrStav
+    @State private var hromadne: [String] = []
     @Environment(Velin.self) var v
     var body: some View {
         let d = k.dochazka(t), tym = k.hraci.filter(\.naTrenink), p = PoctyNaLede(tym, d), stav = k.stavNacteni(t)
@@ -114,7 +115,12 @@ struct DochazkaPrehled: View {
                 if stav == .neznamo {
                     Label("Docházku ze serveru ještě neznám: kdo tu nic nemá, mohl být omluvený. Klepej po jednom.", systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Barva.pozor)
                 } else {
-                    Button(p.nevi > 0 ? "Ostatní přijdou (\(p.nevi))" : "U všech je jasno") { k.nastavVsem(.prijde, tym.filter { d.stavy[$0.id] == nil }.map(\.id), t) }.buttonStyle(Tlacitko(siroke: true)).disabled(p.nevi == 0)
+                    Button(!hromadne.isEmpty ? "Vrátit (\(hromadne.count))" : p.nevi > 0 ? "Ostatní přijdou (\(p.nevi))" : "U všech je jasno") {
+                        if hromadne.isEmpty { let ids = tym.filter { d.stavy[$0.id] == nil }.map(\.id); k.nastavVsem(.prijde, ids, t); hromadne = ids }
+                        else { k.nastavVsem(nil, hromadne.filter { d.stavy[$0] == .prijde }, t); hromadne = [] }
+                    }.buttonStyle(Tlacitko(siroke: true)).disabled(p.nevi == 0 && hromadne.isEmpty)
+                        .task(id: hromadne) { guard !hromadne.isEmpty else { return }; try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { hromadne = [] } }
+                        .onChange(of: t.klic) { hromadne = [] }
                 }
                 DochazkaMrizka(t: t, velke: velke)
                 Upozorneni(t: p.upozorneni())

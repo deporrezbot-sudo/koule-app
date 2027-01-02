@@ -41,7 +41,7 @@ struct TreninkView: View {
     }
     private func den(_ t: Trenink) -> String { let d = Cas.dnu(od: v.ted(), do: t.kdy); return d == 0 ? "Dnes" : d == 1 ? "Zítra" : Cas.denDatum(t.kdy) }
     private func cas(_ t: Trenink) -> String { t.od.map { Cas.hodiny($0) + (t.do.map { "–" + Cas.hodiny($0) } ?? "") } ?? "čas nevím" }
-    private func stav(_ t: Trenink) -> String { t.druh == .zapas ? "" : t.nemaMisto(vse) ? "druhý trénink téhož dne, Second Brain ho neumí uložit" : v.konceptTreninku(t) != nil ? "rozdělaný v telefonu" : t.pripraveno ? "připravený" : "není připravený" }
+    private func stav(_ t: Trenink) -> String { t.druh == .zapas ? "" : t.nemaMisto(vse) ? "druhý trénink téhož dne, Second Brain ho neumí uložit" : v.konceptTreninku(t) != nil ? "rozdělaný v telefonu" : t.slovoPripravy }
 
     private func plan(_ t: Trenink) -> PlanTreninku? { (v.konceptTreninku(t)?.plan ?? t.plan).flatMap { $0.radky.isEmpty ? nil : $0 } }
     private func rozjety(_ t: Trenink) -> PrubehTreninku? { v.naLede.flatMap { $0.klic == t.klic && $0.plati(v.ted()) ? $0 : nil } }

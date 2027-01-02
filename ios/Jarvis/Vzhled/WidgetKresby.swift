@@ -90,7 +90,7 @@ struct PocasiDny: View {
         VStack(spacing: mezera) {
             ForEach(dny) { d in
                 HStack(spacing: 8) {
-                    Text(Self.den(d.kdy, ted)).frame(width: velke ? 60 : 46, alignment: .leading)
+                    Text(Self.den(d.kdy, ted)).fixedSize().frame(width: velke ? 60 : 46, alignment: .leading)
                     PocasiZnak(kod: d.kod, den: true, strana: velke ? 20 : 16).frame(width: 30)
                     Text(Pocasi.cislo(d.nejmin)).opacity(0.85).frame(width: velke ? 44 : 38, alignment: .trailing)
                     pruh(d, od, po).frame(height: 5)

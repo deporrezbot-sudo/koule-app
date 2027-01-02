@@ -248,6 +248,9 @@ struct PravidloDresuView: View {
     @State private var pracuju = false
     @State private var chyba: String?
     @State private var nacteno = false
+    @State private var zahodit = false
+    @State private var puvodni = ""
+    private var zmeneno: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines) != puvodni }
     @FocusState private var psani: Bool
 
     var body: some View {
@@ -266,11 +269,12 @@ struct PravidloDresuView: View {
             .background(Pozadi())
             .navigationTitle("Pravidlo dresů").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavri() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { if zmeneno { zahodit = true } else { zavri() } } }
                 ToolbarItem(placement: .confirmationAction) { if let r = rozbor, r.nejasne.isEmpty { Button("Uložit") { Task { await uloz(r) } }.disabled(pracuju) } }
             }
-            .onAppear { guard !nacteno else { return }; nacteno = true; text = k.pravidla.data?.text ?? "" }
-        }.interactiveDismissDisabled(pracuju)
+            .onAppear { guard !nacteno else { return }; nacteno = true; text = k.pravidla.data?.text ?? ""; puvodni = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }.interactiveDismissDisabled(pracuju || zmeneno)
+        .confirmationDialog("Pravidlo není uložené", isPresented: $zahodit, titleVisibility: .visible) { Button("Zahodit změny", role: .destructive) { zavri() }; Button("Pokračovat v úpravách", role: .cancel) {} }
     }
     @ViewBuilder private func vysledek(_ r: RozborPravidel) -> some View {
         if !r.nejasne.isEmpty {
