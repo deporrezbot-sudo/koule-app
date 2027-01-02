@@ -107,11 +107,13 @@ final class DotykyHokej: XCTestCase {
         XCTAssert(cas.waitForExistence(timeout: 4), "není posuvník času")
         klep("0,25×")   // pomalu, ať přehrávání neskončí dřív, než se zkouška podívá
         let pred = cas.value as? String
+        let r = app.buttons["Pustit"].firstMatch.frame
+        let misto = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: r.midX, dy: r.midY))
         klep("Pustit"); je("Pauza", "přehrávání")
         Thread.sleep(forTimeInterval: 3)
         XCTAssertNotEqual(cas.value as? String, pred, "animace se nehýbe")
         for _ in 0..<3 where !app.buttons["Pustit"].firstMatch.exists {
-            app.buttons["Pauza"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15)
+            misto.press(forDuration: 0.15)
             _ = app.buttons["Pustit"].firstMatch.waitForExistence(timeout: 4)
         }
         je("Pustit", "zastavení")
