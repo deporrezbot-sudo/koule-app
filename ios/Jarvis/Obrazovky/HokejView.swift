@@ -167,7 +167,7 @@ struct PripravaTreninku: View {
             .navigationTitle(nadpis).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zavřít") { zavreno = true; zavri() }.disabled(uklada && !pomalu) }
-                ToolbarItem(placement: .confirmationAction) { if uklada { ProgressView() } else { Button("Uložit") { schovejKlavesnici(); radi = false; Task { await uloz() } }.fontWeight(.semibold).disabled(!zmena || !v.spojeno || zmeneny || plan.radky.isEmpty) } }
+                ToolbarItem(placement: .confirmationAction) { if uklada { ProgressView() } else if radi { Button("Hotovo") { withAnimation { radi = false } }.fontWeight(.semibold) } else { Button("Uložit") { schovejKlavesnici(); radi = false; Task { await uloz() } }.fontWeight(.semibold).disabled(!zmena || !v.spojeno || zmeneny || plan.radky.isEmpty) } }
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Hotovo") { schovejKlavesnici() } }
             }
         }
@@ -224,7 +224,7 @@ struct PripravaTreninku: View {
             HStack {
                 Text(c.nazev).font(.subheadline.weight(.semibold)).foregroundStyle(Barva.slabsi)
                 Spacer()
-                if radi || plan[c].count > 1 { Button(radi ? "Hotovo" : "Seřadit") { schovejKlavesnici(); withAnimation { radi.toggle() } }.font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).frame(minHeight: 32).contentShape(Rectangle()) }
+                if !radi, plan[c].count > 1 { Button("Seřadit") { schovejKlavesnici(); withAnimation { radi.toggle() } }.font(.subheadline.weight(.medium)).foregroundStyle(Barva.text).frame(minHeight: 32).contentShape(Rectangle()) }
             }.textCase(nil)
         }.listRowBackground(Barva.plocha)
     }
