@@ -393,7 +393,7 @@ struct ObrazCviceni: View {
         Group {
             if let obraz {
                 Image(uiImage: obraz).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .frame(maxHeight: naLede ? 190 : nil)
+                    .frame(minHeight: naLede ? 120 : nil, idealHeight: naLede ? 140 : nil, maxHeight: naLede ? 190 : nil)
             } else if naLede { StitekSchema() }
             else { Ikona(znak: "figure.hockey", strana: 46) }
         }.frame(maxWidth: .infinity, alignment: .center).accessibilityHidden(true)

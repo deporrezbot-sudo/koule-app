@@ -149,6 +149,7 @@ final class DotykyHokej: XCTestCase {
 
     func test9DvaTreninky() {
         app.launchArguments = ["-ukazka", "hokejdva"]; app.launch()
+        _ = app.buttons["Led 16:00"].firstMatch.waitForExistence(timeout: 40)
         je("Led 16:00", "přepínač tréninků")
         XCTAssert(app.buttons["Suchá 15:00"].firstMatch.isSelected, "první je na řadě suchá")
         klep("Led 16:00")
