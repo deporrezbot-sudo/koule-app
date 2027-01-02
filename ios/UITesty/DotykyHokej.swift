@@ -69,10 +69,10 @@ final class DotykyHokej: XCTestCase {
     func test3Dresy() {
         otevriHokej(); zalozka("Dresy")
         for zpusob in ["Jako vždy", "Náhodně"] {
-            klep(zpusob); je("Uložit rozdělení", zpusob)
+            klep(zpusob); je("Uložit", zpusob)
             zalozka("Dnes"); nadpis("Dnes", "odskok z dresů"); zalozka("Dresy")
-            je("Uložit rozdělení", "návrh po přepnutí záložky")
-            klep("Uložit rozdělení"); pryc("Uložit rozdělení", "uložení po „\(zpusob)“")
+            je("Uložit", "návrh po přepnutí záložky")
+            klep("Uložit"); pryc("Uložit", "uložení po „\(zpusob)“")
         }
     }
 

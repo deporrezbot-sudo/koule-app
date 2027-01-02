@@ -149,7 +149,7 @@ struct PripravaTreninku: View {
                     popisek("Pomůcky") { TextField("Pomůcky", text: $plan.pomucky, prompt: Text("Kužely, branky…").foregroundStyle(Barva.slabsi), axis: .vertical).lineLimit(1...3).disabled(puvodni.pomucky.contains(PlanTreninku.skryte)) }
                     if (puvodni.zamereni + puvodni.pomucky).contains(PlanTreninku.skryte) { Text("Kde je schované jméno hráče, jde text upravit jen v Second Brainu.").font(.footnote).foregroundStyle(Barva.slabsi) }
                     if !predNavrhem.isEmpty, zmena {
-                        VStack(alignment: .leading, spacing: 4) { Text("Návrh, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.font(.subheadline.weight(.medium)).buttonStyle(.borderless).foregroundStyle(Barva.text).underline().frame(minHeight: 44) }
+                        VStack(alignment: .leading, spacing: 4) { Text("Návrh, zatím neuložený").font(.subheadline.weight(.semibold)); Button("Vrátit, co tu bylo") { schovejKlavesnici(); vratit = true }.buttonStyle(Tlacitko()) }
                     }
                     if puvodni.skrytych > plan.skrytych { Text("V přípravě chybí řádek se jménem hráče. Uložením by z tréninku zmizel.").font(.footnote).foregroundStyle(Barva.pozor) }
                     Button { schovejKlavesnici(); radi = false; vetou = true } label: { Label("Trénink z věty", systemImage: "text.bubble").frame(minHeight: 32) }

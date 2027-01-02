@@ -76,7 +76,6 @@ struct DresyView: View {
                 Button("Zahodit") { if n.rucne { dotaz = .zahodit } else { navrh = nil; vybrany = nil } }.font(.subheadline.weight(.medium))
             }
             Upozorneni(t: n.upozorneni)
-            Button("Uložit rozdělení") { ulozNavrh() }.buttonStyle(Tlacitko(hlavni: true, siroke: true))
         } else { StavOdeslani(t: t) }
         if !dresy.isEmpty {
             let zmena = zmenaDochazky(pritomni, dresy)
@@ -299,7 +298,6 @@ struct PravidloDresuView: View {
         }
         Nadpis("Takhle tomu rozumím")
         if r.pravidla.prazdna { Text("Ve větě jsem nenašel žádné pravidlo.").foregroundStyle(Barva.slabsi) } else { popis(r.pravidla) }
-        if r.nejasne.isEmpty { Button("Uložit pravidlo") { Task { await uloz(r) } }.buttonStyle(Tlacitko(hlavni: true, siroke: true)).disabled(pracuju) }
     }
     private func popis(_ p: PravidlaDresu) -> some View {
         VStack(alignment: .leading, spacing: 10) {
