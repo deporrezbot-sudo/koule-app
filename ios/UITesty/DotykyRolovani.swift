@@ -98,4 +98,21 @@ final class DotykyRolovani: XCTestCase {
         }
         XCTFail("ve výběru není nic k přidání")
     }
+    func test7Plus() {
+        var nereaguje = 0, nedorazilo = 0
+        for n in 1...10 {
+            app.launchArguments = ["-ukazka", "plochadotyky"] + (ProcessInfo.processInfo.environment["KLID"] == nil ? ["-neklid"] : []); app.launch()
+            let plus = app.buttons["Přidat na plochu"].firstMatch
+            guard plus.waitForExistence(timeout: 25) else { XCTFail("plocha se neukázala"); continue }
+            Thread.sleep(forTimeInterval: n % 2 == 0 ? 0.3 : 2)   // i hned po startu, než dojedou přechody
+            let f = plus.frame, pred = dotyk
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.1)
+            let ok = nadpis.waitForExistence(timeout: 8), po = dotyk
+            let dorazil = pred.count != 3 || po.count != 3 || po[0] > pred[0]
+            print("PLUS \(n) \(ok ? "ok" : dorazil ? "NEREAGUJE" : "nedorazilo") poloha \(f) před \(pred) po \(po)")
+            if !ok { if dorazil { nereaguje += 1 } else { nedorazilo += 1 } }
+        }
+        print("PLUS CELKEM nereaguje \(nereaguje), nedorazilo \(nedorazilo) z 10")
+        XCTAssertEqual(nereaguje, 0, "plus dostal klepnutí a výběr se neotevřel"); XCTAssertLessThan(nedorazilo, 5, "zkouška nic neřekla")
+    }
 }

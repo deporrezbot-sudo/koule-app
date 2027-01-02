@@ -106,7 +106,7 @@ jobs:
             case "$DIL" in dotykyW1) W="1Widgety 2Pocasi";; dotykyWh) W="1Widgety";; dotykyWp) W="2Pocasi";; dotykyWx) W="8Plus";; dotykyW0) W="0Rolovani";; dotykyW2) W="3Ikony 4PlnaStranka";; dotykyW3) W="5Slozka 6ZVic 7Mezi";; *) W="";; esac
             [ "$DIL" != dotykyU ] || CO="$CO -only-testing:Dotyky/DotykyUgc"
             [ "$DIL" != dotykyD ] || { CO="$CO -only-testing:Dotyky/DotykyD"; bash zkouska/priprav.sh "$ZAR"; }
-            case "$DIL" in dotykyR*) R=""; case "${DIL: -1}" in 1) R=/test1Rychle;; 2) R=/test2Pomalu;; 3) R=/test3PoPodrzeni;; 4) R=/test4Zavreni; CO="$CO -only-testing:Dotyky/DotykyRolovani/test5Klepnuti -only-testing:Dotyky/DotykyRolovani/test6Ikona";; esac; CO="$CO -only-testing:Dotyky/DotykyRolovani$R";; esac
+            case "$DIL" in dotykyR*) R=""; case "${DIL: -1}" in 1) R=/test1Rychle;; 2) R=/test2Pomalu;; 3) R=/test3PoPodrzeni;; 4) R=/test4Zavreni; CO="$CO -only-testing:Dotyky/DotykyRolovani/test5Klepnuti -only-testing:Dotyky/DotykyRolovani/test6Ikona";; 5) R=/test7Plus;; esac; CO="$CO -only-testing:Dotyky/DotykyRolovani$R";; esac
             case "$DIL" in dotykyRn*) export TEST_RUNNER_KLID=1;; esac   # bez umělého překreslování
             case "$DIL" in dotykyC1) CO="$CO -only-testing:Dotyky/DotykyChat/test1Posouvani";; dotykyC2) CO="$CO -only-testing:Dotyky/DotykyChat/test2Otevreni";; esac
             [ "$DIL" != dotykyO ] || CO="$CO -only-testing:Dotyky/DotykyPokyny"
@@ -124,7 +124,7 @@ jobs:
             done; kill $T 2>/dev/null && echo "zkouška nestihla limit"; wait $T || true
             kill -INT $N; wait $N || true
             for i in $(seq 1 30); do pgrep -qx sample || break; sleep 2; done   # rozepsaný výpis vlákna nechat doběhnout
-            [ "$DIL" = dotykyD ] && V="Test Case .*(passed|failed)|Executed" || V="error:|MERENI|TAHY|NEPOSUNUL|START nevidět|Test Case .*(passed|failed)|Executed"
+            [ "$DIL" = dotykyD ] && V="Test Case .*(passed|failed)|Executed" || V="error:|MERENI|TAHY|PLUS|NEPOSUNUL|START nevidět|Test Case .*(passed|failed)|Executed"
             grep -E "$V" /tmp/t.log | sed -E 's#^.*/(ios|UITesty)/##' | cut -c1-220 | sort -u | head -60
             cp /tmp/t.log snimky/dotyky.txt; tar -cz snimky | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out snimky.enc -pass env:IPA_KLIC
             exit 0   # výsledek je v záznamu, snímky se mají nahrát i po neúspěchu
