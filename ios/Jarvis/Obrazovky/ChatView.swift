@@ -190,7 +190,7 @@ struct ChatView: View {
                         MalyNahled(cesta: i.nahled, druh: i.druh, pomer: Nahledy.pomer(i.sirka, i.vyska, i.druh), stopaz: i.stopaz, popis: i.popis, vedle: x.count > 1) { vystup = i }
                         if !i.popis.isEmpty { Text(Cesky.nelamat(i.popis)).font(.subheadline).foregroundStyle(Barva.text).lineLimit(3) }
                         if i.cekaNaTebe, let o = i.otazkaId, v.vyrizeno[o] == nil {
-                            Button { v.cil = .otazka(o); v.zalozka = .schvalit } label: { Label("Schválit", systemImage: "checkmark.circle") }.buttonStyle(Textove()).font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
+                            Button { v.cil = .otazka(o); v.zalozka = .schvalit } label: { Label("Rozhodnout", systemImage: "checkmark.circle") }.buttonStyle(Textove()).font(.subheadline.weight(.semibold)).frame(minHeight: 44).contentShape(Rectangle())
                         }
                         else if let r = i.rozhodnuti { Label(Cesky.nelamat(r), systemImage: "checkmark").font(.footnote).foregroundStyle(Barva.slabsi).lineLimit(2) }
                         else if let s = i.souborPryc { Text(s).font(.footnote).foregroundStyle(Barva.slabsi) }

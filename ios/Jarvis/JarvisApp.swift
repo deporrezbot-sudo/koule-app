@@ -87,7 +87,7 @@ struct Lista: View {
     @State private var skoky: [Zalozka: Int] = [:]
     var body: some View {
         HStack(spacing: 0) {
-            polozka(.dnes, "Domů", "house"); polozka(.schvalit, "Schválit", "checkmark.circle", odznak: v.cekaNaTebe)
+            polozka(.dnes, "Domů", "house"); polozka(.schvalit, "Rozhodni", "checkmark.circle", odznak: v.cekaNaTebe)
             jarvis
             polozka(.kalendar, "Kalendář", "calendar"); polozka(.vic, "Víc", "square.grid.2x2")
         }

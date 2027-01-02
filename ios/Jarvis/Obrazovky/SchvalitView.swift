@@ -8,6 +8,8 @@ struct SchvalitView: View {
     @ObservedObject private var denni = Denni.spolecne
     @StateObject private var kino = Kino()
     @State private var naRade: Int?
+    @State private var detail = false
+    @State private var najed: Int?
     @State private var vystup: Vystup?
     @State private var uprava: Uprava?
     @Environment(\.scenePhase) private var faze
@@ -20,11 +22,12 @@ struct SchvalitView: View {
     @State private var zamcenoDo = Date.distantPast
 
     static var otevriUpravu: Double?
-    private var veci: [Otazka] { v.keSchvaleni }
+    static var otevriDetail = false
+    private var veci: [Otazka] { v.keSchvaleni.filter(\.oVideu) }
     private var ted: Otazka? { veci.first { $0.id == naRade } ?? veci.first }
     private var poradi: Int { (veci.firstIndex { $0.id == ted?.id } ?? 0) + 1 }
-    private var tmave: Bool { ted?.oVideu == true }
-    private var smiHrat: Bool { v.zalozka == .schvalit && uprava == nil && vystup == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
+    private var tmave: Bool { detail && ted != nil }
+    private var smiHrat: Bool { detail && v.zalozka == .schvalit && uprava == nil && vystup == nil && !v.hlasOtevren && v.kPotvrzeni == nil && faze == .active }
     private func zamkni(_ s: Double) {
         zamcenoDo = max(zamcenoDo, Date().addingTimeInterval(s)); zamceno = true; zamek?.cancel()
         let k = zamcenoDo
@@ -34,45 +37,47 @@ struct SchvalitView: View {
     var body: some View {
         ZStack(alignment: .top) {
             if tmave { OkoloVidea(obraz: kino.pozadi[ted?.vystupId ?? ""]).onChange(of: kino.pozadi[ted?.vystupId ?? ""], initial: true) { _, o in v.obrazVidea = o } } else { Pozadi() }
-            if veci.isEmpty { prazdno } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
+            if !tmave { if v.keSchvaleni.isEmpty && SeznamRozhodnuti<EmptyView>.naTebe(v).isEmpty { prazdno } else { seznam } } else { zasobnik; VStack(spacing: 8) { pocitadlo; pruhy; stavOdesilani }.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mereno = $0; if $0 > zahlavi { zahlavi = $0; zamkni(0.6) } } }
         }
         .animation(.snappy, value: v.jdouVratit.map(\.klic))
+        .animation(.easeInOut(duration: 0.25), value: tmave)
         .environment(\.colorScheme, tmave ? .dark : denni.schema)
         .sheet(item: $vystup) { Prohlizec(vystup: $0).zakryt(list: true) }
         .sheet(item: $uprava) { u in UpravaVidea(o: u.o, x: u.x, cas: u.cas, md5: u.md5, poslano: { dal(po: u.o) }).zakryt(list: true) }
-        .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)") { await kino.pripravit(veci, od: ted?.id, v) }
+        .task(id: "\(veci.map(\.id))\(ted?.id ?? 0)\(v.spojeno)\(detail)") { if detail { await kino.pripravit(veci, od: ted?.id, v) } }
+        .onChange(of: veci.isEmpty) { _, p in if p { detail = false } }
+        .onChange(of: v.zalozka) { _, z in if z != .schvalit { detail = false } }
         .onAppear { cil(); kino.zapni() }.onChange(of: tmave, initial: true) { _, t in v.tmavaLista = t }.onDisappear { kino.vypni() }
         .onChange(of: v.cil) { cil() }
         .onChange(of: smiHrat, initial: true) { _, s in kino.smi = s }
         .onChange(of: ted?.id) { a, _ in if a != nil { zamkni(0.6) }; zahlavi = mereno }
         .onChange(of: v.zavriListy) { vystup = nil; uprava = nil }
-        .task { if let c = Self.otevriUpravu { try? await Task.sleep(for: .seconds(2)); if let o = ted, let x = kino.vystupy[o.vystupId ?? ""] { uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) } } }
+        .task { if Self.otevriDetail { for _ in 0..<50 where veci.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }; if let o = veci.first { ukazVideo(o) } }; if let c = Self.otevriUpravu { try? await Task.sleep(for: .seconds(2)); if let o = ted, let x = kino.vystupy[o.vystupId ?? ""] { uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) } } }
     }
 
     private func cil() {
         switch v.cil {
         case .otazka(let i)?:
-            if veci.contains(where: { $0.id == i }) { naRade = i } else { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
+            if let o = v.keSchvaleni.first(where: { $0.id == i }) { if o.oVideu { ukazVideo(o) } else { detail = false; najed = i } } else { v.hlaska = v.spojeno ? "Tahle otázka už je vyřízená." : "Bez spojení otázku nejde ukázat." }
             v.cil = nil
         case .video(let id)?:
-            if let o = veci.first(where: { $0.vystupId == id }) { naRade = o.id } else { Task { vystup = await v.vystup(id) } }
+            if let o = veci.first(where: { $0.vystupId == id }) { ukazVideo(o) } else { Task { vystup = await v.vystup(id) } }
             v.cil = nil
         default: break
         }
+    }
+
+    private func ukazVideo(_ o: Otazka) { naRade = o.id; zamkni(0.6); detail = true }
+    private var seznam: some View {
+        SeznamRozhodnuti(veci: v.keSchvaleni, najed: $najed, otevri: { vystup = await v.vystup($0) }, video: ukazVideo) { stavOdesilani }
+            .overlay(alignment: .top) { VStack(spacing: 8) { pruhy }.padding(.top, 8) }
     }
 
     private var zasobnik: some View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(spacing: 0) {
                 ForEach(veci) { o in
-                    Group {
-                        if o.oVideu { StrankaVidea(o: o, kino: kino, jeNaRade: o.id == ted?.id, zamceno: zamceno, upravit: { x, c in uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) }, dal: { dal(po: o) }) }
-                        else {
-                            ScrollView { KartaOtazky(o: o, otevri: { vystup = await v.vystup($0) }).padding(.horizontal, 16).padding(.top, zahlavi + 10).padding(.bottom, 90)
-                                Button("Později") { pozdeji(o) }.buttonStyle(Textove()).opacity(veci.count > 1 ? 1 : 0).disabled(veci.count < 2) }
-                                .scrollBounceBehavior(.basedOnSize).disabled(o.id != ted?.id).overlay { if zamceno { Pohlti() } }.background(Pozadi()).environment(\.colorScheme, denni.schema)
-                        }
-                    }
+                    StrankaVidea(o: o, kino: kino, jeNaRade: o.id == ted?.id, zamceno: zamceno, upravit: { x, c in uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) }, dal: { dal(po: o) })
                     .containerRelativeFrame([.horizontal, .vertical]).id(o.id)
                 }
             }.scrollTargetLayout()
@@ -85,13 +90,12 @@ struct SchvalitView: View {
         let i = veci.firstIndex { $0.id == o.id } ?? 0
         naRade = veci.count > i + 1 ? veci[i + 1].id : veci.first { $0.id != o.id }?.id
     }
-    private func pozdeji(_ o: Otazka) { dal(po: o); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }
 
     private var pocitadlo: some View {
         HStack {
-            Text("\(poradi) / \(veci.count)").font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()).accessibilityLabel("\(poradi). z \(veci.count)")
+            Button { detail = false } label: { Label("Seznam", systemImage: "chevron.left").font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(height: 36).background(.ultraThinMaterial, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(Stisk()).accessibilityLabel("Zpět na seznam")
             Spacer()
-            if v.vOkne > 0 { Label("\(v.vOkne) jen na PC", systemImage: "desktopcomputer").font(.footnote.weight(.medium)).padding(.horizontal, 12).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()) }
+            Text("\(poradi) / \(veci.count)").font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12).padding(.vertical, 6).background(.ultraThinMaterial, in: Capsule()).accessibilityLabel("\(poradi). z \(veci.count)")
         }.padding(.horizontal, 16).padding(.top, 4)
     }
     private var pruhy: some View { ForEach(v.jdouVratit) { r in PruhVraceni(r: r).transition(.move(edge: .top).combined(with: .opacity)) } }
@@ -321,7 +325,7 @@ private struct StrankaVidea: View {
             kulate("checkmark", "Schválit", .white) { schval(predat: false) }.disabled(film == nil)
             kulate("pencil", (v.poznamky[id] ?? []).isEmpty ? "Upravit" : "Upravit (\(v.poznamky[id]!.count))", Self.tmave) { if let x { konecPorovnani(); upravit(x, cas) } }.disabled(film == nil)
             kulate("paperplane.fill", Soukrome.komu, Self.tmave) { ptaSe = true }.disabled(film == nil)
-            kulate("clock", "Později", Self.tmave) { dal(); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }.disabled(v.keSchvaleni.count < 2)
+            kulate("clock", "Později", Self.tmave) { dal(); v.pozdeji.removeAll { $0 == o.id }; v.pozdeji.append(o.id) }.disabled(v.keSchvaleni.filter(\.oVideu).count < 2)
         }.dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
     private static let tmave = Color(white: 0.2).opacity(0.75)

@@ -27,7 +27,7 @@ struct DilDnes: View {
         case "domena": return Soukrome.kratce[k] ?? Cesky.porrez(v.zdravi.data?.domeny.first { $0.id == k }?.nazev ?? k)
         case "vic": return Vic(rawValue: k)?.kratce ?? k
         case "oblast": return Cesky.porrez(v.oblasti.data?.first { $0.id == k }?.nazev ?? k)
-        case "vec": return ["ugc": "UGC", "agenti": "Agenti", "ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití", "schvalit": "Schválit", "hledat": "Hledat"][k] ?? k
+        case "vec": return ["ugc": "UGC", "agenti": "Agenti", "ceka": "Čeká na tebe", "kalendar": "Kalendář", "platby": "Platby", "vyuziti": "Využití", "schvalit": "Rozhodni", "hledat": "Hledat"][k] ?? k
         case "stranka": return Soukrome.kratce[k] ?? StrankaUgc.najdi(k, v.strankyUgc.data)?.nazev ?? k
         case "agent": return Soukrome.kratce[k] ?? Cesky.jmeno(k)
         default: return k

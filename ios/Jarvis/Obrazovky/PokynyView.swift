@@ -32,6 +32,7 @@ extension Velin {
 }
 
 struct PokynyList: View {
+    var zacit: Int?
     let ukaz: (Pokyn.Cast) -> Void
     @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
@@ -55,6 +56,7 @@ struct PokynyList: View {
             .refreshable { await v.obnovPrehled() }
         }
         .presentationDetents([.large]).presentationBackground { Pozadi() }.presentationCornerRadius(34)
+        .onAppear { if let zacit { rozbaleny = zacit } }
     }
 
     private func karta(_ p: Pokyn) -> some View {
