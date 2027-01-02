@@ -111,7 +111,7 @@ final class Cesty: ObservableObject {
 struct Mistnost: Hashable { let jmeno: String }
 struct MistnostView: View {
     let jmeno: String
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @AppStorage private var galerie: Bool
     init(jmeno: String) { self.jmeno = jmeno; _galerie = AppStorage(wrappedValue: false, "galerie:agent:" + jmeno) }
     private var maGalerii: Bool { v.umi.contains("vystupy") || v.galerieUlozena }

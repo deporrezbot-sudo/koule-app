@@ -2,7 +2,7 @@ import SwiftUI
 
 struct NahledVic: View {
     let x: Vic
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     static let vyska: CGFloat = 78
     var body: some View {
@@ -91,7 +91,7 @@ struct NahledVic: View {
 
 struct MaleVideo: View {
     let x: Vystup
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var obraz: UIImage?
     var body: some View {
         Barva.plocha2.overlay { if let obraz { Image(uiImage: obraz).resizable().scaledToFill() } }

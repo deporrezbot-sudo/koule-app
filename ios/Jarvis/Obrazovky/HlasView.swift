@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct HlasView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @StateObject private var h: HlasovyRezim
     @ObservedObject private var popredi = Popredi.spolecne
     init(_ v: Velin) { _h = StateObject(wrappedValue: HlasovyRezim(v)) }

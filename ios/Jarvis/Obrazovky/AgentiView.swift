@@ -4,7 +4,7 @@ struct AgentiAppka: Hashable {}
 struct AgentKroky: Hashable { let jmeno: String }
 
 struct AgentiView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     @Environment(\.scenePhase) private var faze
     private var sloupce: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: pismo.isAccessibilitySize ? 1 : 2) }
@@ -44,7 +44,7 @@ struct AgentiView: View {
 struct DlazdiceAgenta: View {
     let agent: Agent
     var siroka = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
@@ -94,7 +94,7 @@ struct StavAgenta: View {
 
 struct OknoKroku: View {
     let krok: KrokAgenta
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Cesky.nelamat(krok.text)).font(.footnote.weight(.medium)).foregroundStyle(krok.bezi ? Barva.text : Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct OknoKroku: View {
 struct DobaKroku: View {
     let krok: KrokAgenta
     var pred = ""
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         if krok.bezi { TimelineView(.periodic(from: .now, by: 1)) { _ in text } } else { text }
     }
@@ -119,7 +119,7 @@ struct DobaKroku: View {
 
 struct AgentKrokyView: View {
     let jmeno: String
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.scenePhase) private var faze
     @State private var kroky = Zdroj<[KrokAgenta]>()
     private var agent: Agent? { v.agenti.first { $0.jmeno == jmeno } }
@@ -182,7 +182,7 @@ struct AgentKrokyView: View {
 }
 
 struct PraveDela: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var cesty: Cesty
     @Environment(\.scenePhase) private var faze
     private var agent: Agent? { v.agenti.first { $0.jeHlavni } }

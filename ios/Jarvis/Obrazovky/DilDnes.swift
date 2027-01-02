@@ -2,7 +2,7 @@ import SwiftUI
 
 struct DilDnes: View {
     let d: Dil
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         switch d.id {
@@ -168,7 +168,7 @@ private struct Radek: View {
 struct ObrazDilu: View {
     let id: String
     var strana: CGFloat = 40
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View { LogoVeci(vec: Self.vec(id, v), strana: strana) }
     @MainActor static func vec(_ id: String, _ v: Velin) -> Vec {
         let d = Dil(id: id, velikost: .mala), k = d.klic

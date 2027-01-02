@@ -33,7 +33,7 @@ enum Vic: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct VicView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var cesty: Cesty
     @Namespace private var prostor
     @Environment(\.dynamicTypeSize) private var pismo

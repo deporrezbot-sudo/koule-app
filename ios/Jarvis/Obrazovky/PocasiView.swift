@@ -3,7 +3,7 @@ import SwiftUI
 struct PocasiAppka: Hashable {}
 
 struct PocasiView: View {
-    @EnvironmentObject private var v: Velin
+    @Environment(Velin.self) private var v
     @ObservedObject private var s = PocasiStav.spolecny
     @ObservedObject private var dychani = Dychani.spolecne
     @Environment(\.scenePhase) private var faze

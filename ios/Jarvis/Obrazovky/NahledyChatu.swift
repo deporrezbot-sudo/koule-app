@@ -24,7 +24,7 @@ struct MalyNahled: View {
     let popis: String
     let vedle: Bool
     let otevri: () -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var obraz: UIImage?
     var body: some View {
         Button(action: otevri) {
@@ -58,7 +58,7 @@ struct MalyNahled: View {
 
 struct ProhlizecPrilohy: View {
     let p: PrilohaZpravy
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var soubor: URL?
     @State private var obrazek: UIImage?

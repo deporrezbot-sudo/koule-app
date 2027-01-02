@@ -4,7 +4,7 @@ struct VecNaPlose: View {
     let p: NaPlose, ikona: CGFloat, velikost: CGSize
     var uprava = false
     var cil = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     static let nad: CGFloat = 6
     static func nazev(_ p: NaPlose, _ v: Velin) -> String { p.slozka ? p.nazev ?? "Složka" : p.widget ? WidgetPlochy.nazev(p.klic) : DilDnes.nazev(p.id, v) }
     var body: some View {
@@ -31,7 +31,7 @@ struct VecNaPlose: View {
 struct IkonaPlochy: View {
     let id: String, strana: CGFloat
     static let roh = DlazdiceLoga.roh
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     static let barvy: [String: String] = ["vic:prace": "5e5ce6", "vic:oblasti": "a067f5", "vic:souhrn": "ff9f0a", "vic:vysledky": "20a8bd", "vic:email": "0a84ff", "vic:rutiny": "7d951c", "vic:ucty": "30b859", "vic:doplnek": "96694a", "vec:platby": "30b859", "vec:hledat": "8e8e93", "vic:nastaveni": "8e8e93", "vec:schvalit": "ff453a", "vec:ugc": "ff2d78", "vec:agenti": "6e5bff",
         "domena:vyroba": "d12d8a", "domena:lide": "b04fc8", "domena:kredity": "c98a10", "domena:vypadky": "e06a1e", "domena:schvalovani": "4f9a7a"]
     private static let znaky = ["vic:oblasti": "photo.stack.fill", "vic:souhrn": "sun.horizon.fill", "vic:prace": "checklist", "domena:vyroba": "film.fill", "vec:schvalit": "checkmark.circle.fill", "vec:hledat": "magnifyingglass", "vec:agenti": "person.3.fill", "vec:vyuziti": "gauge.with.needle.fill"]

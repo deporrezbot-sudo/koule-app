@@ -2,7 +2,7 @@ import SwiftUI
 
 struct TreninkView: View {
     let trenink: Trenink?
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var kadr: KadrStav
     @State private var otevreny: Otevreny?
     @State private var led: Otevreny?

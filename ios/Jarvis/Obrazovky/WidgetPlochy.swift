@@ -5,7 +5,7 @@ struct WidgetPlochy: View {
     static let vse = ["hodiny", "pocasi", "dnes", "vydani", "ceka", "hokej"]
     static func ikona(_ k: String) -> (String, String) { ["ceka": ("checkmark.circle.fill", "ff453a"), "hodiny": ("clock.fill", "1c1c1e"), "pocasi": ("cloud.sun.fill", "2f8ff0"), "dnes": ("calendar", "ff3b30"), "vydani": ("play.fill", "a067f5"), "hokej": ("figure.hockey", "2367c9")][k] ?? ("square.grid.2x2.fill", "76767c") }
     static func nazev(_ k: String) -> String { ["ceka": "Čeká na tebe", "hodiny": "Hodiny", "pocasi": "Počasí", "dnes": "Kalendář", "vydani": "Další vydání", "hokej": "Hokej"][k] ?? k }
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @ObservedObject private var pocasi = PocasiStav.spolecny
     var body: some View {
         Group { switch druh { case "ceka": ceka; case "dnes": dnes; case "hokej": hokej; case "hodiny": hodiny; case "pocasi": predpoved; case "vydani": vydani; default: Text("Tenhle widget appka nezná.").font(.footnote) } }

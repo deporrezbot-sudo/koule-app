@@ -2,7 +2,7 @@ import SwiftUI
 import AppIntents
 
 struct EmailView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         Obrazovka(nazev: "Emaily k odpovědi", zdroj: v.emaily, prazdne: { $0.isEmpty }, znak: "envelope.open", nic: "Nikdo nečeká", obnov: { await v.obnovEmaily() }) { e in
             ForEach(e) { x in
@@ -13,7 +13,7 @@ struct EmailView: View {
     }
 }
 struct RutinyView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         Obrazovka(nazev: "Rutiny", zdroj: v.rutiny, prazdne: { $0.isEmpty }, znak: "arrow.triangle.2.circlepath", nic: "Zatím žádné rutiny", obnov: { await v.obnovRutiny() }) { r in
             ForEach(Rutina.serad(r)) { x in
@@ -30,7 +30,7 @@ struct RutinyView: View {
     }
 }
 struct VyuzitiUctu: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         if !v.vyuziti.isEmpty {
             Karta {
@@ -50,9 +50,9 @@ struct VyuzitiUctu: View {
     }
 }
 
-struct PenizeNeboUcty: View { @EnvironmentObject var v: Velin; var body: some View { if v.umiPenize { PenizeView() } else { UctyView() } } }
+struct PenizeNeboUcty: View { @Environment(Velin.self) var v; var body: some View { if v.umiPenize { PenizeView() } else { UctyView() } } }
 struct UctyView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
@@ -80,7 +80,7 @@ struct UctyView: View {
 }
 
 struct KartaTelefonu: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     let t: Telefon
     @State private var bezi = false
     static var vetaCekam: String { "Tenhle telefon musí nejdřív potvrdit tvůj stávající." + (UserDefaults.standard.string(forKey: "klic_kod").map { " Kontrolní kód: \($0)." } ?? "") }
@@ -101,7 +101,7 @@ struct KartaTelefonu: View {
 }
 
 struct KartaObnovy: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     let x: Obnova
     @State private var bezi = false
     var body: some View {
@@ -121,7 +121,7 @@ struct KartaObnovy: View {
 }
 
 struct NastaveniView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var zamek: Zamek
     @ObservedObject private var denni = Denni.spolecne
     @AppStorage(ZivyPrubeh.klic) private var zivy = true

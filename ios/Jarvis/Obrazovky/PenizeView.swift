@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PenizeView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         Obrazovka(nazev: "Peníze", zdroj: v.penize, prazdne: { _ in false }, znak: "creditcard", nic: "", obnov: { await v.obnovUcty() }) { p in

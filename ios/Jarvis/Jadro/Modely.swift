@@ -73,7 +73,7 @@ struct Domena: Identifiable, Equatable {
     }
 }
 
-struct Zdravi {
+struct Zdravi: Equatable {
     var domeny: [Domena] = [], pcSpi = false, dataZ: Date?
     var nehlidane: [String]?
     init() {}
@@ -84,6 +84,13 @@ struct Zdravi {
         }
         nehlidane = j.ma("nehlidane") ? j.texty("nehlidane") : nil
         pcSpi = j.b("pc_spi") ?? false; dataZ = j.cas("data_z") }
+    func klidne(_ s: Zdravi?) -> Zdravi {
+        guard let s else { return self }
+        var n = self
+        if Cas.blizko(dataZ, s.dataZ) { n.dataZ = s.dataZ }
+        for i in n.domeny.indices { if let d = s.domeny.first(where: { $0.id == n.domeny[i].id }), Cas.blizko(d.dataZ, n.domeny[i].dataZ) { n.domeny[i].dataZ = d.dataZ } }
+        return n
+    }
 }
 
 struct Otazka: Identifiable, Equatable {

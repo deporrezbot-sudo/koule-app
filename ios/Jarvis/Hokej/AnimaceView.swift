@@ -3,7 +3,7 @@ import SwiftUI
 struct AnimaceCviceni<Obraz: View>: View {
     let c: Cviceni
     @ViewBuilder var obraz: Obraz
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var kluziste: [[String: Any]] = []
     @State private var nacteno = false
     @State private var vybrane = 0

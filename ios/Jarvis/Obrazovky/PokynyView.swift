@@ -3,7 +3,7 @@ import SwiftUI
 struct PruhPokynu: View {
     let pokyny: [Pokyn]
     let otevri: () -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {
@@ -33,7 +33,7 @@ extension Velin {
 
 struct PokynyList: View {
     let ukaz: (Pokyn.Cast) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var rozbaleny: Int?
     @Environment(\.dynamicTypeSize) private var pismo
@@ -150,7 +150,7 @@ struct PokynyList: View {
 private struct StavOdpovedi: View {
     let o: OdpovedPokynu
     var kratce = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -181,7 +181,7 @@ private struct StavOdpovedi: View {
 
 private struct OdpovedNaPokyn: View {
     let p: Pokyn
-    @ObservedObject var v: Velin
+    let v: Velin
     @State private var text: String
     @StateObject private var diktat = Diktat()
     @FocusState private var pise: Bool

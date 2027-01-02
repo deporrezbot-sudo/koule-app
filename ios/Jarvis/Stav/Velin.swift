@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 struct Zdroj<T> {
@@ -7,17 +8,21 @@ struct Zdroj<T> {
     var neumi = false
     var chyba: String?
 }
+extension Zdroj where T: Equatable {
+    func stejnyJako(_ s: Zdroj) -> Bool { data == s.data && pcSpi == s.pcSpi && neumi == s.neumi && chyba == s.chyba && Cas.blizko(kdy, s.kdy) }
+}
 
 enum Zalozka: Hashable { case dnes, schvalit, jarvis, kalendar, vic }
 
 @MainActor
-final class Velin: ObservableObject {
-    @Published var zdravi = Zdroj<Zdravi>()
-    @Published var spojeno = false { didSet { if spojeno, !oldValue { kadr.poSpojeni() } } }
+@Observable
+final class Velin {
+    var zdravi = Zdroj<Zdravi>()
+    var spojeno = false { didSet { if spojeno, !oldValue { kadr.poSpojeni() } } }
     let kadr = KadrStav()
-    @Published var nacteno = false
-    @Published var zkuseno = false
-    @Published var otazky: [Otazka] = [] {
+    var nacteno = false
+    var zkuseno = false
+    var otazky: [Otazka] = [] {
         didSet {
             if odlozene?.isEmpty == false, oldValue.map(\.id) != otazky.map(\.id) { zamkniOdlozene() }
             guard !oldValue.isEmpty, !otazky.isEmpty, !otazky.map(\.id).starts(with: oldValue.map(\.id)) else { return }
@@ -28,16 +33,16 @@ final class Velin: ObservableObject {
             }
         }
     }
-    @Published private(set) var otazkySePosunuly = false
-    private var uklidZamku: Task<Void, Never>?
-    var koncepty: [String: String] = [:]
-    var novyKoncept: (text: String, agent: String, klic: String)?
-    @Published private(set) var zavriListy = 0
-    @Published var agenti: [Agent] = []
-    @Published var ukoly: [Ukol] = [] {
+    private(set) var otazkySePosunuly = false
+    @ObservationIgnored private var uklidZamku: Task<Void, Never>?
+    @ObservationIgnored var koncepty: [String: String] = [:]
+    @ObservationIgnored var novyKoncept: (text: String, agent: String, klic: String)?
+    private(set) var zavriListy = 0
+    var agenti: [Agent] = []
+    var ukoly: [Ukol] = [] {
         didSet { if odlozene?.isEmpty == false, oldValue.map(\.id) != ukoly.map(\.id) { zamkniOdlozene() } }
     }
-    @Published var odlozene: [Ukol]? {
+    var odlozene: [Ukol]? {
         didSet {
             if let s = oldValue, let n = odlozene, !s.isEmpty, !n.isEmpty, !n.map(\.id).starts(with: s.map(\.id)) { zamkniOdlozene() }
         }
@@ -49,15 +54,15 @@ final class Velin: ObservableObject {
             self?.odlozeneSePosunuly = false
         }
     }
-    @Published private(set) var odlozeneSePosunuly = false
-    private var uklidOdlozenych: Task<Void, Never>?
-    @Published private var prubehyVse: [String: [Prubeh]] = [:]
-    @Published private var selhani = 2
+    private(set) var odlozeneSePosunuly = false
+    @ObservationIgnored private var uklidOdlozenych: Task<Void, Never>?
+    private var prubehyVse: [String: [Prubeh]] = [:]
+    private var selhani = 2
     func prubehy(_ kontext: String) -> [Prubeh] {
         guard selhani < 2, !pcSpi else { return [] }
         return prubehyVse[kontext.hasPrefix("agent:") ? String(kontext.dropFirst(6)).lowercased() : kontext] ?? []
     }
-    @Published var pokyny: [Pokyn]? {
+    var pokyny: [Pokyn]? {
         didSet {
             guard let s = oldValue, let n = pokyny, !s.isEmpty, !n.isEmpty, s.map({ "\($0.id)\($0.vyrizeny)" }) != n.map({ "\($0.id)\($0.vyrizeny)" }) else { return }
             pokynySePosunuly = true; uklidPokynu?.cancel()
@@ -67,63 +72,63 @@ final class Velin: ObservableObject {
             }
         }
     }
-    @Published private var poslaneOdpovedi: [OdpovedPokynu] = [] { didSet { if poslaneOdpovedi != oldValue, let d = try? JSONEncoder().encode(poslaneOdpovedi) { Uloziste.uloz("pokyny-odpovedi", d) } } }
-    @Published private(set) var pokynySePosunuly = false
-    private var uklidPokynu: Task<Void, Never>?
-    @Published var psatelni: Set<String> = []
-    @Published var umi: Set<String> = []
-    @Published var jarvisStav = ""
-    @Published var jarvisPracuje = false
-    @Published var zastaveno = false
-    @Published var zastavenoOd: Date?
-    @Published var vystupyZmena = 0
-    @Published var nejiste: [Int: String] = [:]
-    @Published var vyrizeno: [Int: String] = [:]
-    @Published var faceIdZmena = false
+    private var poslaneOdpovedi: [OdpovedPokynu] = [] { didSet { if poslaneOdpovedi != oldValue, let d = try? JSONEncoder().encode(poslaneOdpovedi) { Uloziste.uloz("pokyny-odpovedi", d) } } }
+    private(set) var pokynySePosunuly = false
+    @ObservationIgnored private var uklidPokynu: Task<Void, Never>?
+    var psatelni: Set<String> = []
+    var umi: Set<String> = []
+    var jarvisStav = ""
+    var jarvisPracuje = false
+    var zastaveno = false
+    var zastavenoOd: Date?
+    var vystupyZmena = 0
+    var nejiste: [Int: String] = [:]
+    var vyrizeno: [Int: String] = [:]
+    var faceIdZmena = false
     private(set) var galerieUlozena = false
-    @Published var vOkne = 0 {
+    var vOkne = 0 {
         didSet { if odlozene?.isEmpty == false, (oldValue > 0) != (vOkne > 0) { zamkniOdlozene() } }
     }
-    @Published var vyuziti: [Vyuziti] = []
-    private var pustene: [Int: (ukol: Ukol, kdy: Date)] = [:]
-    @Published var vOkneZname = false
-    @Published var smiKredity = false
-    @Published var cekamNaPotvrzeni = false
-    @Published var telefony: [Telefon] = []
-    @Published var obnova: Obnova?
-    @Published var umiTelefony = false
+    var vyuziti: [Vyuziti] = []
+    @ObservationIgnored private var pustene: [Int: (ukol: Ukol, kdy: Date)] = [:]
+    var vOkneZname = false
+    var smiKredity = false
+    var cekamNaPotvrzeni = false
+    var telefony: [Telefon] = []
+    var obnova: Obnova?
+    var umiTelefony = false
     var cekajiciTelefony: [Telefon] { smiKredity ? telefony.filter { $0.ceka && $0.kPodpisu != nil } : [] }
-    @Published var duvodOdhlaseni: String?
-    @Published var prehledKdy: Date?
-    @Published var pcSpi = false
-    @Published var chybaServeru: String?
-    var idZprav: [String: String] = [:]
-    @Published private(set) var posilaSe: String?
-    @Published var oblasti = Zdroj<[Oblast]>()
-    @Published var pracovnici = Zdroj<[Pracovnik]>()
-    @Published private var kalendare: [String: Zdroj<ObsahKalendare>] = [:]
+    var duvodOdhlaseni: String?
+    var prehledKdy: Date?
+    var pcSpi = false
+    var chybaServeru: String?
+    @ObservationIgnored var idZprav: [String: String] = [:]
+    private(set) var posilaSe: String?
+    var oblasti = Zdroj<[Oblast]>()
+    var pracovnici = Zdroj<[Pracovnik]>()
+    private var kalendare: [String: Zdroj<ObsahKalendare>] = [:]
     subscript(kalendar m: String) -> Zdroj<ObsahKalendare> { get { kalendare[m] ?? Zdroj() } set { kalendare[m] = newValue } }
-    @Published var emaily = Zdroj<[CekajiciEmail]>()
-    @Published var treninky = Zdroj<[Trenink]>()
-    @Published private(set) var kalendarHokejeNejde = false
-    @Published var cviceni = Zdroj<[Cviceni]>()
-    var pripravHned = false
-    @Published private(set) var konceptyTreninku: [String: KonceptTreninku] = [:]
-    @Published var souhrny: [String: Zdroj<SouhrnDne>] = [:]
-    @Published var souhrnKdy: String?
+    var emaily = Zdroj<[CekajiciEmail]>()
+    var treninky = Zdroj<[Trenink]>()
+    private(set) var kalendarHokejeNejde = false
+    var cviceni = Zdroj<[Cviceni]>()
+    @ObservationIgnored var pripravHned = false
+    private(set) var konceptyTreninku: [String: KonceptTreninku] = [:]
+    var souhrny: [String: Zdroj<SouhrnDne>] = [:]
+    var souhrnKdy: String?
     private(set) var podepisuje = false
-    @Published var vysledky = Zdroj<VysledkyVidei>()
-    @Published var strankyUgc = Zdroj<[StrankaUgc]>()
-    @Published var krokyAgentu = Zdroj<[String: PohybAgenta]>()
+    var vysledky = Zdroj<VysledkyVidei>()
+    var strankyUgc = Zdroj<[StrankaUgc]>()
+    var krokyAgentu = Zdroj<[String: PohybAgenta]>()
     subscript(souhrn k: String) -> Zdroj<SouhrnDne> { get { souhrny[k] ?? Zdroj() } set { souhrny[k] = newValue } }
-    @Published var rutiny = Zdroj<[Rutina]>()
-    @Published var ucty = Zdroj<[Ucet]>()
-    @Published var penize = Zdroj<Penize>()
-    @Published var push = Zdroj<NastaveniPush>()
-    @Published var zalozka: Zalozka = .dnes
-    @Published var prihlasit = false
-    @Published var predvyplneno: (adresa: String, kod: String)?
-    @Published var hlaska: String? {
+    var rutiny = Zdroj<[Rutina]>()
+    var ucty = Zdroj<[Ucet]>()
+    var penize = Zdroj<Penize>()
+    var push = Zdroj<NastaveniPush>()
+    var zalozka: Zalozka = .dnes
+    var prihlasit = false
+    var predvyplneno: (adresa: String, kod: String)?
+    var hlaska: String? {
         didSet {
             uklidHlasky?.cancel(); uklidHlasky = nil
             guard hlaska != nil else { return }
@@ -134,23 +139,29 @@ final class Velin: ObservableObject {
             }
         }
     }
-    private var uklidHlasky: Task<Void, Never>?
-    @Published var cil: Odkaz?
-    @Published var hlasOtevren = false
-    @Published var hokejOtevren = false
+    @ObservationIgnored private var uklidHlasky: Task<Void, Never>?
+    var cil: Odkaz?
+    var hlasOtevren = false
+    var hokejOtevren = false
     func otevriHokej() -> Bool { guard umi.contains("hokej") || treninky.data != nil else { return false }; hokejOtevren = true; return true }
-    @Published var fronta: [KOdeslani] = [] { didSet { if fronta != oldValue { ulozFrontu() } } }
+    var fronta: [KOdeslani] = [] { didSet { if fronta != oldValue { ulozFrontu() } } }
 
     private(set) var spojeni: Spojeni?
-    private(set) var generace = 0
-    private var chaty: [String: Chat] = [:]
-    private var odesilani: Task<Void, Never>?
-    private var beh: Task<Void, Never>?
-    let ted: () -> Date
+    @ObservationIgnored private(set) var generace = 0
+    @ObservationIgnored private var chaty: [String: Chat] = [:]
+    @ObservationIgnored private var odesilani: Task<Void, Never>?
+    @ObservationIgnored private var beh: Task<Void, Never>?
+    @ObservationIgnored private let hodiny: () -> Date
+    private var tik = 0
+    @ObservationIgnored private var tikKdy = Date.distantPast
+    func ted() -> Date { _ = tik; return hodiny() }
+    private func tikni() { if abs(tikKdy.timeIntervalSinceNow) >= 14 { tikKdy = Date(); tik += 1 } }
+    private func zmen<T: Equatable>(_ kam: ReferenceWritableKeyPath<Velin, T>, _ n: T) { if self[keyPath: kam] != n { self[keyPath: kam] = n } }
+    private func zmen<T: Equatable>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, zdroj n: Zdroj<T>) { let s = self[keyPath: kam]; if !n.stejnyJako(s) { self[keyPath: kam] = n } }
 
     init(spojeni: Spojeni?, ted: @escaping () -> Date = { Date() }) {
         self.spojeni = spojeni
-        self.ted = ted
+        hodiny = ted
         prihlasit = spojeni == nil
         nactiFrontu()
         kadr.pripoj(self)
@@ -169,7 +180,7 @@ final class Velin: ObservableObject {
         guard smiKredity else { return nil }
         return otazky.first { o in o.cekaNaTelefon != nil && o.jdeVyridit(ted()) && odlozenaPotvrzeni[o.id] != o.cekaNaTelefon }
     }
-    @Published var odlozenaPotvrzeni: [Int: Date] = [:]
+    var odlozenaPotvrzeni: [Int: Date] = [:]
     func stav(_ d: Domena) -> StavKarty { if zdravi.data?.nehlidane?.contains(d.nazev) == true { return .nevim }; let s = d.skutecny(ted()); return !spojeno && s == .ok ? .nevim : s }
     var ulozeno: Bool { !spojeno && nacteno }
 
@@ -198,13 +209,13 @@ final class Velin: ObservableObject {
         if case Chyba.odhlaseno? = e as? Chyba { odhlas(volat: false); duvodOdhlaseni = Chyba.odhlaseno.errorDescription! + (fronta.isEmpty ? "" : " Neodeslané zprávy zůstaly v telefonu a odejdou potom.") }
     }
 
-    private func napln<T>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ cesta: String, klic: String? = nil, _ cti: (J) -> T) async {
+    private func napln<T: Equatable>(_ kam: ReferenceWritableKeyPath<Velin, Zdroj<T>>, _ cesta: String, klic: String? = nil, _ cti: (J) -> T) async {
         do {
             let j = try await nacti(cesta, klic: klic)
-            self[keyPath: kam] = Zdroj(data: cti(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false)
+            zmen(kam, zdroj: Zdroj(data: cti(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false))
         } catch is CancellationError { return }
-        catch Chyba.neumi { self[keyPath: kam] = Zdroj(neumi: true) }
-        catch { self[keyPath: kam].chyba = error.localizedDescription }
+        catch Chyba.neumi { zmen(kam, zdroj: Zdroj(neumi: true)) }
+        catch { let c = error.localizedDescription; if self[keyPath: kam].chyba != c { self[keyPath: kam].chyba = c } }
     }
 
     var umiKroky: Bool { umi.contains("agenti-kroky") }
@@ -212,9 +223,9 @@ final class Velin: ObservableObject {
         guard umiKroky else { return }
         do {
             let j = try await nacti("api/agenti/kroky", uloz: false)
-            krokyAgentu = Zdroj(data: PohybAgenta.vsichni(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false)
+            zmen(\.krokyAgentu, zdroj: Zdroj(data: PohybAgenta.vsichni(j), kdy: j.cas("data_z") ?? ted(), pcSpi: j.b("pc_spi") ?? false))
         } catch is CancellationError { return }
-        catch { krokyAgentu.chyba = error.localizedDescription }
+        catch { let c = error.localizedDescription; if krokyAgentu.chyba != c { krokyAgentu.chyba = c } }
     }
     func sledujKroky() async {
         while !Task.isCancelled {
@@ -229,56 +240,58 @@ final class Velin: ObservableObject {
     var agentiZive: Bool { spojeno && !staryPrehled && !pcSpi }
 
     func obnovPrehled() async {
+        defer { tikni() }
         do {
             let j = try await nacti("api/prehled")
-            prevezmi(j); prehledKdy = j.cas("data_z") ?? ted(); chybaServeru = nil; spojeno = true; nacteno = true; umiZive = true; zkuseno = true; selhani = 0
+            prevezmi(j); let k = j.cas("data_z") ?? ted(); if !Cas.blizko(k, prehledKdy) { prehledKdy = k }
+            zmen(\.chybaServeru, nil); zmen(\.spojeno, true); zmen(\.nacteno, true); umiZive = true; zmen(\.zkuseno, true); zmen(\.selhani, 0)
         } catch is CancellationError { return }
         catch {
-            spojeno = false; zkuseno = true; selhani += 1
-            switch error as? Chyba { case .sit?, .neodeslo?, .odhlaseno?, nil: chybaServeru = nil; default: chybaServeru = error.localizedDescription }
+            zmen(\.spojeno, false); zmen(\.zkuseno, true); selhani += 1
+            switch error as? Chyba { case .sit?, .neodeslo?, .odhlaseno?, nil: zmen(\.chybaServeru, nil); default: zmen(\.chybaServeru, error.localizedDescription) }
             return
         }
-        await napln(\.zdravi, "api/velin/zdravi", Zdravi.init)
+        await napln(\.zdravi, "api/velin/zdravi") { [zdravi] in Zdravi($0).klidne(zdravi.data) }
         if oblastiKdy.map({ ted().timeIntervalSince($0) > 60 }) ?? true { oblastiKdy = ted(); await obnovOblasti() }
         if dilyDnes.contains(where: { $0.id == "domena:lide" || $0.druh == "clovek" }), pracovniciZkus.map({ ted().timeIntervalSince($0) > 300 }) ?? true { pracovniciZkus = ted(); await obnovPracovniky() }
         Widgety.obnov(self)
         if Uloziste.zapnuto { await ZivyPrubeh.obnov(spojeni, umi: umi.contains("zive")) }
     }
-    private var pracovniciZkus: Date?
+    @ObservationIgnored private var pracovniciZkus: Date?
     func dnes(_ p: Pracovnik) -> Int? { Pracovnik.platiDnes(pracovnici.kdy, chyba: pracovnici.chyba != nil || pracovnici.pcSpi, ted: ted()) ? p.dnes : nil }
-    private var oblastiKdy: Date?
+    @ObservationIgnored private var oblastiKdy: Date?
     private func prevezmi(_ j: J) {
-        pcSpi = j.b("pc_spi") ?? false
-        otazky = j.pole("otazky").compactMap(Otazka.init)
-        nejiste = nejiste.filter { n in otazky.contains { $0.id == n.key } }
-        agenti = j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) }
-        psatelni = Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") })
+        zmen(\.pcSpi, j.b("pc_spi") ?? false)
+        zmen(\.otazky, j.pole("otazky").compactMap(Otazka.init))
+        zmen(\.nejiste, nejiste.filter { n in otazky.contains { $0.id == n.key } })
+        zmen(\.agenti, j.pole("agenti").compactMap(Agent.init).sorted { ($0.poradi, $0.jmeno) < ($1.poradi, $1.jmeno) })
+        zmen(\.psatelni, Set(j.pole("agenti").filter { $0.b("psat") ?? false }.compactMap { $0.s("jmeno") }))
         var u = j.pole("ukoly").compactMap(Ukol.init), o = j.ma("odlozene") ? j.pole("odlozene").compactMap(Ukol.init) : nil
         pustene = pustene.filter { ted().timeIntervalSince($0.value.kdy) < 10 }
         for (i, p) in pustene where o?.contains(where: { $0.id == i }) == true {
             o?.removeAll { $0.id == i }
             if !u.contains(where: { $0.id == i }) { u.append(p.ukol) }
         }
-        ukoly = u
+        zmen(\.ukoly, u)
         if o != odlozene { odlozene = o }
         prevezmiPokyny(j)
-        vyuziti = j.pole("ucty").compactMap(Vyuziti.init)
-        prubehyVse = Dictionary(j.o("prubehy").d.keys.map { ($0.lowercased(), j.o("prubehy").pole($0).compactMap(Prubeh.init)) }, uniquingKeysWith: { a, _ in a })
-        umi = Set(j.texty("umi"))
-        jarvisStav = j.o("jarvis").s("stav") ?? ""
-        jarvisPracuje = j.o("jarvis").b("pracuje") ?? false
-        zastaveno = j.b("zastaveno") ?? false; zastavenoOd = zastaveno ? j.cas("zastaveno_od") : nil
-        vOkne = j.i("v_okne") ?? 0; vOkneZname = j.ma("v_okne")
-        smiKredity = j.o("zarizeni").b("schvaluje_kredity") ?? false; faceIdZmena = smiKredity && KlicSchvaleni.zmeneno
-        cekamNaPotvrzeni = !smiKredity && (j.o("zarizeni").b("ceka_na_potvrzeni") ?? false)
-        umiTelefony = j.ma("telefony")
+        zmen(\.vyuziti, j.pole("ucty").compactMap(Vyuziti.init))
+        zmen(\.prubehyVse, Dictionary(j.o("prubehy").d.keys.map { ($0.lowercased(), j.o("prubehy").pole($0).compactMap(Prubeh.init)) }, uniquingKeysWith: { a, _ in a }))
+        zmen(\.umi, Set(j.texty("umi")))
+        zmen(\.jarvisStav, j.o("jarvis").s("stav") ?? "")
+        zmen(\.jarvisPracuje, j.o("jarvis").b("pracuje") ?? false)
+        zmen(\.zastaveno, j.b("zastaveno") ?? false); zmen(\.zastavenoOd, zastaveno ? j.cas("zastaveno_od") : nil)
+        zmen(\.vOkne, j.i("v_okne") ?? 0); zmen(\.vOkneZname, j.ma("v_okne"))
+        zmen(\.smiKredity, j.o("zarizeni").b("schvaluje_kredity") ?? false); zmen(\.faceIdZmena, smiKredity && KlicSchvaleni.zmeneno)
+        zmen(\.cekamNaPotvrzeni, !smiKredity && (j.o("zarizeni").b("ceka_na_potvrzeni") ?? false))
+        zmen(\.umiTelefony, j.ma("telefony"))
         let tel = j.pole("telefony").compactMap(Telefon.init); if tel != telefony { telefony = tel }
         let ob = j.ma("obnova") ? Obnova(j.o("obnova")) : nil; if ob != obnova { obnova = ob }
     }
     private func prevezmiPokyny(_ j: J) {
         let n = j.ma("pokyny") ? j.pole("pokyny").compactMap(Pokyn.init) : nil
         if n != pokyny { pokyny = n }
-        if let n { poslaneOdpovedi = OdpovedPokynu.uklid(poslaneOdpovedi, n) }
+        if let n { zmen(\.poslaneOdpovedi, OdpovedPokynu.uklid(poslaneOdpovedi, n)) }
     }
     func odpovezPokyn(_ p: Pokyn, _ text: String, hotovo: Bool) -> Bool {
         guard let z = KOdeslani.naPokyn(p, text, hotovo: hotovo, klic: UUID().uuidString.lowercased(), cas: ted()) else {
@@ -305,8 +318,8 @@ final class Velin: ObservableObject {
         await napln(\.[kalendar: m], "api/velin/kalendar?od=\(t(dny[0]))&do=\(t(dny[dny.count - 1]))", klic: klic, ObsahKalendare.init)
         if self[kalendar: m].chyba == nil { zapisy.removeAll { hotove.contains($0.klic) } }
     }
-    @Published var dnes = UlozeneDnes() { didSet { if dnes != oldValue, let d = try? JSONEncoder().encode(dnes) { Uloziste.uloz("dnes", d) } } }
-    private var dnesSrovnano = false
+    var dnes = UlozeneDnes() { didSet { if dnes != oldValue, let d = try? JSONEncoder().encode(dnes) { Uloziste.uloz("dnes", d) } } }
+    @ObservationIgnored private var dnesSrovnano = false
     func ulozDnes(_ r: Rozlozeni?) {
         guard r != dnes.rozlozeni else { return }
         if !stareDnes, Uloziste.nacti("dnes-ikony") == nil { odlozDnes("dnes-ikony") }
@@ -322,11 +335,12 @@ final class Velin: ObservableObject {
         stareDnes = stare
         if let d { ulozDnes(d.rozlozeni) }
     }
-    @Published var plocha: Plocha? { didSet { if plocha != oldValue, let d = try? JSONEncoder().encode(plocha) { Uloziste.uloz("plocha", d) } } }
-    @Published var bezPlochy = UserDefaults.standard.bool(forKey: "bezPlochy") { didSet { UserDefaults.standard.set(bezPlochy, forKey: "bezPlochy") } }
-    @Published var domuNahoru = 0
-    @Published var plochaNaPosledni = 0
-    var plochaNaKonci = false, plochaZaneprazdnena = false
+    var plocha: Plocha? { didSet { if plocha != oldValue, let d = try? JSONEncoder().encode(plocha) { Uloziste.uloz("plocha", d) } } }
+    var bezPlochy = UserDefaults.standard.bool(forKey: "bezPlochy") { didSet { UserDefaults.standard.set(bezPlochy, forKey: "bezPlochy") } }
+    var domuNahoru = 0
+    var plochaNaPosledni = 0
+    @ObservationIgnored var plochaNaKonci = false
+    @ObservationIgnored var plochaZaneprazdnena = false
     func nactiPlochu() { if let u = Uloziste.nacti("plocha"), let p = try? JSONDecoder().decode(Plocha?.self, from: u.data) { plocha = p } }
     var plochaDomu: Plocha { (plocha ?? vychoziPlocha).sNovymi(naPlochu, hlavni: Soukrome.hlavni) }
     private var vychoziPlocha: Plocha {
@@ -335,7 +349,7 @@ final class Velin: ObservableObject {
     func naDomu(_ id: String) -> Bool { bezPlochy ? dilyDnes.contains { $0.id == id } : plochaDomu.ids.contains(id) }
     var naPlochu: [String] { domeny + (umi.contains("ugc-stranky") || strankyUgc.data != nil ? ["@ugc"] : []) + (agenti.isEmpty ? [] : ["@agenti"]) }
     var domeny: [String] { zdravi.data?.domeny.map(\.id) ?? [] }
-    @Published var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
+    var stareDnes = UserDefaults.standard.bool(forKey: "stareDnes") { didSet { UserDefaults.standard.set(stareDnes, forKey: "stareDnes") } }
     var dilyDnes: [Dil] { stareDnes ? Rozlozeni.kUkazani(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy) : Rozlozeni.domu(dnes.rozlozeni, domeny: domeny, problemy: souhrn.problemy, hlavni: Soukrome.hlavni) }
     func pridejNaDnes(_ id: String, _ v: Velikost = .mala) {
         if !bezPlochy { var p = plochaDomu; p.zname = Array(Set(p.zname + naPlochu)).sorted(); plocha = p.pridano(NaPlose(id: id), strana: 0, radku: 6); return }
@@ -360,27 +374,27 @@ final class Velin: ObservableObject {
         }
         dnesSrovnano = true
     }
-    @Published var rozhodnuti: [Rozhodnuti] = [] { didSet { if rozhodnuti != oldValue, let d = try? JSONEncoder().encode(rozhodnuti) { Uloziste.uloz("rozhodnuti", d) } } }
-    @Published var poznamky: [String: [PoznamkaVidea]] = [:] { didSet { if poznamky != oldValue, let d = try? JSONEncoder().encode(poznamky) { Uloziste.uloz("poznamky", d) } } }
-    @Published var pozdeji: [Int] = []
-    @Published var hlasHned = false
-    @Published var tmavaLista = false
-    @Published var oblohaListy: Color?
-    @Published var obrazVidea: UIImage?
-    @Published var bezListy = false
-    @Published var vicNahoru = 0
-    @Published var potvrzeno = 0
-    @Published var poslednich = Zdroj<[Vystup]>()
+    var rozhodnuti: [Rozhodnuti] = [] { didSet { if rozhodnuti != oldValue, let d = try? JSONEncoder().encode(rozhodnuti) { Uloziste.uloz("rozhodnuti", d) } } }
+    var poznamky: [String: [PoznamkaVidea]] = [:] { didSet { if poznamky != oldValue, let d = try? JSONEncoder().encode(poznamky) { Uloziste.uloz("poznamky", d) } } }
+    var pozdeji: [Int] = []
+    var hlasHned = false
+    var tmavaLista = false
+    var oblohaListy: Color?
+    var obrazVidea: UIImage?
+    var bezListy = false
+    var vicNahoru = 0
+    var potvrzeno = 0
+    var poslednich = Zdroj<[Vystup]>()
     var posledniVidea: [Vystup] { Array((poslednich.data ?? []).prefix(3)) }
-    private var odesilaRozhodnuti = false
+    @ObservationIgnored private var odesilaRozhodnuti = false
     var keSchvaleni: [Otazka] { Zasobnik.poradi(otazky, rozhodnuto: Set(rozhodnuti.map(\.otazka)), pozdeji: pozdeji) }
-    var jdouVratit: [Rozhodnuti] { rozhodnuti.filter { $0.odejde > Date() } }
+    var jdouVratit: [Rozhodnuti] { _ = tik; return rozhodnuti.filter { $0.odejde > Date() } }
     var umiSchvalovani: Bool { umi.contains("schvalovani_videi") }
-    @Published var zadosti: [ZadostPredani] = [] { didSet { if zadosti != oldValue, let d = try? JSONEncoder().encode(zadosti) { Uloziste.uloz("zadosti", d) } } }
-    @Published private(set) var predano: [String: ZadostPredani] = [:]
-    @Published var prepisuji: Set<String> = []
-    @Published private var procCeka: String?
-    private var umiZive = false
+    var zadosti: [ZadostPredani] = [] { didSet { if zadosti != oldValue, let d = try? JSONEncoder().encode(zadosti) { Uloziste.uloz("zadosti", d) } } }
+    private(set) var predano: [String: ZadostPredani] = [:]
+    var prepisuji: Set<String> = []
+    private var procCeka: String?
+    @ObservationIgnored private var umiZive = false
     var cekajiRozhodnuti: String? {
         let n = rozhodnuti.filter { $0.odejde <= Date() }.count + zadosti.filter { $0.chyba == nil }.count
         return Cekani.veta(n, proc: procCeka ?? (zkuseno && !spojeno ? "bez spojení" : nil))
@@ -392,7 +406,7 @@ final class Velin: ObservableObject {
         nejiste[r.otazka] = nil
         rozhodnuti.append(r)
         if !r.schvaleno { let jde = Set(r.poznamky.map(\.id)), z = (poznamky[r.vystup] ?? []).filter { !jde.contains($0.id) }; poznamky[r.vystup] = z.isEmpty ? nil : z }
-        Task { try? await Task.sleep(for: .seconds(Rozhodnuti.vraceni + 0.1)); objectWillChange.send(); await odesliRozhodnuti() }
+        Task { try? await Task.sleep(for: .seconds(Rozhodnuti.vraceni + 0.1)); tik += 1; await odesliRozhodnuti() }
         return true
     }
     func vrat(_ r: Rozhodnuti) {
@@ -487,9 +501,9 @@ final class Velin: ObservableObject {
         return (try? await posli("POST", "api/prepis", ["priloha": id]))?.s("text")
     }
 
-    @Published var zapisy: [ZapisKalendare] = [] { didSet { if zapisy != oldValue, let d = try? JSONEncoder().encode(zapisy) { Uloziste.uloz("kalendar-zapisy", d) } } }
+    var zapisy: [ZapisKalendare] = [] { didSet { if zapisy != oldValue, let d = try? JSONEncoder().encode(zapisy) { Uloziste.uloz("kalendar-zapisy", d) } } }
     var jdeZapsatKalendar: Bool { umi.contains("kalendar_zapis") }
-    private var zapisuje = false
+    @ObservationIgnored private var zapisuje = false
     func zapis(_ z: ZapisKalendare, misto stary: String? = nil) {
         if let s = stary { guard zapisy.first(where: { $0.klic == s })?.jdePrepsat == true else { hlaska = "Mezitím odešlo. Podívej se na událost znovu."; return }; zapisy.removeAll { $0.klic == s } }
         zapisy.append(z)
@@ -559,7 +573,7 @@ final class Velin: ObservableObject {
             return j.pole("treninky").compactMap(Trenink.init)
         }
     }
-    @Published private(set) var naLede: PrubehTreninku?
+    private(set) var naLede: PrubehTreninku?
     func ulozPrubeh(_ p: PrubehTreninku?) { guard spojeni != nil, naLede != p else { return }; naLede = p; if let d = try? JSONEncoder().encode(p) { Uloziste.uloz("hokej-na-lede", d) } }
     func stahniSchemata(_ p: PlanTreninku) async {
         for c in Set(p.radky.compactMap { Cviceni.proRadek($0, cviceni.data ?? [])?.id }) where cviceni.data?.first(where: { $0.id == c })?.nahled == true && Uloziste.nacti("hokej-nahled-" + c) == nil {
@@ -662,7 +676,7 @@ final class Velin: ObservableObject {
             }
         }
     }
-    @Published private(set) var postaveno = 0
+    private(set) var postaveno = 0
     func nactiZnovu() { beh?.cancel(); beh = nil; postaveno += 1; spust() }
     var posledniStav: String? {
         guard nacteno, let k = prehledKdy else { return nil }
@@ -684,7 +698,7 @@ final class Velin: ObservableObject {
             pauza = min(pauza * 2, 30)
         }
     }
-    private var ceka: Set<String> = []
+    @ObservationIgnored private var ceka: Set<String> = []
     private func brzy(_ co: String, za: Double = 0.4, _ prace: @escaping @MainActor () async -> Void) {
         guard ceka.insert(co).inserted else { return }
         Task { try? await Task.sleep(nanoseconds: UInt64(za * 1e9)); ceka.remove(co); await prace() }
@@ -1045,7 +1059,7 @@ final class Velin: ObservableObject {
         poslednich = Zdroj(); treninky = Zdroj(); cviceni = Zdroj(); konceptyTreninku = [:]; naLede = nil; penize = Zdroj(); zavriListy += 1; zalozka = .dnes; rozhodnuti = []; poznamky = [:]; zadosti = []; predano = [:]; prepisuji = []; procCeka = nil; umiZive = false; dnes = UlozeneDnes(); plocha = nil; dnesSrovnano = false; pozdeji = []; hlasHned = false; cil = nil; hlasOtevren = false; hokejOtevren = false; koncepty = [:]; novyKoncept = nil
     }
 
-    private var mluvitOd = Date.distantPast
+    @ObservationIgnored private var mluvitOd = Date.distantPast
     var smiPoslouchatHned: Bool { hlasHned && Date().timeIntervalSince(mluvitOd) < 30 }
     func mluv() {
         guard spojeni != nil else { hlaska = "Nejdřív se přihlas."; return }

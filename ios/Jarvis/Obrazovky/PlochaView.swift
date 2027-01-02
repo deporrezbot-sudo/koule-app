@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PlochaView: View {
     let otevri: (String) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.accessibilityReduceMotion) private var bezPohybu
     @Environment(\.scenePhase) private var faze
     @State private var prace: Plocha?
@@ -80,7 +80,7 @@ struct PlochaView: View {
             ListMimo(otevreno: $knihovna) {
                 Knihovna(uz: naPlose, v: v, pridej: { pridej($0, miry) }, vychozi: vychozi, zavri: { knihovna = false })
                     .overlay { Color.clear.allowsHitTesting(false).zakryt(list: true) }
-                    .environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent)
+                    .environment(\.locale, Locale(identifier: "cs_CZ")).environment(v).tint(Barva.akcent)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -345,7 +345,7 @@ private struct Chveni: ViewModifier {
 private struct SlozkaPlochy: View {
     let x: NaPlose, ikona: CGFloat, uprava: Bool
     let zacni: () -> Void, zavri: () -> Void, otevri: (String) -> Void, prejmenuj: (String) -> Void, serad: ([String]) -> Void, ven: (String) -> Void, odeber: (String) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.accessibilityReduceMotion) private var bezPohybu
     @State private var nazev = ""
     @State private var poradi: [String]?

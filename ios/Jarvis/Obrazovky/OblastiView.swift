@@ -19,7 +19,7 @@ extension View {
 }
 
 struct OblastiView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var vystup: Vystup?
     var body: some View {
         Group {
@@ -64,7 +64,7 @@ struct OblastiView: View {
 }
 
 private struct DnesniUkazky: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var u: [Vystup] = []
     @State private var kdy: Date?
     @State private var cerstve = false
@@ -90,7 +90,7 @@ private struct DnesniUkazky: View {
 
 struct OblastView: View {
     let id: String
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @AppStorage private var galerie: Bool
     init(id: String) { self.id = id; _galerie = AppStorage(wrappedValue: false, "galerie:" + id) }
     var body: some View {
@@ -119,7 +119,7 @@ struct Galerie: View {
     var vnorena = false
     var jen: String? = nil
     @State private var agent = ""
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var z = Zdroj<[Vystup]>()
     @State private var dal = false
     @State private var cte = false
@@ -171,7 +171,7 @@ struct Galerie: View {
 
 struct DlazdiceVystupu: View {
     let v: Vystup
-    @EnvironmentObject var velin: Velin
+    @Environment(Velin.self) var velin
     @State private var nahled: UIImage?
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -198,7 +198,7 @@ struct DlazdiceVystupu: View {
 
 struct Prohlizec: View {
     let vystup: Vystup
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var soubor: URL?
     @State private var obrazek: UIImage?

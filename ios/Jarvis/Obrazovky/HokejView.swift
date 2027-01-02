@@ -2,7 +2,7 @@ import SwiftUI
 
 struct HokejView: View {
     let d: Domena?
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var otevreny: Otevreny?
     @State private var led: Otevreny?
     struct Otevreny: Identifiable { let t: Trenink, plan: PlanTreninku?; var id: String { t.id } }
@@ -112,7 +112,7 @@ struct PripravaTreninku: View {
     let t: Trenink
     var zacni: PlanTreninku?
     var zVety = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @Environment(\.dynamicTypeSize) private var pismo
     @State private var plan = PlanTreninku()
@@ -296,7 +296,7 @@ private struct NavrhTreninku: View {
     let t: Trenink, rozdelany: PlanTreninku?
     @Binding var text: String
     let hotovo: (PlanTreninku) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var vyjit = true
     @State private var chyba: String?
@@ -345,7 +345,7 @@ private struct NavrhTreninku: View {
 
 private struct VyberCviceni: View {
     let cast: CastTreninku, vyber: (Cviceni) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var dotaz = ""
     private var nalezena: [Cviceni] { Cviceni.hledej(v.cviceni.data ?? [], dotaz) }
@@ -383,7 +383,7 @@ struct SchemaCviceni: View {
 }
 private struct ObrazCviceni: View {
     let c: Cviceni
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var obraz: UIImage?
     var body: some View {
         Group {

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct KadrView: View {
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var skupina: Skupina?
     @State private var post: Post?
     @State private var hledat = ""
@@ -111,7 +111,7 @@ struct RadekHrace: View {
 struct KartaHraceView: View {
     let id: String
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var uprava = false
     var body: some View {
         ScrollView {

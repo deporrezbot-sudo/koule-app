@@ -7,7 +7,7 @@ struct HokejApp: View {
         var nazev: String { switch self { case .dnes: return "Dnes"; case .trenink: return "Trénink"; case .kadr: return "Kádr"; case .dresy: return "Dresy"; case .testy: return "Testy" } }
         var znak: String { switch self { case .dnes: return "figure.hockey"; case .trenink: return "list.clipboard"; case .kadr: return "person.3"; case .dresy: return "tshirt"; case .testy: return "stopwatch" } }
     }
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     private var kadr: KadrStav { v.kadr }
     @AppStorage("hokejZalozka") private var ulozena = Zalozka.dnes.rawValue

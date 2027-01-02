@@ -2,7 +2,7 @@ import SwiftUI
 import VisionKit
 
 struct PrihlaseniView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var adresa = ""
     @State private var kod = ""
     @State private var chyba = ""

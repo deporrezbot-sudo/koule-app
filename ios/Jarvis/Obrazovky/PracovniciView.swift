@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SeznamPracovniku: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         VStack(spacing: 12) {
             if v.pracovnici.neumi { Karta { Text("Výkon pracovníků server zatím neumí.").font(.subheadline).foregroundStyle(Barva.slabsi) } }

@@ -130,7 +130,7 @@ final class Poslech: ObservableObject {
 }
 struct ZiveM: View {
     let velikost: CGFloat
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @ObservedObject private var poslech = Poslech.spolecny
     var body: some View { Emko(velikost: velikost, pohyb: poslech.jede ? .vlni : v.stavM, sila: poslech.sila, zari: true) }
 }

@@ -5,7 +5,7 @@ struct DlazdiceDomu: View {
     var otevri: () -> Void = {}
     var smi: () -> Bool = { true }
     var upravuje = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
 
     static func sirka(_ d: Dil) -> Velikost { d.velikost == .velka ? .velka : .mala }

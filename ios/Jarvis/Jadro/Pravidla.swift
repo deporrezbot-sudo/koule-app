@@ -1,6 +1,7 @@
 import Foundation
 
 enum Cas {
+    static func blizko(_ a: Date?, _ b: Date?) -> Bool { a == b || a.flatMap { x in b.map { abs(x.timeIntervalSince($0)) < 20 } } ?? false }
     static func denDatum(_ d: Date) -> String {
         let c = kalendar.dateComponents([.weekday, .day, .month], from: d)
         let dny = ["Neděle", "Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota"], m = ["ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince"]

@@ -3,7 +3,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 
 struct ChatView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @ObservedObject var chat: Chat
     let nazev: String
     var vlozeny = false
@@ -330,7 +330,7 @@ struct Autor: View {
 private struct KartaVystupu: View {
     let id: String
     let otevri: (Vystup) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var x: Vystup?
     @State private var obraz: UIImage?
     private static var nactene: [String: (Vystup, UIImage?)] = [:]
@@ -431,7 +431,7 @@ final class Diktat: ObservableObject {
 }
 
 struct ChatZalozka: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var stop = false
     var body: some View {
         VStack(spacing: 0) {

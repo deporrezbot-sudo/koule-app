@@ -7,7 +7,7 @@ struct UpravaUdalosti: View {
     }
     let co: Co
     var hotovo: () -> Void = {}
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var p: PoleUdalosti
     @State private var konec: Bool
@@ -94,7 +94,7 @@ struct UpravaUdalosti: View {
 }
 
 struct OdmitnuteZapisy: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var uprava: UpravaUdalosti.Co?
     var body: some View {
         ForEach(v.zapisy.filter { $0.chyba != nil }) { z in
@@ -115,7 +115,7 @@ struct OdmitnuteZapisy: View {
 }
 
 struct SmazaneUdalosti: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var u: [Udalost]?
     @State private var chyba: String?

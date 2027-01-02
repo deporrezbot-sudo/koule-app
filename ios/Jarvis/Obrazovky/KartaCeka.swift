@@ -12,7 +12,7 @@ struct KartaCeka: View {
     @State private var posila = false
     @State private var videt = true
     @State private var zamceno = true
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     @Environment(\.podrzeno) private var podrzeno
     @State private var nacteno: Nacteno?

@@ -3,7 +3,7 @@ import SwiftUI
 struct PruhPrubehu: View {
     let prubehy: [Prubeh]
     var nejvys = 4
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     private var velke: Bool { pismo.isAccessibilitySize }
     var body: some View {

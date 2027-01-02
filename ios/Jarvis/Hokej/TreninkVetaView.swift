@@ -4,7 +4,7 @@ struct TreninkVetaView: View {
     let t: Trenink
     let puvodni: PlanTreninku
     let hotovo: (PlanTreninku) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var text = ""
     @State private var neodkladat = false

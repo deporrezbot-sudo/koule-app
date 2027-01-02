@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct KalendarView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @AppStorage("kalendarVyber") private var vyberUlozeny = ""
     @AppStorage("kalendarTyden") private var tyden = false
     @Environment(\.dynamicTypeSize) private var pismo
@@ -223,7 +223,7 @@ private struct OsaDne: View {
 
 private struct DetailUdalosti: View {
     let u: Udalost
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var uprava: UpravaUdalosti.Co?
     @State private var smazat = false

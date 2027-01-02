@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct JarvisApp: App {
-    @StateObject private var velin: Velin
+    @State private var velin: Velin
     @StateObject private var zamek: Zamek
     @StateObject private var cesty = Cesty()
     @Environment(\.scenePhase) private var faze
@@ -12,7 +12,7 @@ struct JarvisApp: App {
         var v: Velin?, bezZamku = false
         let s: Spojeni? = v != nil ? nil : Klicenka.nacti("adresa").flatMap(Odkaz.adresaVTailnetu).flatMap { a in Klicenka.nacti("token").map { ServerSpojeni(adresa: a, token: $0) } }
         let hotovy = v ?? Velin(spojeni: s)
-        _velin = StateObject(wrappedValue: hotovy)
+        _velin = State(initialValue: hotovy)
         MluvitZkratka.velin = hotovy
         Sit.zacni()
         let z = Zamek(vypnuto: bezZamku || hotovy.spojeni == nil)
@@ -22,7 +22,7 @@ struct JarvisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            koren.environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(velin).environmentObject(zamek).environmentObject(cesty)
+            koren.environment(\.locale, Locale(identifier: "cs_CZ")).environment(velin).environmentObject(zamek).environmentObject(cesty)
                 .onOpenURL { velin.otevri($0) }
                 .onChange(of: faze, initial: true) { _, f in
                     switch f {
@@ -43,7 +43,7 @@ extension JarvisApp {
 }
 
 struct Koren: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var cesty: Cesty
     @EnvironmentObject var zamek: Zamek
     @ObservedObject private var denni = Denni.spolecne
@@ -72,17 +72,17 @@ struct Koren: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in klavesnice = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in klavesnice = false }
         .overlay(alignment: .top) { if v.zalozka != .schvalit { VStack(spacing: 8) { ForEach(v.jdouVratit) { PruhVraceni(r: $0).transition(.move(edge: .top).combined(with: .opacity)) } }.animation(.snappy, value: v.jdouVratit.map(\.klic)).padding(.top, 52) } }
-        .fullScreenCover(isPresented: $v.hokejOtevren) { HokejApp().zakryt() }
-        .fullScreenCover(isPresented: $v.hlasOtevren) { hlas.zakryt() }
-        .sheet(isPresented: $v.prihlasit) { PrihlaseniView().zakryt(list: true).environmentObject(v) }
+        .fullScreenCover(isPresented: Bindable(v).hokejOtevren) { HokejApp().zakryt() }
+        .fullScreenCover(isPresented: Bindable(v).hlasOtevren) { hlas.zakryt() }
+        .sheet(isPresented: Bindable(v).prihlasit) { PrihlaseniView().zakryt(list: true).environment(v) }
     }
     @ViewBuilder private var hlas: some View {
-        HlasView(v).environmentObject(v)
+        HlasView(v).environment(v)
     }
 }
 
 struct Lista: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         HStack(spacing: 0) {
             polozka(.dnes, "Domů", "house"); polozka(.schvalit, "Schválit", "checkmark.circle", odznak: v.cekaNaTebe)
@@ -128,7 +128,7 @@ enum OknoPotvrzeni {
         let w = okno ?? UIWindow(windowScene: s)
         w.windowLevel = .alert
         w.overrideUserInterfaceStyle = styl
-        w.rootViewController = UIHostingController(rootView: PotvrzeniUtraty(o: o, zOkna: true).zakryt(list: true).environment(\.locale, Locale(identifier: "cs_CZ")).environmentObject(v).tint(Barva.akcent))
+        w.rootViewController = UIHostingController(rootView: PotvrzeniUtraty(o: o, zOkna: true).zakryt(list: true).environment(\.locale, Locale(identifier: "cs_CZ")).environment(v).tint(Barva.akcent))
         okno = w; w.makeKeyAndVisible()
     }
 }
@@ -164,7 +164,7 @@ private struct Zakryti: ViewModifier {
 }
 private struct Hlaska: ViewModifier {
     let list: Bool
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let h = v.hlaska {

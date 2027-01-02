@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PrehledView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var cesty: Cesty
     @Namespace private var prostor
     @Environment(\.dynamicTypeSize) private var pismo
@@ -192,7 +192,7 @@ struct PrehledView: View {
 struct UpravaDnes: View {
     @Binding var dily: [Dil]
     let sloupcu: Int, hotovo: () -> Void, vychozi: () -> Void, zrus: () -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var tazeny: String?
     @State private var vybrany: String?
     @State private var velikost = Velikost.mala
@@ -285,7 +285,7 @@ private struct Prazdny: View {
     let d: Dil
     var siroky = false
     var pod: String?
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         HStack(spacing: 10) { ObrazDilu(id: d.id); if siroky || d.velikost != .mala { VStack(alignment: .leading) { Text(DilDnes.nazev(d.id, v)).font(.subheadline.weight(.semibold)); Text(pod ?? "ukáže se, až něco bude").font(.footnote).foregroundStyle(Barva.slabsi) }; Spacer(minLength: 0) } }
             .foregroundStyle(Barva.text).padding(11).frame(maxWidth: .infinity, maxHeight: .infinity).sklo(22)
@@ -315,7 +315,7 @@ func duvod(_ d: Domena, _ s: StavKarty, _ ted: Date) -> String {
 }
 struct DomenaView: View {
     let id: String
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var jenStav = false
     private var dm: Domena? { v.zdravi.data?.domeny.first { $0.id == id } }
     private var hokej: Bool { !jenStav && id == "treninky" && (v.umi.contains("hokej") || v.treninky.data != nil) }

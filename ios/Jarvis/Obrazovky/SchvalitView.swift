@@ -4,7 +4,7 @@ import CryptoKit
 import CoreImage
 
 struct SchvalitView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @ObservedObject private var denni = Denni.spolecne
     @StateObject private var kino = Kino()
     @State private var naRade: Int?
@@ -130,7 +130,7 @@ private struct Pohlti: View { var body: some View { Color.clear.contentShape(Rec
 struct PruhVraceni: View {
     let r: Rozhodnuti
     @ObservedObject private var denni = Denni.spolecne
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var zbyva: CGFloat = 1
     var body: some View {
         HStack(spacing: 12) {
@@ -250,7 +250,7 @@ private struct StrankaVidea: View {
     let jeNaRade: Bool, zamceno: Bool
     let upravit: (Vystup, Double) -> Void
     let dal: () -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var cas = 0.0
     @State private var tahne = false
     @GestureState private var drziOsu = false
@@ -373,7 +373,7 @@ private struct StrankaVidea: View {
 struct UpravaVidea: View {
     let o: Otazka, x: Vystup, cas: Double
     let md5: String?, poslano: () -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @StateObject private var h = Hlasovka()
     @State private var rozepsana: String?

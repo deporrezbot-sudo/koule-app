@@ -68,7 +68,7 @@ struct Obrazovka<T, O: View>: View {
     var nahore: AnyView? = nil
     let obnov: () async -> Void
     @ViewBuilder var obsah: (T) -> O
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
 
     var body: some View {
         ScrollView {
@@ -113,7 +113,7 @@ struct Kostra: View {
 struct StaraData: View {
     let kdy: Date
     var pcSpi = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         Label(pcSpi ? "PC spí, stav \(Cas.stari(kdy, v.ted()))" : "Bez spojení, stav \(Cas.stari(kdy, v.ted()))", systemImage: pcSpi ? "moon.zzz" : "clock.arrow.circlepath")
             .font(.footnote.weight(.medium)).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading)

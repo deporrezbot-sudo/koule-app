@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SouhrnView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         let kdy = v.souhrnKdy ?? SouhrnDne.podleHodiny(v.ted())
         VStack(spacing: 0) { Obrazovka(nazev: "Souhrn", zdroj: v.souhrny[kdy] ?? Zdroj(), prazdne: { _ in false }, znak: "sun.horizon.fill", nic: "", obnov: { await v.obnovSouhrn(kdy) }) { s in
@@ -28,7 +28,7 @@ struct SouhrnView: View {
 }
 
 struct VysledkyView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.openURL) private var otevri
     var body: some View {
         Obrazovka(nazev: "Výsledky videí", zdroj: v.vysledky, prazdne: { $0.videa.isEmpty }, znak: "chart.bar.fill", nic: "Za poslední týden nic nevyšlo", obnov: { await v.obnovVysledky() }) { s in

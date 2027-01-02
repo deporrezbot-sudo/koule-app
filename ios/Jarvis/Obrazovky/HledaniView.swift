@@ -3,7 +3,7 @@ import SwiftUI
 struct Hledat: Hashable {}
 
 struct HledaniView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var dotaz = ""
     @State private var druh: Nalez.Druh?
     @State private var n: Nalezy?
@@ -89,7 +89,7 @@ struct HledaniView: View {
 
 struct MistoView: View {
     let nalez: Nalez
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @EnvironmentObject var cesty: Cesty
     @Environment(\.dismiss) private var zavri
     @State private var m: MistoNalezu?

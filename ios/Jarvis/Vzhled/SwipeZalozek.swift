@@ -48,7 +48,7 @@ final class ZalozkyVC: UIViewController, UIGestureRecognizerDelegate {
     }
     private func dite(_ z: Zalozka) -> UIViewController {
         if let d = deti[z] { return d }
-        let d = UIHostingController(rootView: Zalozkova(z: z, p: prostredi).environmentObject(v).environmentObject(zamek).environmentObject(cesty))
+        let d = UIHostingController(rootView: Zalozkova(z: z, p: prostredi).environment(v).environmentObject(zamek).environmentObject(cesty))
         d.view.backgroundColor = .clear; deti[z] = d
         return d
     }

@@ -4,7 +4,7 @@ struct DnesNaLedeView: View {
     let trenink: Trenink?
     let prepinac: PrepinacTreninku
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var led: Trenink?
     @State private var priprava: Priprava?
     @State private var minuly: Trenink?
@@ -86,7 +86,7 @@ struct DochazkaPrehled: View {
     let t: Trenink
     var velke = false
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     var body: some View {
         let d = k.dochazka(t), tym = k.hraci.filter(\.naTrenink), p = PoctyNaLede(tym, d), stav = k.stavNacteni(t)
         VStack(alignment: .leading, spacing: 12) {

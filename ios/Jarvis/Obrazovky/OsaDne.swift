@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DenPoHodinach: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         let ted = v.ted(), o = DilDnes.osa(v), vyhrady = DilDnes.vyhrady(v)

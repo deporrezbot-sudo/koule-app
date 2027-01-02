@@ -5,7 +5,7 @@ struct Stranka: Hashable { let id: String }
 struct StrankaView: View {
     enum Cast: String, CaseIterable, Identifiable { case test = "Test 15", vyjde = "Vyjde", udelat = "Udělat", vyslo = "Vyšlo"; var id: String { rawValue } }
     let id: String
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.openURL) private var ven
     @State private var cast: Cast?
     @State private var radek: StrankaUgc.Radek?
@@ -118,7 +118,7 @@ struct StrankaView: View {
 
 private struct RadekVidea: View {
     let r: StrankaUgc.Radek, stranka: String, prehraj: (String) -> Void, schval: (Int) -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.openURL) private var ven
     @Environment(\.dismiss) private var zavri
     @State private var uklada = false
@@ -155,7 +155,7 @@ private struct RadekVidea: View {
 
 struct UgcAppka: Hashable {}
 struct UgcView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dynamicTypeSize) private var pismo
     var body: some View {
         Obrazovka(nazev: "UGC", zdroj: v.umi.contains("ugc-stranky") || !v.spojeno || v.strankyUgc.data != nil ? v.strankyUgc : Zdroj(neumi: true), prazdne: { $0.isEmpty }, znak: "play.rectangle.on.rectangle.fill", nic: "Zatím tu není žádná stránka", obnov: { await v.obnovStranky() }) { s in

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PraceView: View {
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var novy = false
     @State private var uprava: Ukol?
     @EnvironmentObject var cesty: Cesty
@@ -117,7 +117,7 @@ struct KartaOtazky: View {
     @State private var otevira = false
     @State private var vyskaTextu: CGFloat = 60
     @ScaledMetric(relativeTo: .callout) private var stropTextu: CGFloat = 100
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var vlastni = false
     @State private var text = ""
     @State private var posila = false
@@ -192,7 +192,7 @@ struct KartaOtazky: View {
 private struct NahledOtazky: View {
     let id: String
     let otevri: () async -> Void
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var obrazek: UIImage?
     var body: some View {
         Group {
@@ -212,7 +212,7 @@ private struct NahledOtazky: View {
 struct PotvrzeniUtraty: View {
     let o: Otazka
     var zOkna = false
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var posila = false
     @State private var jde = false
@@ -256,7 +256,7 @@ struct PotvrzeniUtraty: View {
 
 struct UpravaUkolu: View {
     let ukol: Ukol?
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @State private var text = ""
     @State private var agent = ""

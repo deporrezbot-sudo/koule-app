@@ -2,7 +2,7 @@ import SwiftUI
 
 struct NaLedeView: View {
     let t: Trenink, plan: PlanTreninku
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @Environment(\.dismiss) private var zavri
     @Environment(\.scenePhase) private var faze
     @State private var p: PrubehTreninku

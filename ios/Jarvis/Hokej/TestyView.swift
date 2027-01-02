@@ -2,7 +2,7 @@ import SwiftUI
 
 struct TestyView: View {
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @State private var zadani: Zadani?
     struct Zadani: Identifiable { var test: PrehledTestu.Test?; var id: String { test?.nazev ?? "+" } }
 

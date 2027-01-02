@@ -4,7 +4,7 @@ struct DresyView: View {
     let trenink: Trenink?
     let prepinac: PrepinacTreninku
     @EnvironmentObject var k: KadrStav
-    @EnvironmentObject var v: Velin
+    @Environment(Velin.self) var v
     @AppStorage("hokejBarvy") private var ulozeneBarvy = BarvaDresu.vychozi.joined(separator: ",")
     typealias Navrh = NavrhDresu
     private var navrh: Navrh? { get { trenink.flatMap { k.navrh($0) } } nonmutating set { if let trenink { k.odloz(newValue, trenink) } } }
