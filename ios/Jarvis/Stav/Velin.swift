@@ -152,7 +152,7 @@ final class Velin {
     @ObservationIgnored private var odesilani: Task<Void, Never>?
     @ObservationIgnored private var beh: Task<Void, Never>?
     @ObservationIgnored private let hodiny: () -> Date
-    private var tik = 0
+    var tik = 0
     @ObservationIgnored private var tikKdy = Date.distantPast
     func ted() -> Date { _ = tik; return hodiny() }
     private func tikni() { if abs(tikKdy.timeIntervalSinceNow) >= 14 { tikKdy = Date(); tik += 1 } }
