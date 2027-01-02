@@ -110,7 +110,7 @@ final class DotykyHokej: XCTestCase {
         klep("Pustit"); je("Pauza", "přehrávání")
         Thread.sleep(forTimeInterval: 3)
         XCTAssertNotEqual(cas.value as? String, pred, "animace se nehýbe")
-        if app.buttons["Pauza"].firstMatch.exists { app.buttons["Pauza"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15) }
+        if let t = app.buttons.matching(NSPredicate(format: "label IN {'Pauza', 'Pustit'}")).allElementsBoundByIndex.first, t.label == "Pauza" { t.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15) }
         je("Pustit", "zastavení")
     }
 
