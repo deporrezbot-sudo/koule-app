@@ -39,8 +39,9 @@ struct SeznamRozhodnuti<Stav: View>: View {
         .onChange(of: v.zavriListy) { pokyn = nil }
     }
     private var podtitul: String {
-        if veci.isEmpty { return "Žádná otázka nečeká." }
-        return "\((2...4).contains(veci.count) ? "Čekají" : "Čeká") na tebe \(Cesky.pocet(veci.count, "věc", "věci", "věcí"))."
+        let n = v.cekaNaTebe
+        if n == 0 { return "Žádná otázka nečeká." }
+        return "\((2...4).contains(n) ? "Čekají" : "Čeká") na tebe \(Cesky.pocet(n, "věc", "věci", "věcí"))\(v.vOkne == 0 ? "" : veci.isEmpty ? ", jen v okně na PC" : ", \(v.vOkne) jen v okně na PC")."
     }
     @ViewBuilder private var pokyny: some View {
         let p = Self.naTebe(v)
@@ -98,20 +99,25 @@ struct NahledOtazky: View {
     @State private var obrazek: UIImage?
     @State private var otevira = false
     var body: some View {
-        Group {
-            if let obrazek {
-                Button { guard !otevira else { return }; otevira = true; Task { await otevri(); otevira = false } } label: {
-                    Color.clear.frame(height: 210).frame(maxWidth: .infinity)
-                        .background { Image(uiImage: obrazek).resizable().scaledToFill().blur(radius: 24, opaque: true).overlay(Color.black.opacity(0.35)) }
-                        .overlay { Image(uiImage: obrazek).resizable().scaledToFit() }
-                        .overlay {
-                            if otevira { ProgressView().tint(.white).padding(14).background(.black.opacity(0.55), in: Circle()) }
-                            else if video { Image(systemName: "play.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white).frame(width: 58, height: 58).background(.black.opacity(0.55), in: Circle()) }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                }.buttonStyle(Stisk()).accessibilityHidden(true)
-            }
+        Button { guard !otevira else { return }; otevira = true; Task { await otevri(); otevira = false } } label: {
+            Color.clear.frame(height: 176).frame(maxWidth: .infinity)
+                .background {
+                    if let obrazek { Image(uiImage: obrazek).resizable().scaledToFill().blur(radius: 24, opaque: true).overlay(Color.black.opacity(0.35)) } else { Barva.plocha2 }
+                }
+                .overlay {
+                    if let obrazek { Image(uiImage: obrazek).resizable().scaledToFit() }
+                    else if !video, !otevira { Image(systemName: "doc.text.image").font(.system(size: 34)).foregroundStyle(Barva.slabsi) }
+                }
+                .overlay {
+                    if otevira { ProgressView().tint(.white).padding(14).background(.black.opacity(0.55), in: Circle()) }
+                    else if video { Image(systemName: "play.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white).frame(width: 58, height: 58).background(.black.opacity(0.55), in: Circle()) }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if !video { Label("Podívat se", systemImage: "eye").font(.footnote.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 7).background(.black.opacity(0.62), in: Capsule()).padding(10).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
+        .buttonStyle(Stisk()).accessibilityLabel("Podívat se, o co jde").accessibilityHidden(video)
         .task(id: "\(v.spojeno)\(v.vystupyZmena)") {
             guard obrazek == nil, let s = v.spojeni, let d = try? await s.volej("GET", "api/vystupy/\(v.cast(id))/nahled", nil), let u = UIImage(data: d) else { return }
             let m = min(1, 900 / max(u.size.width, u.size.height, 1))
@@ -124,16 +130,16 @@ struct NahledOtazky: View {
 struct PruhRozhodni: View {
     static let vyska: CGFloat = 58
     @Environment(Velin.self) var v
-    static func je(_ v: Velin) -> Bool { v.spojeno && !v.keSchvaleni.isEmpty }
+    static func je(_ v: Velin) -> Bool { v.spojeno && v.cekaNaTebe > 0 }
     private let tmava = Color(red: 0.078, green: 0.063, blue: 0.075)
     var body: some View {
-        let n = v.keSchvaleni.count
+        let n = v.cekaNaTebe
         Button { v.zalozka = .schvalit } label: {
             HStack(spacing: 12) {
                 Text("\(n)").font(.title3.weight(.bold)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1).foregroundStyle(Barva.pozor).frame(width: 36, height: 36).background(tmava, in: Circle()).contentTransition(.numericText())
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Rozhodni").font(.headline)
-                    if let o = v.keSchvaleni.first { Text(Cesky.porrez(o.text.replacingOccurrences(of: "**", with: ""))).font(.subheadline).lineLimit(1) }
+                    if let o = v.keSchvaleni.first { Text(Cesky.porrez(o.text.replacingOccurrences(of: "**", with: ""))).font(.subheadline).lineLimit(1) } else { Text("Jen v okně na PC").font(.subheadline).lineLimit(1) }
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(size: 16, weight: .bold))

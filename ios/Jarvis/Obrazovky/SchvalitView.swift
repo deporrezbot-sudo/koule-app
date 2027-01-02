@@ -52,7 +52,7 @@ struct SchvalitView: View {
         .onChange(of: smiHrat, initial: true) { _, s in kino.smi = s }
         .onChange(of: ted?.id) { a, _ in if a != nil { zamkni(0.6) }; zahlavi = mereno }
         .onChange(of: v.zavriListy) { vystup = nil; uprava = nil }
-        .task { if Self.otevriDetail { for _ in 0..<50 where veci.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }; if let o = veci.first { ukazVideo(o) } }; if let c = Self.otevriUpravu { try? await Task.sleep(for: .seconds(2)); if let o = ted, let x = kino.vystupy[o.vystupId ?? ""] { uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) } } }
+        .task { if Self.otevriDetail { for _ in 0..<80 where !detail { if let o = veci.first { ukazVideo(o) }; try? await Task.sleep(for: .milliseconds(100)) } }; if let c = Self.otevriUpravu { try? await Task.sleep(for: .seconds(2)); if let o = ted, let x = kino.vystupy[o.vystupId ?? ""] { uprava = Uprava(o: o, x: x, cas: c, md5: kino.filmy[x.id]?.md5) } } }
     }
 
     private func cil() {
@@ -70,7 +70,7 @@ struct SchvalitView: View {
     private func ukazVideo(_ o: Otazka) { naRade = o.id; zamkni(0.6); detail = true }
     private var seznam: some View {
         SeznamRozhodnuti(veci: v.keSchvaleni, najed: $najed, otevri: { vystup = await v.vystup($0) }, video: ukazVideo) { stavOdesilani }
-            .overlay(alignment: .top) { VStack(spacing: 8) { pruhy }.padding(.top, 8) }
+            .overlay(alignment: .top) { VStack(spacing: 4) { pruhy } }
     }
 
     private var zasobnik: some View {

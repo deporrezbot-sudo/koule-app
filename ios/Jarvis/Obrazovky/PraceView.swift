@@ -114,7 +114,6 @@ extension Cas { static func stejnyDen(_ a: Date, _ b: Date) -> Bool { dnu(od: a,
 struct KartaOtazky: View {
     let o: Otazka
     var otevri: ((String) async -> Void)?
-    @State private var otevira = false
     @State private var vyskaTextu: CGFloat = 60
     @ScaledMetric(relativeTo: .callout) private var stropTextu: CGFloat = 100
     @Environment(Velin.self) var v
@@ -134,10 +133,6 @@ struct KartaOtazky: View {
                     ScrollView { TextOdpovedi(text: o.text).font(.callout).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { vyskaTextu = $0 } }
                         .scrollBounceBehavior(.basedOnSize).frame(height: min(vyskaTextu, stropTextu))
                     if vyskaTextu > stropTextu + 1 { Label("Otázka pokračuje, posuň text.", systemImage: "arrow.up.and.down").font(.footnote).foregroundStyle(Barva.pozor) }
-                }
-                if let otevri, let id = o.vystupId {
-                    Button { otevira = true; Task { await otevri(id); otevira = false } } label: { Label(otevira ? "Otevírám…" : "Podívat se, o co jde", systemImage: "eye") }
-                        .buttonStyle(Textove()).font(.callout.weight(.medium)).disabled(otevira)
                 }
                 if let n = v.nejiste[o.id] { Label(n, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Barva.pozor) }
                 if let u = o.ucel, !o.text.contains(u) { Text(Cesky.nelamat(u)).font(.subheadline).foregroundStyle(Barva.slabsi) }
