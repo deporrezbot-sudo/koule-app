@@ -16,7 +16,7 @@ struct AgentiView: View {
             if v.agentiZive { Text(Agent.souhrn(a)).font(.subheadline).foregroundStyle(Barva.slabsi).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
             Nadpis("Aktivní")
             if let prvni { odkaz(prvni) { DlazdiceAgenta(agent: prvni, siroka: true) } }
-            if !dalsi.isEmpty { LazyVGrid(columns: sloupce, spacing: 12) { ForEach(dalsi) { x in odkaz(x) { DlazdiceAgenta(agent: x) } } } }
+            if !dalsi.isEmpty { LazyVGrid(columns: sloupce, spacing: 12) { ForEach(dalsi) { x in odkaz(x) { DlazdiceAgenta(agent: x) } } }.plynule(pri: dalsi.map(\.id)) }
             if !r.neaktivni.isEmpty {
                 Nadpis("Neaktivní").padding(.top, 8)
                 LazyVGrid(columns: sloupce, spacing: 12) { ForEach(r.neaktivni) { x in odkaz(x) { klidna(x) } } }
@@ -98,6 +98,7 @@ struct OknoKroku: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Cesky.nelamat(krok.text)).font(.footnote.weight(.medium)).foregroundStyle(krok.bezi ? Barva.text : Barva.slabsi).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity).plynule(pri: krok.id)
             if krok.bezi { DobaKroku(krok: krok, pred: "běží ").foregroundStyle(Barva.akcent) }
             else { Text((krok.stav == "chyba" ? "nevyšlo" : "hotovo") + (krok.konec.map { " " + Cas.stari($0, v.ted()) } ?? "")).font(.footnote).foregroundStyle(Barva.slabsi) }
         }
@@ -153,13 +154,14 @@ struct AgentKrokyView: View {
         if !v.umiKroky || kroky.neumi { Prazdno(znak: "hourglass", text: "Kroky server zatím neposílá", pod: "Přibudou s novější verzí serveru.") }
         else if let d = kroky.data {
             if d.isEmpty { Prazdno(znak: "moon.zzz", text: "Zatím žádné kroky", pod: "Ukážou se, jakmile začne pracovat.") }
-            else { VStack(spacing: 0) { ForEach(d) { k in radek(k); if k.id != d.last?.id { Cara(odsad: 44) } } }.padding(.vertical, 6).sklo(22) }
+            else { VStack(spacing: 0) { ForEach(d) { k in radek(k).transition(.pribude); if k.id != d.last?.id { Cara(odsad: 44) } } }.plynule(pri: d.map(\.id)).padding(.vertical, 6).sklo(22) }
         } else if let c = kroky.chyba { Prazdno(znak: "wifi.slash", text: c) }
         else { Kostra() }
     }
     private func radek(_ k: KrokAgenta) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: k.stav == "chyba" ? "minus.circle" : k.bezi ? "circle.dotted" : "checkmark.circle.fill")
+                .contentTransition(.symbolEffect(.replace)).plynule(pri: k.stav)
                 .foregroundStyle(k.bezi ? (zive ? Barva.akcent : Barva.nevim) : Barva.slabsi).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Cesky.nelamat(k.text)).font(.subheadline.weight(k.bezi ? .semibold : .regular)).foregroundStyle(Barva.text).fixedSize(horizontal: false, vertical: true)
@@ -197,7 +199,7 @@ struct PraveDela: View {
                 } label: {
                     HStack(spacing: 8) {
                         Circle().fill(Barva.akcent).frame(width: 8, height: 8)
-                        (Text("právě dělá: ").foregroundColor(Barva.slabsi) + Text(Cesky.nelamat(co)).foregroundColor(Barva.text)).font(.footnote).lineLimit(1)
+                        (Text("právě dělá: ").foregroundColor(Barva.slabsi) + Text(Cesky.nelamat(co)).foregroundColor(Barva.text)).font(.footnote).lineLimit(1).contentTransition(.opacity).plynule(pri: co)
                         Spacer(minLength: 0)
                         if let krok { DobaKroku(krok: krok).foregroundStyle(Barva.slabsi).fixedSize() }
                         Sipka()

@@ -78,7 +78,7 @@ struct ProhlizecPrilohy: View {
             chyba = nil
             do {
                 let u = try await v.soubor(p)
-                if p.druh == "obrazek" { obrazek = UIImage(contentsOfFile: u.path) }
+                if p.druh == "obrazek", let i = UIImage(contentsOfFile: u.path) { obrazek = await i.byPreparingForDisplay() ?? i }
                 if p.druh == "video" { prehravac = AVPlayer(url: u) }
                 soubor = u
             } catch is CancellationError {} catch { chyba = error.localizedDescription }

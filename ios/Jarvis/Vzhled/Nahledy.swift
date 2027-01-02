@@ -112,13 +112,48 @@ struct CaraPrace: View {
             GeometryReader { g in
                 let w = max(5, g.size.width * min(1, max(0, podil)))
                 Capsule().fill(zive ? Barva.prubeh : Barva.slabsi).frame(width: w).animation(.easeOut(duration: 0.5), value: podil)
-                    .overlay(alignment: .leading) {
-                        if zive, !bezPohybu, w > 20 {
-                            LinearGradient(colors: [.clear, .white.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 26)
-                                .phaseAnimator([false, true]) { o, p in o.offset(x: p ? w : -26) } animation: { $0 ? .linear(duration: 2.2) : .linear(duration: 0.01) }
-                        }
-                    }.clipShape(Capsule())
+                    .overlay { if zive, !bezPohybu, w > 20 { LeskCary().allowsHitTesting(false).accessibilityHidden(true) } }
+                    .clipShape(Capsule())
             }
+        }
+    }
+}
+
+private struct LeskCary: UIViewRepresentable {
+    func makeUIView(context: Context) -> Platno { Platno() }
+    func updateUIView(_ p: Platno, context: Context) {}
+    final class Platno: UIView {
+        private let svetlo = CAGradientLayer()
+        private var sirka: CGFloat = 0
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false; isAccessibilityElement = false; clipsToBounds = true
+            svetlo.colors = [UIColor.white.withAlphaComponent(0).cgColor, UIColor.white.withAlphaComponent(0.55).cgColor, UIColor.white.withAlphaComponent(0).cgColor]
+            svetlo.startPoint = CGPoint(x: 0, y: 0.5); svetlo.endPoint = CGPoint(x: 1, y: 0.5)
+            layer.addSublayer(svetlo)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard abs(bounds.width - sirka) > 0.5 || svetlo.bounds.height != bounds.height else { return }
+            sirka = bounds.width
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            svetlo.bounds = CGRect(x: 0, y: 0, width: 26, height: bounds.height); svetlo.position = CGPoint(x: -13, y: bounds.midY)
+            CATransaction.commit()
+            rozjed()
+        }
+        override func didMoveToWindow() { super.didMoveToWindow(); rozjed() }
+        private func rozjed() {
+            svetlo.removeAllAnimations()
+            guard window != nil, sirka > 20 else { return }
+            let a = CABasicAnimation(keyPath: "position.x"), ted = svetlo.convertTime(CACurrentMediaTime(), from: nil)
+            a.fromValue = -13; a.toValue = sirka + 13; a.duration = 2
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            let s = CAAnimationGroup()
+            s.animations = [a]; s.duration = 3; s.repeatCount = .infinity; s.isRemovedOnCompletion = false
+            s.beginTime = ted - ted.truncatingRemainder(dividingBy: 3)
+            s.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 60, preferred: 30)
+            svetlo.add(s, forKey: "lesk")
         }
     }
 }

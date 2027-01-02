@@ -60,6 +60,19 @@ struct Prazdno: View {
     }
 }
 
+private struct Plynule<H: Equatable>: ViewModifier {
+    let a: Animation, h: H
+    @Environment(\.accessibilityReduceMotion) private var bezPohybu
+    func body(content: Content) -> some View { content.animation(bezPohybu ? nil : a, value: h) }
+}
+extension View {
+    func plynule<H: Equatable>(_ a: Animation = .snappy, pri h: H) -> some View { modifier(Plynule(a: a, h: h)) }
+}
+extension AnyTransition {
+    static var dosedne: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .identity) }
+    static var pribude: AnyTransition { .asymmetric(insertion: .opacity.combined(with: .offset(y: -8)), removal: .opacity) }
+}
+
 struct Obrazovka<T, O: View>: View {
     let nazev: String
     let zdroj: Zdroj<T>
@@ -79,10 +92,11 @@ struct Obrazovka<T, O: View>: View {
                     if let k = zdroj.kdy {
                         if zdroj.pcSpi { StaraData(kdy: k, pcSpi: true) } else if zdroj.chyba != nil || (v.zkuseno && !v.spojeno) { StaraData(kdy: k) }
                     }
-                    if prazdne(d) { Prazdno(znak: znak, text: nic) } else { obsah(d) }
+                    if prazdne(d) { Prazdno(znak: znak, text: nic).transition(.dosedne) } else { obsah(d).transition(.dosedne) }
                 } else if let c = zdroj.chyba { Prazdno(znak: "wifi.slash", text: c) }
-                else { Kostra() }
+                else { Kostra().transition(.identity) }
             }
+            .plynule(.snappy(duration: 0.3), pri: zdroj.data == nil)
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
         .mekkyDole().background(Pozadi())
@@ -242,7 +256,7 @@ struct Tlacitko: ButtonStyle {
                 .foregroundStyle(!jde ? Barva.slabsi : s.hlavni ? Barva.naBarve : Barva.text)
                 .background(jde && s.hlavni ? Barva.hlavni : s.naPozadi ? Barva.plocha : Barva.plocha2, in: RoundedRectangle(cornerRadius: s.vyska / 2, style: .continuous))
                 .overlay { if !(jde && s.hlavni) { RoundedRectangle(cornerRadius: s.vyska / 2, style: .continuous).strokeBorder(Barva.hrana, lineWidth: 1) } }
-                .scaleEffect(c.isPressed ? 0.97 : 1).opacity(c.isPressed ? 0.85 : 1).animation(.snappy(duration: 0.18), value: c.isPressed)
+                .scaleEffect(c.isPressed ? 0.97 : 1).opacity(c.isPressed ? 0.85 : 1).animation(c.isPressed ? .snappy(duration: 0.12) : .spring(response: 0.34, dampingFraction: 0.62), value: c.isPressed)
                 .sensoryFeedback(.impact(weight: .light), trigger: c.isPressed) { _, n in n && s.hlavni }
         }
     }

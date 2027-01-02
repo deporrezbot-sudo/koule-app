@@ -393,9 +393,9 @@ private struct ObrazCviceni: View {
         .task(id: v.spojeno) {
             guard obraz == nil, c.nahled else { return }
             let k = "hokej-nahled-" + c.id
-            if let u = Uloziste.nacti(k), let i = UIImage(data: u.data) { obraz = i }
+            if let u = Uloziste.nacti(k), let i = UIImage(data: u.data) { obraz = await i.byPreparingForDisplay() ?? i }
             guard let d = try? await v.spojeni?.volej("GET", "api/velin/hokej/cviceni/\(v.cast(c.id))/nahled", nil), let i = UIImage(data: d) else { return }
-            Uloziste.uloz(k, d); obraz = i
+            Uloziste.uloz(k, d); obraz = await i.byPreparingForDisplay() ?? i
         }
     }
 }

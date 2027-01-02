@@ -55,14 +55,18 @@ struct Obloha: View {
             skvrna(g, x, y, 0.2 * m, 0.2 * m, (1, 1, 1), 1); skvrna(g, x, y, 0.16 * m, 0.16 * m, (1, 1, 1), 1)
             for (k, q, a) in [(0.45, 0.05, 0.14), (0.62, 0.09, 0.09), (0.9, 0.05, 0.1)] { skvrna(g, x - W * k * 0.9, y + H * k * 0.95, 1.6 * m * q, 1.6 * m * q, rgb(0xdff0ff), a) }
         } else {
-            var n = Nahoda(s: 77)
-            for _ in 0..<(d == .jasno ? 70 : 30) {
-                let x = n.dalsi() * W, y = n.dalsi() * H * 0.95, p = 0.35 + 0.75 * n.dalsi(), f = 6.28 * n.dalsi(), a = (0.35 + 0.55 * n.dalsi()) * (0.75 + 0.25 * sin(1.3 * t + f))
-                g.fill(Path(ellipseIn: CGRect(x: x - p, y: y - p, width: 2 * p, height: 2 * p)), with: .color(.white.opacity(a)))
-            }
-            mesic(g, W * 0.82, H * 0.2, m * 0.1)
+            hvezdy(g, r, d, t); mesic(g, r)
         }
     }
+    static func hvezdy(_ g: GraphicsContext, _ r: CGSize, _ d: DruhOblohy, _ t: Double) {
+        let W = r.width, H = r.height
+        var n = Nahoda(s: 77)
+        for _ in 0..<(d == .jasno ? 70 : 30) {
+            let x = n.dalsi() * W, y = n.dalsi() * H * 0.95, p = 0.35 + 0.75 * n.dalsi(), f = 6.28 * n.dalsi(), a = (0.35 + 0.55 * n.dalsi()) * (0.75 + 0.25 * sin(1.3 * t + f))
+            g.fill(Path(ellipseIn: CGRect(x: x - p, y: y - p, width: 2 * p, height: 2 * p)), with: .color(.white.opacity(a)))
+        }
+    }
+    static func mesic(_ g: GraphicsContext, _ r: CGSize) { mesic(g, r.width * 0.82, r.height * 0.2, min(r.width, r.height) * 0.1) }
     private static func mesic(_ g: GraphicsContext, _ x: Double, _ y: Double, _ p: Double) {
         skvrna(g, x, y, 4.5 * p, 4.5 * p, rgb(0xaebcf0), 0.35)
         let srp = Path(ellipseIn: CGRect(x: x - p, y: y - p, width: 2 * p, height: 2 * p)).subtracting(Path(ellipseIn: CGRect(x: x - p * 1.5, y: y - p * 1.25, width: 2 * p, height: 2 * p)))
@@ -78,9 +82,14 @@ struct Obloha: View {
         case .dest, .bour:
             if d == .bour, z > 0.01 { blesky(g, W, H, z) }
             var n = Nahoda(s: 33)
+            var tahy = [Path](repeating: Path(), count: 8)
             for _ in 0..<kolik(360) {
                 let h = n.dalsi(), x0 = n.dalsi(), f = n.dalsi(), y = (f + t * (0.9 + 0.9 * h)).truncatingRemainder(dividingBy: 1.15) * 1.1 * H - 12, L = 7 + 11 * h, x = 1.1 * x0 * W - 0.12 * y
-                var p = Path(); p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x - 0.14 * L, y: y + L))
+                let k = min(7, Int(h * 8))
+                tahy[k].move(to: CGPoint(x: x, y: y)); tahy[k].addLine(to: CGPoint(x: x - 0.14 * L, y: y + L))
+            }
+            for (k, p) in tahy.enumerated() {
+                let h = (Double(k) + 0.5) / 8
                 g.stroke(p, with: .color(Color(.sRGB, red: 0.843, green: 0.902, blue: 1, opacity: 0.1 + 0.28 * h)), style: StrokeStyle(lineWidth: 0.5 + 0.6 * h, lineCap: .round))
             }
         case .snih:
@@ -144,19 +153,39 @@ private struct ObrazMraku: View, Equatable {
 struct ZivaObloha: View {
     let druh: DruhOblohy, den: Bool, stoji: Bool
     @State private var od = Date()
+    private func cas(_ d: Date) -> Double { stoji ? 3.3 : 3.3 + max(0, d.timeIntervalSince(od)) }
+    private var hvezdy: Bool { !den && (druh == .jasno || druh == .pol) }
+    private var srazky: Bool { [.mlha, .dest, .bour, .snih].contains(druh) }
     var body: some View {
         GeometryReader { o in
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: stoji)) { c in
-                let t = stoji ? 3.3 : 3.3 + max(0, c.date.timeIntervalSince(od))
-                ZStack {
-                    Canvas { g, r in Obloha.pozadi(&g, r, druh, den); Obloha.nebeska(&g, r, druh, den, t) }
-                    ForEach(Array(Mrak.pro(druh).enumerated()), id: \.offset) { i, m in
-                        let w = m.delka(o.size)
-                        ObrazMraku(m: i, druh: druh, den: den, delka: w).equatable().position(x: m.kde(t * 1.6) * o.size.width, y: m.y * o.size.height * 0.62)
+            ZStack {
+                Canvas { g, r in Obloha.pozadi(&g, r, druh, den); if den { Obloha.nebeska(&g, r, druh, den, 0) } }
+                if hvezdy {
+                    TimelineView(.animation(minimumInterval: 1 / 12, paused: stoji)) { c in
+                        let t = cas(c.date)
+                        Canvas { g, r in Obloha.hvezdy(g, r, druh, t) }
                     }
-                    Canvas { g, r in Obloha.srazky(&g, r, druh, den, t, blesk: stoji ? 1 : Obloha.blesk(t)); Obloha.stin(&g, r, den) }
-                }.frame(width: o.size.width, height: o.size.height).clipped()
-            }
+                    Canvas { g, r in Obloha.mesic(g, r) }
+                }
+                let mraky = Mrak.pro(druh)
+                if !mraky.isEmpty {
+                    TimelineView(.animation(minimumInterval: 1 / 20, paused: stoji)) { c in
+                        let t = cas(c.date)
+                        ZStack {
+                            ForEach(Array(mraky.enumerated()), id: \.offset) { i, m in
+                                ObrazMraku(m: i, druh: druh, den: den, delka: m.delka(o.size)).equatable().position(x: m.kde(t * 1.6) * o.size.width, y: m.y * o.size.height * 0.62)
+                            }
+                        }.frame(width: o.size.width, height: o.size.height)
+                    }
+                }
+                if srazky {
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: stoji)) { c in
+                        let t = cas(c.date)
+                        Canvas { g, r in Obloha.srazky(&g, r, druh, den, t, blesk: stoji ? 1 : Obloha.blesk(t)) }
+                    }
+                }
+                Canvas { g, r in Obloha.stin(&g, r, den) }
+            }.frame(width: o.size.width, height: o.size.height).clipped()
         }.accessibilityHidden(true)
     }
 }

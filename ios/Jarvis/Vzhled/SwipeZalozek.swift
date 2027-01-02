@@ -55,18 +55,33 @@ final class ZalozkyVC: UIViewController, UIGestureRecognizerDelegate {
     private func pridej(_ z: Zalozka) {
         let d = dite(z)
         if d.parent == nil { addChild(d); view.addSubview(d.view); d.didMove(toParent: self) }
-        d.view.transform = .identity; d.view.isHidden = false; view.bringSubviewToFront(d.view); srovnej(d)
+        d.view.layer.removeAllAnimations()
+        d.view.transform = .identity; d.view.alpha = 1; d.view.isHidden = false; view.bringSubviewToFront(d.view); srovnej(d)
     }
     private func srovnej(_ d: UIViewController) { d.view.bounds = CGRect(origin: .zero, size: view.bounds.size); d.view.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY) }
     override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); for d in children { srovnej(d) } }
-    private func uber(_ z: Zalozka) { guard let d = deti[z], d.parent != nil else { return }; d.willMove(toParent: nil); d.view.removeFromSuperview(); d.removeFromParent(); d.view.transform = .identity; d.view.isHidden = false }
+    private func uber(_ z: Zalozka) { guard let d = deti[z], d.parent != nil else { return }; d.willMove(toParent: nil); d.view.removeFromSuperview(); d.removeFromParent(); d.view.transform = .identity; d.view.alpha = 1; d.view.isHidden = false }
     private func uklid() { for k in deti.keys where k != ted && k != vedle { uber(k) } }
+    private static let poradi: [Zalozka] = [.dnes, .schvalit, .jarvis, .kalendar, .vic]
     func ukaz(_ z: Zalozka) {
         guard isViewLoaded, z != ted else { return }
         beh += 1
-        vedle = nil; pridej(z); ted = z
-        for (k, d) in deti where k != z && d.parent != nil { d.view.isHidden = true }
-        let b = beh
+        let b = beh, stara = ted, s = deti[stara]?.view, n = dite(z).view!
+        vedle = nil; ted = z; pridej(z)
+        let prolnout = view.window != nil && s?.isHidden == false
+        for (k, d) in deti where k != z && d.parent != nil && !(prolnout && k == stara) { d.view.isHidden = true }
+        if prolnout, let s {
+            let x: CGFloat = UIAccessibility.isReduceMotionEnabled ? 0 : (Self.poradi.firstIndex(of: z) ?? 0) > (Self.poradi.firstIndex(of: stara) ?? 0) ? 22 : -22
+            n.alpha = 0; n.transform = CGAffineTransform(translationX: x, y: 0)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, b == self.beh else { return }
+                UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) { n.alpha = 1; n.transform = .identity }
+                UIView.animate(withDuration: 0.12, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut]) { s.alpha = 0 } completion: { [weak self] _ in
+                    guard let self, self.ted != stara, self.vedle != stara else { return }
+                    s.isHidden = true
+                }
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in guard let self, b == self.beh else { return }; self.uklid() }
     }
 

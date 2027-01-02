@@ -341,7 +341,7 @@ struct Prohlizec: View {
                 Kino.zvuk(zvuk); prehravac = p; md5 = otisk
                 if smiHrat { p.play() }
             }
-            if vystup.druh == "obrazek" { obrazek = UIImage(contentsOfFile: u.path) }
+            if vystup.druh == "obrazek", let i = UIImage(contentsOfFile: u.path) { obrazek = await i.byPreparingForDisplay() ?? i }
             soubor = u
         } catch is CancellationError {} catch { chyba = error.localizedDescription }
     }

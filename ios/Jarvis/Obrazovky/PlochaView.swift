@@ -18,7 +18,6 @@ struct PlochaView: View {
     @State private var naPlose = UzNaPlose()
     @State private var ubratSlozku: NaPlose?
     @State private var schovanaKarta = false
-    @State private var tik = Date()
     @State private var pusteno = Date.distantPast
     @State private var stisk: (od: Date, vUprave: Bool)?
     @State private var konecDrzeni = Date.distantPast
@@ -93,7 +92,6 @@ struct PlochaView: View {
         .onChange(of: faze) { _, f in if f == .active { if v.plocha == nil, prace == nil { v.nactiPlochu() } } }
         .onChange(of: v.zavriListy) { knihovna = false; slozka = nil; ubratSlozku = nil; hotovo() }
         .onChange(of: v.domuNahoru) { withAnimation(.snappy) { if slozka != nil { slozka = nil } else if uprava { hotovo() } else { strana = 0 } } }
-        .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { tik = $0 }
     }
 
     private func ukazana(_ m: Miry) -> Plocha { (nahled ?? prace ?? v.plochaDomu).srovnana(radku: m.radku) }
@@ -334,10 +332,20 @@ private struct Stisky<G: Gesture>: ViewModifier {
 
 private struct Chveni: ViewModifier {
     let jede: Bool, widget: Bool, faze: Double
+    @State private var kyv = false
+    private var pohyb: Animation {
+        guard jede else { return .easeOut(duration: 0.12) }
+        return kyv ? .easeInOut(duration: 0.139 + faze * 0.03).repeatForever(autoreverses: true) : .easeOut(duration: 0.06)
+    }
     func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 40, paused: !jede)) { t in
-            let u = t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000) * 2 * .pi * 3.6 + faze * 6.28
-            content.rotationEffect(.degrees(jede ? sin(u) * (widget ? 0.5 : 1.7) : 0)).offset(y: jede ? cos(u * 1.1) * 0.6 : 0)
+        let s = widget ? 0.5 : 1.7
+        content.animation(pohyb) {
+            $0.rotationEffect(.degrees(jede ? (kyv ? s : -s) : 0)).offset(y: jede ? (kyv ? 0.6 : -0.6) : 0)
+        }
+        .task(id: jede) {
+            guard jede else { kyv = false; return }
+            try? await Task.sleep(for: .milliseconds(60 + Int(faze * 120)))
+            if !Task.isCancelled { kyv = true }
         }
     }
 }

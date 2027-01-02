@@ -100,7 +100,7 @@ struct StrankaView: View {
                                     Text(Cesky.nelamat(r.koncept)).font(.body.weight(.medium)).multilineTextAlignment(.leading)
                                     Text([r.slovo, r.kdy.map { Cas.kdy($0, v.ted()) }].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(r.naTebe ? Barva.pozor : Barva.slabsi)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
-                                Image(systemName: r.vyslo ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(r.vyslo ? Barva.text : Barva.slabsi.opacity(0.5))
+                                Image(systemName: r.vyslo ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(r.vyslo ? Barva.text : Barva.slabsi.opacity(0.5)).contentTransition(.symbolEffect(.replace)).plynule(pri: r.vyslo)
                             }.padding(.vertical, 9).frame(minHeight: 52).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel("\(r.c), \(r.koncept)").accessibilityValue([r.slovo, r.kdy.map { Cas.kdy($0, v.ted()) }].compactMap { $0 }.joined(separator: ", "))
                         }.buttonStyle(.plain)
                     }
@@ -146,7 +146,7 @@ private struct RadekVidea: View {
     }
     private func zapis(_ x: Bool?) {
         uklada = true; chyba = nil
-        Task { do { try await v.odskrtni(stranka, r.c, x); zavri() } catch { chyba = "Nepodařilo se uložit. " + error.localizedDescription }; uklada = false }
+        Task { do { try await v.odskrtni(stranka, r.c, x); UINotificationFeedbackGenerator().notificationOccurred(.success); zavri() } catch { chyba = "Nepodařilo se uložit. " + error.localizedDescription }; uklada = false }
     }
     private func tlacitko(_ t: String, _ z: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) { Label(t, systemImage: z).font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Barva.text)

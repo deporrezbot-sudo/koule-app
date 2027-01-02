@@ -44,10 +44,10 @@ struct PokynyList: View {
                 VStack(spacing: 12) {
                     if !v.pokynyZive, let k = v.prehledKdy { StaraData(kdy: k, pcSpi: v.spojeno && v.pcSpi) }
                     if let p = v.pokyny {
-                        if p.isEmpty { Prazdno(znak: "checkmark.circle", text: "Všechno vyřízené") } else { ForEach(p) { karta($0) } }
+                        if p.isEmpty { Prazdno(znak: "checkmark.circle", text: "Všechno vyřízené") } else { ForEach(p) { karta($0).transition(.pribude) } }
                     } else { Prazdno(znak: "hourglass", text: "Seznam teď není k dispozici") }
                     Poznamka("Vyřízené pokyny samy zmizí po 10 minutách.")
-                }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                }.plynule(pri: v.pokyny?.map(\.id) ?? []).padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Pozadi()).navigationTitle("Moje pokyny").navigationBarTitleDisplayMode(.inline)
@@ -211,6 +211,7 @@ private struct OdpovedNaPokyn: View {
     private func posli(hotovo: Bool) {
         diktat.konec()
         guard v.odpovezPokyn(p, text, hotovo: hotovo) else { return }
+        if !hotovo { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         text = ""; pise = false
     }
 }

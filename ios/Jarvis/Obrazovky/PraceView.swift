@@ -52,7 +52,7 @@ struct PraceView: View {
             if odlozene { Karta { VStack(spacing: 12) { ForEach(o) { u in
                 (pismo.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
                     radek(u, odlozeny: true)
-                    Button("Pustit") { pousti.insert(u.id); Task { await v.pustUkol(u); pousti.remove(u.id) } }
+                    Button("Pustit") { UIImpactFeedbackGenerator(style: .light).impactOccurred(); pousti.insert(u.id); Task { await v.pustUkol(u); pousti.remove(u.id) } }
                         .buttonStyle(Tlacitko(vyska: 44)).fixedSize().disabled(pousti.contains(u.id) || !v.spojeno || v.odlozeneSePosunuly).accessibilityLabel("Pustit úkol č. \(u.id)")
                 }.id("u\(u.id)")
                 if u.id != o.last?.id { Divider() }
@@ -64,7 +64,7 @@ struct PraceView: View {
         }
     }
     private func seznam(_ l: [Ukol]) -> some View {
-        Karta { VStack(spacing: 12) { ForEach(l) { u in radek(u).id("u\(u.id)"); if u.id != l.last?.id { Divider() } } } }
+        Karta { VStack(spacing: 12) { ForEach(l) { u in radek(u).id("u\(u.id)"); if u.id != l.last?.id { Divider() } } }.plynule(pri: l.map(\.id)) }
     }
     private func radek(_ u: Ukol, odlozeny: Bool = false) -> some View {
         Button { if v.umi.contains("ukoly") { uprava = u } else { v.hlaska = "Měnit úkoly server zatím neumí. Napiš to Porrezovi v Chatu." } } label: {
@@ -77,7 +77,7 @@ struct PraceView: View {
                     else if u.stav == "ceka" { Label(Cesky.nelamat(u.proc ?? "čeká"), systemImage: "hourglass").font(.footnote).foregroundStyle(Barva.slabsi).multilineTextAlignment(.leading) }
                 }
                 Spacer(minLength: 0)
-                if !u.hotovy, let p = u.procent { Text("\(p) %").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.text).fixedSize() }
+                if !u.hotovy, let p = u.procent { Text("\(p) %").font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(Barva.text).fixedSize().contentTransition(.numericText(value: Double(p))).plynule(pri: p) }
             }.contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
@@ -186,7 +186,7 @@ struct KartaOtazky: View {
         }
     }
     private func spust(_ p: @escaping () async -> Void) { guard !posila else { return }; posila = true; Task { await p(); posila = false } }
-    private func posli(_ t: String) { guard !posila else { return }; posila = true; Task { await v.odpovez(o, t); posila = false } }
+    private func posli(_ t: String) { guard !posila else { return }; if !vlastni, t != o.moznosti.first { UIImpactFeedbackGenerator(style: .light).impactOccurred() }; posila = true; Task { await v.odpovez(o, t); posila = false } }
 }
 
 private struct NahledOtazky: View {

@@ -283,6 +283,7 @@ struct ChatView: View {
     }
     private func odesli() {
         guard !prazdny else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         diktat.konec(); drziDo = .distantPast
         _ = v.zarad(text.trimmingCharacters(in: .whitespacesAndNewlines), kontext: chat.kontext, prilohy: prilohy.map(\.id))
         text = ""; prilohy = []

@@ -83,6 +83,8 @@ struct Koren: View {
 
 struct Lista: View {
     @Environment(Velin.self) var v
+    @Environment(\.accessibilityReduceMotion) private var bezPohybu
+    @State private var skoky: [Zalozka: Int] = [:]
     var body: some View {
         HStack(spacing: 0) {
             polozka(.dnes, "Domů", "house"); polozka(.schvalit, "Schválit", "checkmark.circle", odznak: v.cekaNaTebe)
@@ -93,15 +95,16 @@ struct Lista: View {
         .background { if v.zalozka == .schvalit, v.tmavaLista { RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Barva.plocha) } }
         .sklo(32).padding(.horizontal, 12).padding(.top, 5).padding(.bottom, 2)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge).sensoryFeedback(.selection, trigger: v.zalozka)
+        .onChange(of: v.zalozka) { _, z in if !bezPohybu { skoky[z, default: 0] += 1 } }
     }
     private func polozka(_ z: Zalozka, _ t: String, _ znak: String, odznak: Int = 0) -> some View {
         let je = v.zalozka == z
         return Button { if je { v.cil = z == .dnes ? .prehled : nil; if z == .vic { v.vicNahoru += 1 } } else { v.zalozka = z } } label: {
             VStack(spacing: 3) {
-                Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).frame(height: 26)
+                Image(systemName: znak).symbolVariant(je ? .fill : .none).font(.system(size: 21, weight: .medium)).symbolEffect(.bounce.up, options: .speed(1.4), value: skoky[z] ?? 0).frame(height: 26)
                     .overlay(alignment: .topTrailing) { if odznak > 0 { Text("\(min(odznak, 99))").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(Barva.naBarve).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).contentTransition(.numericText()).background(Barva.akcent, in: Capsule()).offset(x: 13, y: -6).animation(.snappy, value: odznak) } }
                 Text(t).font(.system(size: 13, weight: je ? .semibold : .medium)).lineLimit(1)
-            }.foregroundStyle(je ? Barva.text : Barva.slabsi).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+            }.foregroundStyle(je ? Barva.text : Barva.slabsi).plynule(.snappy(duration: 0.2), pri: je).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(Stisk()).accessibilityLabel(odznak > 0 ? "\(t), čeká \(odznak)" : t).accessibilityAddTraits(je ? .isSelected : [])
     }
     private var jarvis: some View {

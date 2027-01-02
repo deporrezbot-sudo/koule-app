@@ -69,7 +69,7 @@ extension View {
     func mekkyNahore() -> some View { mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14); Color.black } } }
 }
 
-struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.95 : 1).opacity(c.isPressed ? 0.88 : 1).animation(.snappy(duration: 0.2), value: c.isPressed) } }
+struct Stisk: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.scaleEffect(c.isPressed ? 0.95 : 1).opacity(c.isPressed ? 0.88 : 1).animation(c.isPressed ? .snappy(duration: 0.12) : .spring(response: 0.34, dampingFraction: 0.62), value: c.isPressed) } }
 
 extension Barva {
     static let stin = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.45) : UIColor(red: 0.23, green: 0.10, blue: 0.50, alpha: 0.2) })
